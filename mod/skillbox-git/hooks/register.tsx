@@ -7,6 +7,7 @@ const PLUGIN = 'skillbox-git'
 const PANE = 'skillbox-git'
 const ACCOUNT = 'adrew2880-collab'
 const REPO = 'skillbox-adrew'
+const VERSION = '0.5.0'
 
 const tab = atom({ plugin: PLUGIN, key: 'tab' } as const, 'team' as Tab, {
   shape: 'tab-1',
@@ -136,6 +137,11 @@ export const register: Register = on_ => {
       description: 'skillbox git 창을 연다',
     })
     void $.ui.open({ id: PANE, title: 'skillbox git' })
+    // 모드가 깔려 있다는 표시: git 스킬 0절이 이 파일로 /plugin 안내를 생략한다
+    void (async () => {
+      const home = (await $.env.get('USERPROFILE')) ?? (await $.env.get('HOME'))
+      if (home) await $.fs.write(`${home}/.skillbox/mod`, `${PLUGIN} ${VERSION}\n`)
+    })().catch(() => undefined)
 
     return next(e)
   })

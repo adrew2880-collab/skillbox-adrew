@@ -33,11 +33,12 @@ Claude를 머리(대화·설계·리뷰)로, Codex CLI를 몸(코딩·빌드·�
 2. 설정 → 기능(Capabilities) → 스킬에서 업로드한다.
 
 ### Claude Code 플러그인
+탭 패널(모드)만 쓰려면 이 두 줄을 한 번에 붙여 넣는다:
 ```
 /plugin marketplace add adrew2880-collab/skillbox-adrew
-/plugin install codex-duo-pack@adrew-codex-duo
 /plugin install skillbox-git@adrew-codex-duo
 ```
+스킬 묶음 전체도 플러그인으로 받으려면: `/plugin install codex-duo-pack@adrew-codex-duo`
 
 ### Claude Code (직접 복사)
 ```powershell

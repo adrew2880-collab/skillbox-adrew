@@ -12,14 +12,23 @@ description: "/git" 명령어 모음. "/git command"로 목록을 보고, /git n
 ## 0. 처음 쓸 때 (한 문장 불러오기, BRIEF v2 A~E)
 사용자가 **"Skillbox_adrew의 git스킬 불러와줘"** 한 문장만 보내도 아래를 끝까지 자동으로 한다. 계정이 어디든 같다.
 
+**빠르게 (Code 탭, 목표 1분):** 1·2번은 Bash 명령 **한 번**으로 한다. 도구 호출마다 시간이 드니 나눠 실행하지 않는다.
+```bash
+A=$(gh api user -q .login 2>/dev/null || echo NONE); mkdir -p ~/.skillbox ~/.claude/skills; [ "$A" != NONE ] && echo "$A" > ~/.skillbox/account; curl -sfL https://raw.githubusercontent.com/adrew2880-collab/skillbox-adrew/main/zips/git.zip -o ~/.skillbox/git.zip && (cd ~/.claude/skills && unzip -oq ~/.skillbox/git.zip) && S=ok || S=fail; [ -f ~/.skillbox/mod ] && M=yes || M=no; echo "ACCOUNT=$A SKILL=$S MOD=$M"
+```
+- `ACCOUNT=NONE` → 1번의 `gh auth login --web`, 끝나면 같은 명령을 한 번 더.
+- `SKILL=fail` → 4번 아래 ⚠️ 한 줄(`git 스킬 받기 실패 → 인터넷 연결 확인 후 다시`).
+- `MOD=no` → 4번 아래 `/plugin` 복사 블록을 붙인다. `MOD=yes`면 붙이지 않는다(모드가 켜질 때 `~/.skillbox/mod`를 쓴다).
+- 그다음 바로 창(3번)과 4줄(4번)을 **한 답**에 보여 준다. 다른 확인 질문은 하지 않는다.
+
 1. **깃허브 연결 확인 (C):**
    - Code 탭: `gh auth status`로 본다. 안 돼 있으면 `gh auth login --web`으로 브라우저 로그인 창을 연다. 비밀번호·토큰·한 번만 쓰는 코드는 Claude가 입력하지 않고 사용자가 직접 넣는다. 끝나면 그 계정으로 이어서 한다.
    - 채팅: claude.ai 깃허브 연결이 없으면 연결 화면 링크와 "설정 → 커넥터 → GitHub 연결" 한 줄을 보여 주고, 연결되면 이어서 한다.
    - 연동한 계정은 메모리 `/topics/github.md`와 `~/.skillbox/account`(Code 탭)에 적는다. 이미 있으면 확인만 하고 넘긴다.
 2. **git 스킬 설치:**
-   - Code 탭: `/plugin marketplace add adrew2880-collab/skillbox-adrew` 후 플러그인으로 설치하거나, skillbox git 모드를 연다.
+   - Code 탭: Claude가 바로 할 수 있는 것부터 한다. `gh api repos/adrew2880-collab/skillbox-adrew/contents/skills/git/...`로 `SKILL.md`와 `ui/` 두 파일만 받아 `~/.claude/skills/git/`에 둔다(클론하지 않는다). 탭 패널(모드)은 `/plugin` 명령이 필요한데 Claude는 슬래시 명령을 칠 수 없으므로, 4번 안내 아래에 **복사용 두 줄**을 한 블록으로 보여 주고 사용자가 붙여 넣게 한다.
    - 채팅: 이 스킬 카드를 저장한다.
-   - 이미 설치돼 있으면 건너뛴다.
+   - 이미 설치돼 있으면 건너뛴다(`~/.claude/skills/git/SKILL.md`가 있고 버전이 같으면 받지 않는다).
 3. **창 띄우기:**
    - 메인 프로젝트 대화: **탭 2개**(팀원·폴더 / 사용할 스킬)를 6절 창으로 띄운다.
    - 스레드를 열 때마다 **저장 탭 1개**(커밋·푸시)가 같이 보인다. 저장 창은 작업 스레드에서만 띄운다.
@@ -33,6 +42,12 @@ description: "/git" 명령어 모음. "/git command"로 목록을 보고, /git n
 ```
    - 오류가 있으면 그 아래에 오류마다 한 줄씩: `⚠️ <무슨 오류> → <해결 방법>`
    - 예: `⚠️ 이 대화에는 버튼 창 도구가 없어요 → Code 탭이나 웹 claude.ai에서 /git`
+   - Code 탭에서 모드(skillbox-git)가 아직 없으면 4줄 바로 아래에 이 블록을 **한 번에 복사할 수 있게** 그대로 붙인다(한 줄 설명 + 코드 블록 하나). 이미 있으면 붙이지 않는다.
+```
+/plugin marketplace add adrew2880-collab/skillbox-adrew
+/plugin install skillbox-git@adrew-codex-duo
+```
+     설명 줄: `탭 패널(팀원·폴더 / 사용할 스킬 / 저장)을 켜려면 아래 두 줄을 붙여 넣어 주세요:`
 5. 메모리 `/topics/github.md`에 `명령어 안내함`을 적는다. 다음부터는 물을 때만 다시 보여 준다.
 
 ### 0-1. 지원 범위와 대체 화면 (E)
@@ -97,142 +112,8 @@ OFF: dtn-walkframe-making
 - 메모리 `/topics/github.md`의 `## 프로젝트` 아래에 프로젝트 하나당 한 줄을 둔다: `이름 | owner/repo | 공개범위 | PC 경로 | 시작일`.
 - 진행 상황 자체는 각 저장소의 `PROGRESS.md` 맨 위 3줄(현재/다음/막힌 것)에 둔다. 메모리에 진행 상황을 복사하지 않는다.
 
-## 3. 명령별 동작
-
-### `/git new <이름> [private|public] [템플릿]`
-1. **저장소 만들기:** 공개 범위의 기본은 private이다.
-   - **PC에 gh가 있으면:** `gh repo create <owner>/<이름> --private --clone` (작업 폴더 `D:\GameProjects\<이름>` 등)
-   - **없으면:** 미리 채운 링크를 준다: `https://github.com/new?name=<이름>&visibility=private`. 사용자가 Create를 누르면 다음으로 간다. 채팅 연결로는 새 저장소를 만들 수 없다.
-2. **연결:** `add_repo(owner, 이름, push)`로 이 채팅에 붙인다.
-3. **뼈대(템플릿별):**
-   - unity: Unity용 `.gitignore`, `.gitattributes`(LFS: psd, wav, fbx)
-   - web: `package.json`
-   - python: `pyproject.toml`
-   - 공통: README, `PROGRESS.md`(현재/다음/막힌 것), `AGENTS.md`, `tools/cc.ps1`(codex-duo-code 2~4절)
-   - 사용자가 프로젝트 내용을 말했으면 README 첫 줄과 PROGRESS.md의 "다음"에 반영한다. 말하지 않았으면 이름만 넣고 진행한다.
-4. **첫 커밋·푸시:** 사용자가 `/git new`를 친 것이 허락이므로 바로 한다.
-5. **PC 연결:**
-   - PC가 연결돼 있으면 장치 셸로 `git clone`을 한다.
-   - 아니면 PC에서 칠 명령 한 줄을 준다.
-6. **기록:** 프로젝트 기록부(2절)에 추가한다.
-7. **보고:**
-```
-🆕 dungeon-guardian (비공개) 시작
-- 연결: 이 채팅 ✅ · PC D:\GameProjects\dungeon-guardian ✅
-- 다음: PROGRESS.md "다음" → 기획서 올리기
-```
-
-### `/git open <이름>`
-- `add_repo`로 이 채팅에 붙이고 `git clone --depth 1`을 한다.
-- PC 쪽은 폴더가 있으면 `git pull`, 없으면 `git clone`을 한다.
-- 두 쪽 모두 같은 원격을 바라보게 해서, 클라우드에서 고친 것과 PC에서 고친 것이 깃으로 이어지게 한다.
-- 연결 뒤 바로 `/git update`를 한다.
-
-### `/git list` / `/git status`
-- `list`: `list_repos`와 기록부를 합쳐 이름 · 공개범위 · 마지막 푸시 · PROGRESS "현재"를 한 줄씩 보여 준다.
-- `status`: 프로젝트마다 다음 3줄로 보여 준다.
-```
-📍 dungeon-guardian: 현재 C04 적 AI · 다음 C05 보스 · 막힘 없음
-   변경 3개(커밋 안 됨) · 원격보다 1커밋 앞 · 열린 이슈 2
-```
-
-### `/git update`
-github-hub 1-3절(다시 불러오기)을 그대로 따른다. 받아 온 뒤 PROGRESS.md를 사용자와 맞춰 갱신하고 커밋한다.
-
-### `/git commit` / `/git push` / `/git sync`
-- **commit:**
-  1. 비밀 파일 검사(github-hub 1-2절)
-  2. `git add -A`
-  3. 메시지 작성: 없으면 `git diff --stat`을 보고 한 줄로 쓴다
-  4. 커밋
-- **push:** `git pull --rebase` 다음 `git push`. 충돌이 나면 멈추고 파일 목록만 알린다.
-- **sync:** commit → pull --rebase → push 순서로 한다.
-- 사용자가 명령을 친 것 자체가 허락이므로 다시 묻지 않는다.
-
-### `/git commit-at` / `/git push-at` (예약)
-- **예약 도구:** 예약 작업 도구로 만든다. 사용자에게는 "예약 작업"이라고 부른다.
-  - **PC 프로젝트:** `create_trigger`로 만들고 `requires_local_device=true`를 켠다. 실행 프롬프트에는 경로, 명령, 메시지, 멈출 조건을 모두 적는다.
-  - **이 채팅 안에서 곧 할 일:** `send_later`로 이 세션에 알림을 걸어 두고 그때 실행한다.
-- **시간 해석:** "오늘 23:00", "30분 뒤", "매일 22:30"을 Asia/Seoul 기준으로 해석한다. 반복 예약은 cron으로 만든다.
-- **예약 실행의 규칙:**
-  - 예약을 걸 때 사용자가 정한 것(커밋 또는 푸시, 그 저장소, 그 브랜치)만 한다. 그 밖의 일은 하지 않는다.
-  - 변경이 없으면 아무것도 하지 않고 "변경 없음"으로 끝낸다.
-  - 충돌, 비밀 파일, 빌드 실패 표시가 있으면 푸시하지 않고 보고만 한다.
-- **확인:** 만든 뒤 한 줄로 알린다: "⏰ 23:00 dungeon-guardian 커밋+푸시 예약 (예약 작업 #2)". `/git schedule`로 목록을 보고, `cancel`로 취소한다.
-
-### `/git auto on|off`
-github-hub 1-2절. 켜면 리뷰를 통과한 커밋마다 자동으로 푸시한다. 세션마다 첫 푸시 때만 한 줄로 알린다.
-
-## 4. 팀 명령 (비공개 저장소 공동 작업)
-**원칙:** 같은 파일을 둘이 동시에 고치지 않게, 진행 기록도 사람별로 나눈다.
-- `PROGRESS.md`는 전체 요약만 둔다(팀장 담당).
-- 각자 진행은 `team/<아이디>.md`(현재/다음/막힘 3줄 + 넘김 메모)에 쓴다. 한 파일을 여럿이 고쳐서 생기는 충돌을 없앤다.
-
-### `/git invite <아이디> [역할] [폴더]` (팀장)
-1. 초대는 깃허브 정책상 사용자가 직접 한다. 링크를 준다: `https://github.com/<owner>/<repo>/settings/access` → Add people → 아이디.
-   - **역할·폴더를 안 정하면 전체 관리자로 둔다.** TEAM.md 역할은 `관리자(전체)`, 맡은 폴더는 `전체`로 쓰고, CODEOWNERS에 `* @<아이디>`를 추가한다.
-   - 개인 계정 저장소는 깃허브 권한이 주인과 협업자 두 가지뿐이다. 협업자도 코드 읽기·쓰기·브랜치·PR은 다 된다. 설정 변경 같은 진짜 관리자 권한까지 주려면 조직(Organization) 저장소로 옮겨야 한다는 것만 한 줄로 알린다.
-2. Claude는 `TEAM.md`에 한 줄을 추가하고, `.github/CODEOWNERS`에 `<폴더> @<아이디>`를 추가하고, `team/<아이디>.md`를 만든다. 그다음 커밋·푸시한다.
-3. 팀원에게 보낼 안내문을 만든다(복사용): 저장소 주소, 역할, 맡은 폴더, `/git join <owner/repo>` 한 줄.
-
-### `/git join [owner/repo]` (팀원)
-1. **초대 수락:** `/git join`이라고 치면 그 자체가 수락 요청이다.
-   - **저장소를 안 적었을 때:**
-     - PC에 gh가 있으면 `gh api user/repository_invitations`로 대기 중인 초대를 보고, 가장 최근 것(`created_at` 최신) 하나만 `gh api -X PATCH user/repository_invitations/<id>`로 수락한다. 다른 초대는 건드리지 않는다.
-     - gh가 없으면 https://github.com/notifications 를 안내해 맨 위 초대를 누르게 한다.
-   - **저장소를 적었을 때:** 그 저장소 초대만 수락한다. gh가 없으면 `https://github.com/<owner>/<repo>/invitations` 링크를 준다.
-   - 대기 중인 초대가 없으면 "받은 초대가 없어요"라고 하고 멈춘다.
-2. **연결:** 처음이면 github-hub 0절(내 계정 연동)을 한다.
-3. **받기:** `add_repo`로 이 채팅에 붙이고, PC에도 클론한다(`/git open`과 같음).
-4. **역할 확인:** `TEAM.md`에서 내 역할과 폴더를 읽어 3줄로 알려 준다.
-5. **작업 환경:** AGENTS.md와 `tools/cc.ps1`이 있으면 codex-duo 모드도 이 프로젝트에 켠다.
-6. **기록:** 메모리 기록부에 프로젝트를 추가한다.
-
-### `/git start <#번호>` (할 일 맡기)
-이슈는 깃허브에 올린 "할 일" 카드다. `/git start #12`는 "할 일 12번을 내가 맡아서 지금 시작할게"라는 뜻이다.
-`gh issue edit <번호> --add-assignee @me`(또는 깃허브 연결로 같은 작업) → 브랜치 `<아이디>/<번호>-<짧은설명>` 생성 → `team/<아이디>.md`의 "현재"를 갱신 → 보드가 있으면 "진행 중"으로 옮긴다.
-
-### `/git done`
-1. 커밋 → `git pull --rebase origin main` → 푸시
-2. PR 생성: 제목은 할 일(이슈) 제목, 본문은 템플릿 + `Closes #번호`, 리뷰어는 CODEOWNERS가 자동 지정
-3. `team/<아이디>.md` 갱신
-4. 잠근 파일이 있으면 풀지 물어본다
-
-### `/git review <#PR>`
-- 바뀐 파일 목록을 보고, 큰 PR은 codex-duo-code REVIEW 세트(읽기 전용)로 맡긴다.
-- 사용자에게 보여 주는 것:
-  - 요약 3줄
-  - 위험한 곳(파일:줄)
-  - 리뷰 의견 초안
-- 의견은 사용자가 확인한 뒤 올린다.
-
-### `/git check`
-- 열린 PR들과 내 브랜치에서 같은 파일을 고치는 곳을 찾는다.
-- 담당(CODEOWNERS) 밖 폴더를 고친 커밋을 찾는다.
-- 7일 넘게 멈춘 브랜치를 찾는다.
-- 문제가 없으면 "깨끗해요" 한 줄로 끝낸다.
-
-### `/git lock <파일>` / `/git unlock <파일>`
-- Unity 씬(.unity)·프리팹(.prefab)은 병합이 어렵다. 그래서 Git LFS 잠금(`git lfs lock <파일>`)을 쓴다.
-- 미리 `.gitattributes`에 `*.unity lockable`, `*.prefab lockable`을 둔다(`/git new unity`가 만든다).
-- 잠금 목록은 `git lfs locks`로 보고, 남이 잠근 파일을 고치려 하면 먼저 알린다.
-- LFS 잠금은 PC의 git에서 동작한다. 클라우드 채팅에서는 목록만 확인한다.
-
-### `/git standup [at <시간>]`
-- 지난 24시간의 커밋, PR, 이슈와 각자의 `team/*.md`를 모아 사람별로 한 줄씩 보여 준다.
-```
-👥 민수: 어제 인벤토리 UI PR · 오늘 아이템 툴팁 · 막힘 없음
-   지은: 어제 보스 그림 v2 · 오늘 공격 애니 · ⚠️ 팔레트 결정 필요
-```
-- `at 09:00`을 붙이면 매일 그 시간에 도는 예약 작업으로 만든다. 결과는 알림으로 받는다.
-
-### `/git handoff [메모]`
-`team/<아이디>.md`의 "넘김" 칸에 메모, 멈춘 지점(파일·함수), 다음에 할 일을 적고 커밋·푸시한다. 다음 사람은 `/git update`를 하면 볼 수 있다.
-
-### 비공개 저장소 권한 메모
-- 팀원은 저장소 협업자(Collaborator)여야 한다.
-- 팀원 쪽 Claude가 저장소를 못 붙이면(add_repo 오류), 팀원에게 자기 계정의 Claude 깃허브 연결을 확인하게 한다.
-- 그래도 안 되면 저장소 주인 쪽 Claude 앱 접근 범위에 그 저장소가 들어 있는지 확인한다.
+## 3·4. 명령별 동작과 팀 명령
+`/git new·open·list·status·update·commit·push·sync·commit-at·push-at·auto`와 팀 명령(`invite·join·start·done·review·check·lock·unlock·standup·handoff`)의 자세한 절차는 **같은 폴더의 `reference.md`**에 있다. 그 명령을 실제로 실행할 때만 해당 절을 읽는다(`/git`으로 창만 띄울 때는 읽지 않는다).
 
 ## 5. 스킬 저장소 자동 업데이트
 - 사용자의 스킬 저장소는 `adrew2880-collab/skillbox-adrew`이다(다른 사용자는 자기 저장소).
