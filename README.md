@@ -1,4 +1,4 @@
-# skillbox-adrew — 클로드-코덱스 스킬 모음
+﻿# skillbox-adrew — 클로드-코덱스 스킬 모음
 
 ## 한 줄로 전부 불러오기
 
@@ -55,3 +55,15 @@ macOS/Linux: `cp -r skillbox-adrew/skills/* ~/.claude/skills/`
 ```bash
 cd skills && for s in */; do zip -qr ../zips/${s%/}.zip $s; done
 ```
+
+## Code 탭 모드: skillbox git 패널
+
+mod/skillbox-git/은 Claude 데스크톱 앱 Code 탭에서 대화 옆에 띄우는 git 패널이다. 왼쪽 팀원·폴더, 오른쪽 사용할 스킬, 저장 탭(커밋·푸시)을 제공한다.
+
+설치: 이 폴더를 로컬에 받은 뒤 Code 탭에서 mod/skillbox-git을 플러그인 폴더로 연결한다.
+`powershell
+git clone https://github.com/adrew2880-collab/skillbox-adrew.git
+`
+그다음 Code 탭에서 /git을 입력하면 패널이 열린다.
+
+한계: 팀원·폴더·프리셋 목록은 빌드 시점 값이다. 실제 저장소 데이터 읽기와 버튼 명령 실행은 대화로 전달되며, 설치 후 한 번 직접 확인이 필요하다.

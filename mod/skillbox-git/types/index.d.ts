@@ -1,0 +1,16 @@
+export type Tab = 'main' | 'save'
+export type Visibility = 'public' | 'private'
+
+declare module 'claude-code' {
+  interface PluginState {
+    'skillbox-git': {
+      tab: Shaped<Tab>
+      on: Shaped<Record<string, boolean>>
+      folded: Shaped<Record<string, boolean>>
+      query: Shaped<string>
+      draft: Shaped<string>
+      visibility: Shaped<Visibility>
+      picked: Shaped<Record<string, string>>
+    }
+  }
+}
