@@ -56,6 +56,7 @@ macOS/Linux: `cp -r skillbox-adrew/skills/* ~/.claude/skills/`
 
 ## 업데이트
 스킬을 고친 뒤 `skills/`의 SKILL.md를 바꾸고 zip을 다시 만든다.
+깃 창 디자인(`skills/git/ui/*.html`)을 고쳤으면 `python skills/git/ui/build.py`로 `ui/dist/*.js`(채팅 위젯이 jsDelivr로 불러 씀)도 다시 만든다.
 ```bash
 cd skills && for s in */; do zip -qr ../zips/${s%/}.zip $s; done
 ```

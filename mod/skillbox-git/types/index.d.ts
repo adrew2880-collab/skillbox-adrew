@@ -14,6 +14,7 @@ declare module 'claude-code' {
       picked: Shaped<Record<string, string>>
       busy: Shaped<Record<string, boolean>>
       failed: Shaped<Record<string, string>>
+      rev: Shaped<number>
     }
   }
 }

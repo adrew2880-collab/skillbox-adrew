@@ -12,46 +12,53 @@ description: "/git" 명령어 모음. "/git command"로 목록을 보고, /git n
 ## 0. 처음 쓸 때 (한 문장 불러오기, BRIEF v2 A~E)
 사용자가 **"Skillbox_adrew의 git스킬 불러와줘"** 한 문장만 보내도 아래를 끝까지 자동으로 한다. 계정이 어디든 같다.
 
-**빠르게 (Code 탭, 목표 1분):** 1·2번은 Bash 명령 **한 번**으로 한다. 도구 호출마다 시간이 드니 나눠 실행하지 않는다.
+**빠르게 (Code 탭, 목표: 첫 설치 1분 · 설치된 계정 5초):** 1·2번과 창 데이터는 Bash 명령 **한 번**으로 한다. 도구 호출마다 몇 초씩 드니 나눠 실행하지 않는다.
 ```bash
-A=$(gh api user -q .login 2>/dev/null || echo NONE); mkdir -p ~/.skillbox ~/.claude/skills; [ "$A" != NONE ] && echo "$A" > ~/.skillbox/account; curl -sfL https://raw.githubusercontent.com/adrew2880-collab/skillbox-adrew/main/zips/git.zip -o ~/.skillbox/git.zip && (cd ~/.claude/skills && unzip -oq ~/.skillbox/git.zip) && S=ok || S=fail; [ -f ~/.skillbox/mod ] && M=yes || M=no; echo "ACCOUNT=$A SKILL=$S MOD=$M"
+B=~/.skillbox; mkdir -p $B/cache ~/.claude/skills; A=$(gh api user -q .login 2>/dev/null || echo NONE); ( curl -sfL https://raw.githubusercontent.com/adrew2880-collab/skillbox-adrew/main/zips/git.zip -o $B/git.zip && cd ~/.claude/skills && unzip -oq $B/git.zip && echo ok > $B/.s || echo fail > $B/.s ) & if [ "$A" != NONE ]; then R=$(gh repo list --limit 30 --json name,visibility,pushedAt --jq '[.[]|{n:.name,v:(.visibility|ascii_downcase),d:.pushedAt[0:10]}]' 2>/dev/null || echo '[]'); printf '{"account":"%s"}\n' "$A" > $B/config.json; printf '{"account":"%s","repos":%s}\n' "$A" "$R" > $B/cache/data.json; fi; wait; [ -f $B/mod ] && M=yes || M=no; echo "ACCOUNT=$A SKILL=$(cat $B/.s) MOD=$M"
 ```
 - `ACCOUNT=NONE` → 1번의 `gh auth login --web`, 끝나면 같은 명령을 한 번 더.
-- `SKILL=fail` → 4번 아래 ⚠️ 한 줄(`git 스킬 받기 실패 → 인터넷 연결 확인 후 다시`).
-- `MOD=no` → 4번 아래 `/plugin` 복사 블록을 붙인다. `MOD=yes`면 붙이지 않는다(모드가 켜질 때 `~/.skillbox/mod`를 쓴다).
-- 그다음 바로 창(3번)과 4줄(4번)을 **한 답**에 보여 준다. 다른 확인 질문은 하지 않는다.
+- `SKILL=fail` → 4번 아래 `⚠️ git 스킬 받기 실패 → 인터넷 연결 확인 후 "깃 스킬 다시 받아줘"`.
+- `MOD=no` → 4번 아래 `/plugin` 줄(4번 끝). `MOD=yes`면 붙이지 않는다(모드가 켜질 때 `~/.skillbox/mod`를 쓴다).
+- 그다음 바로 3번과 4번을 **한 답**에 끝낸다. 확인 질문은 하지 않는다.
+
+**저장 위치 (Code 탭):** 메모리 대신 파일을 쓴다.
+- `~/.skillbox/config.json`: `{"account": "<깃허브 아이디>", "guided": true}`. 계정과 "안내함" 표시.
+- `~/.skillbox/cache/data.json`: 창 데이터. 모양은 6절 `DATA`와 같다(`account, team, repos, repo, files, info, folders, presets, installed, on, errors`). 빠진 칸은 모드가 기본값을 쓴다. 모드가 3초마다 바뀐 것을 보고 탭을 다시 그린다.
+- 채팅(claude.ai)은 파일이 없으니 지금처럼 메모리 `/topics/github.md`를 쓴다.
 
 1. **깃허브 연결 확인 (C):**
-   - Code 탭: `gh auth status`로 본다. 안 돼 있으면 `gh auth login --web`으로 브라우저 로그인 창을 연다. 비밀번호·토큰·한 번만 쓰는 코드는 Claude가 입력하지 않고 사용자가 직접 넣는다. 끝나면 그 계정으로 이어서 한다.
+   - Code 탭: 위 명령의 `ACCOUNT`. `NONE`이면 `gh auth login --web`으로 브라우저 로그인 창을 연다. 비밀번호·토큰·한 번만 쓰는 코드는 Claude가 입력하지 않고 사용자가 직접 넣는다.
    - 채팅: claude.ai 깃허브 연결이 없으면 연결 화면 링크와 "설정 → 커넥터 → GitHub 연결" 한 줄을 보여 주고, 연결되면 이어서 한다.
-   - 연동한 계정은 메모리 `/topics/github.md`와 `~/.skillbox/account`(Code 탭)에 적는다. 이미 있으면 확인만 하고 넘긴다.
 2. **git 스킬 설치:**
-   - Code 탭: Claude가 바로 할 수 있는 것부터 한다. `gh api repos/adrew2880-collab/skillbox-adrew/contents/skills/git/...`로 `SKILL.md`와 `ui/` 두 파일만 받아 `~/.claude/skills/git/`에 둔다(클론하지 않는다). 탭 패널(모드)은 `/plugin` 명령이 필요한데 Claude는 슬래시 명령을 칠 수 없으므로, 4번 안내 아래에 **복사용 두 줄**을 한 블록으로 보여 주고 사용자가 붙여 넣게 한다.
+   - Code 탭: 위 명령이 `zips/git.zip` 하나로 `~/.claude/skills/git/`(SKILL.md, reference.md, ui/)에 둔다. 클론하지 않는다.
    - 채팅: 이 스킬 카드를 저장한다.
-   - 이미 설치돼 있으면 건너뛴다(`~/.claude/skills/git/SKILL.md`가 있고 버전이 같으면 받지 않는다).
 3. **창 띄우기:**
-   - **Code 탭에서는 위젯을 그리지 않는다.** `MOD=yes`면 모드 패널(탭 3개)이 이미 대화 옆에 떠 있으니 4줄만 보여 준다(목표 5초). `MOD=no`면 4줄 + `/plugin` 복사 블록만 보여 준다. 28KB 템플릿을 다시 쓰는 데 1~2분이 걸리기 때문이다.
-   - 채팅(버튼 창 도구 있음)에서 위젯을 그릴 때는 템플릿의 `<!-- 파일로 바로 열 때만 …-->`부터 그 뒤 첫 `</script>`까지(파일로 열 때만 쓰는 기본값·아이콘 대체)를 **빼고** 넣는다.
-   - 템플릿 위치: 설치된 스킬 폴더의 `ui/`. 없으면 `~/.skillbox/git.zip`을 풀거나 0절 빠른 명령을 다시 실행한다.
-   - 메인 프로젝트 대화: **탭 2개**(팀원·폴더 / 사용할 스킬)를 6절 창으로 띄운다.
-   - 스레드를 열 때마다 **저장 탭 1개**(커밋·푸시)가 같이 보인다. 저장 창은 작업 스레드에서만 띄운다.
-   - 아직 설치 안 된 메인 스킬(`skillbox-adrew` 7개 중 git을 뺀 나머지)은 스위치 자리에 **다운로드 버튼**으로 보여 준다. 누르면 그 자리가 "설치 중…"으로 바뀌고 `/git use <이름>`이 온다. Claude는 `~/.claude/skills/<이름>/SKILL.md`(채팅은 스킬 카드 저장)로 설치를 **확인한 뒤에만** `DATA.installed[<이름>]=true`, `DATA.on[<이름>]=true`로 창을 다시 띄운다. 실패하면 installed는 그대로 두고 `DATA.failed[<이름>]="<무슨 오류> → <해결 방법>"`을 넣어 다시 띄운다(다운로드 버튼 옆 ⚠️ 한 줄). 제거 버튼은 쓰레기통 아이콘이다.
-4. **메인 대화 안내 4줄 (D).** 이 4줄만, 그대로 보여 준다:
+   - **Code 탭 + 모드 있음(`MOD=yes`): 위젯을 그리지 않는다.** 탭 3개(팀원·폴더 / 사용할 스킬 / 저장)는 모드 패널이 이미 보여 준다. 바꿀 데이터가 있으면 `data.json`만 고쳐 쓴다(목표 5초).
+   - **Code 탭 + 모드 없음:** 위젯도 그리지 않고 4번의 `/plugin` 줄만 보여 준다.
+   - **채팅(버튼 창 도구 있음):** 디자인 코드는 jsDelivr에서 불러오고, Claude는 아래 세 줄만 쓴다. `DATA`만 실제 값으로 채운다(6절). 메인 창은 `main.js`, 저장 창은 `thread-save.js`.
+```html
+<h2 class="sr-only">깃 창</h2><div id="sb-git"></div>
+<script>var DATA={...};</script>
+<script src="https://cdn.jsdelivr.net/gh/adrew2880-collab/skillbox-adrew@main/skills/git/ui/dist/main.js" onerror="document.getElementById('sb-git').innerHTML='<button onclick=&quot;sendPrompt(\'깃 창 전체 코드로 다시 띄워줘\')&quot;>창 다시 띄우기 ↗</button>'"></script>
+```
+     - jsDelivr가 막혀 "깃 창 전체 코드로 다시 띄워줘"가 오면 지금 방식으로 한다: 스킬 폴더 `ui/main.html`을 통째로 넣되, `<!-- 파일로 바로 열 때만 …-->`부터 그 뒤 첫 `</script>`까지는 빼고 `var DATA` 줄만 바꾼다.
+     - `ui/dist/*.js`는 `ui/build.py`가 `ui/*.html`에서 만든다. HTML을 고치면 build.py를 돌리고 같이 커밋한다.
+   - 메인 프로젝트 대화: **탭 2개**(팀원·폴더 / 사용할 스킬). 작업 스레드: **저장 탭 1개**(커밋·푸시).
+   - 아직 설치 안 된 메인 스킬(`skillbox-adrew` 7개 중 git을 뺀 나머지)은 스위치 자리에 **다운로드 버튼**으로 보여 준다. 누르면 "설치 중…"이 되고 설치 요청이 온다. Claude는 `~/.claude/skills/<이름>/SKILL.md`(채팅은 스킬 카드 저장)로 설치를 **확인한 뒤에만** `installed`·`on`을 켠다(Code 탭은 `data.json`, 채팅은 창을 다시 띄움). 실패하면 installed는 그대로 두고 `failed[<이름>]="<무슨 오류> → <해결 방법>"`. 제거 버튼은 쓰레기통 아이콘이다.
+4. **첫 안내: 이 4줄 + 오류 줄만.** 다른 사용법·명령 목록은 붙이지 않는다.
 ```
 다른 프로젝트·채팅에서 창 띄우기: /git
 창 닫기: "깃 창 닫기"
 깃허브 연동 계정 변경: /git account change
 깃허브 연동 재확인: /git account check
 ```
-   - 오류가 있으면 그 아래에 오류마다 한 줄씩: `⚠️ <무슨 오류> → <해결 방법>`
-   - 예: `⚠️ 이 대화에는 버튼 창 도구가 없어요 → Code 탭이나 웹 claude.ai에서 /git`
-   - Code 탭에서 모드(skillbox-git)가 아직 없으면 4줄 바로 아래에 이 블록을 **한 번에 복사할 수 있게** 그대로 붙인다(한 줄 설명 + 코드 블록 하나). 이미 있으면 붙이지 않는다.
+   - 오류가 있으면 그 아래에 오류마다 한 줄씩: `⚠️ <무슨 오류> → <해결 방법>`. 예: `⚠️ 이 대화에는 버튼 창 도구가 없어요 → Code 탭이나 웹 claude.ai에서 /git`
+   - Code 탭에서 `MOD=no`면 오류 줄 하나 `⚠️ 탭 패널(모드)이 아직 없어요 → 아래 두 줄을 한 번에 붙여 넣기`와 그 바로 아래 코드 블록 하나:
 ```
 /plugin marketplace add adrew2880-collab/skillbox-adrew
 /plugin install skillbox-git@adrew-codex-duo
 ```
-     설명 줄: `탭 패널(팀원·폴더 / 사용할 스킬 / 저장)을 켜려면 아래 두 줄을 붙여 넣어 주세요:`
-5. 메모리 `/topics/github.md`에 `명령어 안내함`을 적는다. 다음부터는 물을 때만 다시 보여 준다.
+5. 안내했다는 표시: Code 탭은 `config.json`의 `"guided": true`, 채팅은 메모리 `/topics/github.md`에 `명령어 안내함`. 다음부터는 물을 때만 다시 보여 준다.
 
 ### 0-1. 지원 범위와 대체 화면 (E)
 - 1순위: Code 탭 모드 패널(대화 옆에 고정). 탭 3개(팀원·폴더 / 사용할 스킬 / 저장).
@@ -59,7 +66,7 @@ A=$(gh api user -q .login 2>/dev/null || echo NONE); mkdir -p ~/.skillbox ~/.cla
 - 버튼 창 도구가 없는 채팅(데스크톱 앱 채팅 탭 프로젝트 대화): AskUserQuestion으로 선택 버튼을 띄운다. 그것도 없으면 글 메뉴로 답하고, 4번 아래 오류 한 줄로 이유를 알린다.
 
 ### 0-2. `/git account change|check`
-- `change`: 1번 연결 확인을 다시 한다. 다른 계정으로 로그인하면 그 계정으로 연동하고 `/topics/github.md`와 `~/.skillbox/account`를 고친다.
+- `change`: 1번 연결 확인을 다시 한다. 다른 계정으로 로그인하면 그 계정으로 연동하고 Code 탭은 `~/.skillbox/config.json`, 채팅은 `/topics/github.md`를 고친다.
 - `check`: 계정 이름, 권한(읽기·쓰기), 접근 가능한 저장소 수를 **한 줄**로 답한다. 예: `🔐 adrew2880-collab · 쓰기 가능 · 저장소 12개`
 
 ## 1. 명령어 안내
@@ -135,14 +142,14 @@ OFF: dtn-walkframe-making
 **띄우는 순서 (빠르게, 실패해도 멈추지 않게):**
 1. 먼저 한 줄로 "깃 창 여는 중이에요"라고 답을 시작한다. 사용자가 빈 화면만 보며 기다리지 않게 하기 위해서다.
 2. visualize 도구가 있는지 확인한다(`show_widget`, 필요하면 ToolSearch로 불러옴). 처음 띄울 때는 `read_me`(modules: interactive, mockup)를 먼저 한 번 부른다.
-3. 템플릿과 데이터는 가장 가까운 곳부터 쓴다. 스킬 폴더의 `ui/` → 이 세션에 이미 있는 skillbox 클론 → `add_repo` 후 `git clone --depth 1`. 클론이 2분 넘게 걸리거나 실패하면 기다리지 말고 4로 간다.
+3. 데이터는 가장 가까운 곳부터 쓴다: `~/.skillbox/cache/data.json`(Code 탭) → 이 세션의 skillbox 클론 → `gh`/`add_repo`. 디자인 코드는 jsDelivr(0절 3번).
 4. **대체 화면:** visualize 도구가 없거나 템플릿을 못 가져오면, AskUserQuestion으로 같은 기능의 버튼(커밋, 푸시, 저장소 고르기, 스킬 켜기)을 띄우고 이유를 한 줄로 알린다. 그것도 없으면 7줄 이내 글 메뉴로 답한다.
 5. `/git`이 짧은 시간에 두 번 들어오면(예: `/git`과 `/anthropic-skills:git`) 한 번만 처리한다.
 
 **템플릿 위치:**
-- 이 스킬 폴더의 `ui/main.html`(메인 창), `ui/thread-save.html`(저장 창)을 쓴다.
-- 스킬 폴더에 `ui/`가 없으면(claude.ai 카드로 저장한 경우) 깃허브 `adrew2880-collab/skillbox-adrew`의 `skills/git/ui/`를 읽어서 쓴다(`add_repo` 읽기 + clone).
-- 템플릿 맨 아래 스크립트의 `var DATA={...}` 한 줄만 실제 값으로 바꾸고, 나머지 HTML·CSS는 고치지 않는다. 그래야 디자인이 매번 같다.
+- 기본은 0절 3번의 jsDelivr 세 줄(`<div id="sb-git">` + `var DATA` + `dist/main.js` 또는 `dist/thread-save.js`)이다. 템플릿을 통째로 쓰지 않으니 `ui/`가 없는 스킬 카드에서도 그대로 된다.
+- jsDelivr가 막혔을 때만 이 스킬 폴더의 `ui/main.html`·`ui/thread-save.html`(없으면 깃허브 `skills/git/ui/`)을 통째로 쓴다. 파일 전용 블록은 빼고 `var DATA` 줄만 바꾼다.
+- `DATA` 말고는 고치지 않는다. 그래야 디자인이 매번 같다.
 
 **언제 어떤 창을 띄우나:**
 | 상황 | 창 |
@@ -155,7 +162,7 @@ OFF: dtn-walkframe-making
 - "깃 창 끄기"라고 하면 이 대화에서는 창을 자동으로 띄우지 않고 글로만 답한다. `/git`을 치면 다시 띄운다.
 
 **DATA 채우는 법 (메인 창):**
-- `account`: 연동 계정(`/topics/github.md`)
+- `account`: 연동 계정(Code 탭 `~/.skillbox/config.json`, 채팅 `/topics/github.md`)
 - `team`: 연결된 저장소의 `TEAM.md`를 직책별로 묶는다. 없으면 `[{t:'관리',c:'violet',m:[{n:계정,r:'관리자',p:'/ (전체)'}]}]`
 - `repos`: `list_repos` 결과의 이름들
 - `repo`, `files`: 지금 프로젝트 저장소와 그 파일 목록(`git ls-files`, 최대 300개)

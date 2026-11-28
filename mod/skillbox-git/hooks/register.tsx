@@ -7,7 +7,7 @@ const PLUGIN = 'skillbox-git'
 const PANE = 'skillbox-git'
 const ACCOUNT = 'adrew2880-collab'
 const REPO = 'skillbox-adrew'
-const VERSION = '0.5.0'
+const VERSION = '0.6.0'
 
 const tab = atom({ plugin: PLUGIN, key: 'tab' } as const, 'team' as Tab, {
   shape: 'tab-1',
@@ -130,6 +130,77 @@ const GUIDE = [
   '깃허브 연동 재확인: /git account check',
 ]
 
+// data.json이 바뀌면 올라가는 번호: 그리기가 이 값을 읽어서 다시 그려진다
+const rev = atom({ plugin: PLUGIN, key: 'rev' } as const, 0, { shape: 'rev-1' })
+
+// ~/.skillbox/cache/data.json: 위젯 DATA와 같은 모양. Claude가 쓰고 모드가 읽는다.
+type Data = {
+  account?: string
+  team?: { t: string; m: { n: string; r: string; p: string }[] }[]
+  repos?: (string | { n: string; v?: Visibility; d?: string })[]
+  repo?: string
+  files?: string[]
+  info?: Record<string, string>
+  folders?: { name: string; items: string[] }[]
+  presets?: Record<string, string[]>
+  installed?: Record<string, boolean | number>
+  on?: Record<string, boolean | number>
+  errors?: string[]
+}
+type View = {
+  ACCOUNT: string
+  REPO: string
+  TEAM: typeof TEAM
+  INFO: Record<string, string>
+  FOLDERS: typeof FOLDERS
+  PRESETS: Record<string, string[]>
+  ENTRIES: typeof ENTRIES
+  REPOS: typeof REPOS
+  installed: Record<string, boolean>
+  on: Record<string, boolean>
+  errors: string[]
+}
+const DEFAULT_VIEW: View = {
+  ACCOUNT, REPO, TEAM, INFO, FOLDERS, PRESETS, ENTRIES, REPOS,
+  installed: {}, on: {}, errors: [],
+}
+const bools = (r?: Record<string, boolean | number>) =>
+  Object.fromEntries(Object.entries(r ?? {}).map(([k, v]) => [k, !!v]))
+const toView = (d: Data): View => {
+  const repo = d.repo ?? REPO
+  const tops = new Map<string, boolean>()
+  for (const f of d.files ?? []) {
+    const [head, ...rest] = f.split('/')
+    if (head) tops.set(head, (tops.get(head) ?? false) || rest.length > 0)
+  }
+  return {
+    ACCOUNT: d.account ?? ACCOUNT,
+    REPO: repo,
+    TEAM: d.team
+      ? d.team.map(g => ({ title: g.t, members: g.m.map(m => ({ name: m.n, role: m.r, path: m.p })) }))
+      : TEAM,
+    INFO: { ...INFO, ...(d.info ?? {}) },
+    FOLDERS: d.folders?.length ? d.folders.map(f => ({ name: f.name, items: f.items })) : FOLDERS,
+    PRESETS: d.presets ?? PRESETS,
+    ENTRIES: tops.size
+      ? [...tops].map(([name, isDir]) => ({ name, isDir })).sort((a, b) => Number(b.isDir) - Number(a.isDir))
+      : ENTRIES,
+    REPOS: d.repos?.length
+      ? d.repos.map(r =>
+          typeof r === 'string'
+            ? { name: r, visibility: 'private' as Visibility, date: '' }
+            : { name: r.n, visibility: r.v ?? 'private', date: r.d ?? '' },
+        )
+      : REPOS,
+    installed: bools(d.installed),
+    on: bools(d.on),
+    errors: d.errors ?? [],
+  }
+}
+let cache: { mtime: number; view: View } | undefined
+const homeOf = async ($: { env: { get: (n: string) => Promise<string | undefined> } }) =>
+  (await $.env.get('USERPROFILE')) ?? (await $.env.get('HOME'))
+
 export const register: Register = on_ => {
   on_('session.start', async ($, e, next) => {
     await $.command.register({
@@ -139,8 +210,21 @@ export const register: Register = on_ => {
     void $.ui.open({ id: PANE, title: 'skillbox git' })
     // 모드가 깔려 있다는 표시: git 스킬 0절이 이 파일로 /plugin 안내를 생략한다
     void (async () => {
-      const home = (await $.env.get('USERPROFILE')) ?? (await $.env.get('HOME'))
-      if (home) await $.fs.write(`${home}/.skillbox/mod`, `${PLUGIN} ${VERSION}\n`)
+      const home = await homeOf($)
+      if (!home) return
+      await $.fs.write(`${home}/.skillbox/mod`, `${PLUGIN} ${VERSION}\n`)
+      // data.json이 바뀌면 탭을 다시 그린다 (Claude는 위젯 대신 이 파일만 쓴다)
+      const path = `${home}/.skillbox/cache/data.json`
+      let seen = -1
+      $.clock.every(3000, () => {
+        void (async () => {
+          const m = (await $.fs.exists(path)) ? (await $.fs.stat(path)).mtimeMs : 0
+          if (m !== seen) {
+            seen = m
+            await update($, rev, n => n + 1)
+          }
+        })().catch(() => undefined)
+      })
     })().catch(() => undefined)
 
     return next(e)
@@ -159,9 +243,27 @@ export const register: Register = on_ => {
 
   on_('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
     const { Box, Text, Button, Input } = $.ui.resolve(e)
+    await read($, rev)
+    let D = DEFAULT_VIEW
+    const home = await homeOf($)
+    const dataPath = `${home ?? ''}/.skillbox/cache/data.json`
+    if (home && (await $.fs.exists(dataPath))) {
+      const st = await $.fs.stat(dataPath)
+      if (!cache || cache.mtime !== st.mtimeMs) {
+        try {
+          cache = { mtime: st.mtimeMs, view: toView(JSON.parse(String(await $.fs.read(dataPath))) as Data) }
+        } catch {
+          cache = {
+            mtime: st.mtimeMs,
+            view: { ...DEFAULT_VIEW, errors: ['⚠️ data.json을 읽지 못했어요 → /git 으로 다시 만들기'] },
+          }
+        }
+      }
+      D = cache.view
+    }
     const current = await read($, tab)
-    const flags = await read($, on)
-    const inst = await read($, installed)
+    const flags = { ...D.on, ...(await read($, on)) }
+    const inst = { ...D.installed, ...(await read($, installed)) }
     const fold = await read($, folded)
     const q = await read($, query)
     const text = await read($, draft)
@@ -222,7 +324,7 @@ export const register: Register = on_ => {
     const applyPreset = (k: string) => () =>
       update($, on, () =>
         Object.fromEntries(
-          Object.keys(INFO).map(n => [n, (PRESETS[k] ?? []).includes(n)]),
+          Object.keys(D.INFO).map(n => [n, (D.PRESETS[k] ?? []).includes(n)]),
         ),
       )
 
@@ -246,7 +348,7 @@ export const register: Register = on_ => {
           <Button key="fold-team" label={fold.team ? '▼' : '▲'} onPress={toggleFold('team')} />
         </Box>
         {!fold.team &&
-          TEAM.map(g => (
+          D.TEAM.map(g => (
             <Box key={g.title} flexDirection="column">
               <Text dimColor>{g.title}</Text>
               {g.members.map(m => (
@@ -258,11 +360,11 @@ export const register: Register = on_ => {
           ))}
         <Box flexDirection="row" gap={1}>
           <Text bold>폴더</Text>
-          <Text dimColor>{REPOS[0]?.name}</Text>
+          <Text dimColor>{D.REPOS[0]?.name}</Text>
           <Button key="fold-folder" label={fold.folder ? '▼' : '▲'} onPress={toggleFold('folder')} />
         </Box>
         {!fold.folder &&
-          ENTRIES.map(en => (
+          D.ENTRIES.map(en => (
             <Box key={en.name} flexDirection="row" gap={1}>
               <Text>
                 {en.isDir ? '▸ ' : '  '}
@@ -272,7 +374,7 @@ export const register: Register = on_ => {
                 key={`get-${en.name}`}
                 label={en.isDir ? '↓ 폴더' : '↓ 받기'}
                 onPress={say(
-                  `깃허브 ${ACCOUNT}/${REPO}의 ${en.name}${en.isDir ? ' 폴더 가져와줘' : ' 파일 받아줘'}`,
+                  `깃허브 ${D.ACCOUNT}/${D.REPO}의 ${en.name}${en.isDir ? ' 폴더 가져와줘' : ' 파일 받아줘'}`,
                 )}
               />
             </Box>
@@ -284,14 +386,14 @@ export const register: Register = on_ => {
     const presetList = (
       <Box flexDirection="column">
         <Text dimColor>프리셋</Text>
-        {Object.keys(PRESETS).map(k => (
-          <Button key={`preset-${k}`} label={`${k} (${(PRESETS[k] ?? []).length})`} onPress={applyPreset(k)} />
+        {Object.keys(D.PRESETS).map(k => (
+          <Button key={`preset-${k}`} label={`${k} (${(D.PRESETS[k] ?? []).length})`} onPress={applyPreset(k)} />
         ))}
       </Box>
     )
 
-    const skillRows = Object.keys(INFO)
-      .filter(n => !q || n.includes(q.toLowerCase()) || (INFO[n] ?? "").includes(q))
+    const skillRows = Object.keys(D.INFO)
+      .filter(n => !q || n.includes(q.toLowerCase()) || (D.INFO[n] ?? "").includes(q))
       .map(n => (
         <Box key={`sk-${n}`} flexDirection="column">
           <Box flexDirection="row" gap={1}>
@@ -311,7 +413,7 @@ export const register: Register = on_ => {
             {inst[n] && (
               <Button key={`rm-${n}`} label="🗑" onPress={remove(n)} />
             )}
-            <Text dimColor>{INFO[n]}</Text>
+            <Text dimColor>{D.INFO[n]}</Text>
           </Box>
           {failMap[n] && <Text>{failMap[n]}</Text>}
         </Box>
@@ -338,7 +440,7 @@ export const register: Register = on_ => {
                 {skillRows}
                 <Box flexDirection="row" gap={1}>
                   <Button key="apply" label="적용 ↗" onPress={() => $.prompt.submit({
-                    text: `이 프로젝트 스킬 설정 적용 — 켜기: ${Object.keys(INFO).filter(n => flags[n] && inst[n]).join(', ') || '없음'} / 끄기: ${Object.keys(INFO).filter(n => !flags[n] && inst[n]).join(', ') || '없음'}`,
+                    text: `이 프로젝트 스킬 설정 적용 — 켜기: ${Object.keys(D.INFO).filter(n => flags[n] && inst[n]).join(', ') || '없음'} / 끄기: ${Object.keys(D.INFO).filter(n => !flags[n] && inst[n]).join(', ') || '없음'}`,
                   })} />
                   <Button key="more" label="더보기…" onPress={say('스킬 더 찾아줘 (내 계정·깃허브 skillbox·공개 스킬에서 검색)')} />
                 </Box>
@@ -353,10 +455,10 @@ export const register: Register = on_ => {
     const saveView = (
       <Box flexDirection="column" gap={1}>
         <Text bold>작업 스레드 저장</Text>
-        <Text dimColor>프로젝트 · 저장 계정 {ACCOUNT}</Text>
+        <Text dimColor>프로젝트 · 저장 계정 {D.ACCOUNT}</Text>
         <Box flexDirection="row" gap={1}>
-          <Button key="commit" label="커밋" onPress={say(`/git commit --repo ${ACCOUNT}/${REPO} (이 대화 진행 상황)`)} />
-          <Button key="push" label="푸시" onPress={say(`/git push --repo ${ACCOUNT}/${REPO} (이 대화 진행 상황)`)} />
+          <Button key="commit" label="커밋" onPress={say(`/git commit --repo ${D.ACCOUNT}/${D.REPO} (이 대화 진행 상황)`)} />
+          <Button key="push" label="푸시" onPress={say(`/git push --repo ${D.ACCOUNT}/${D.REPO} (이 대화 진행 상황)`)} />
         </Box>
         <Box flexDirection="row" gap={1}>
           <Button
@@ -371,14 +473,14 @@ export const register: Register = on_ => {
           />
         </Box>
         <Text>저장할 곳</Text>
-        {REPOS.filter(r => r.visibility === vis).map(r => (
+        {D.REPOS.filter(r => r.visibility === vis).map(r => (
           <Button
             key={`repo-${r.name}`}
             label={`${chosen[vis] === r.name || !chosen[vis] ? '●' : '○'} ${r.name} · ${r.date}`}
             onPress={() => update($, picked, p => ({ ...p, [vis]: r.name }))}
           />
         ))}
-        {REPOS.filter(r => r.visibility === vis).length === 0 && (
+        {D.REPOS.filter(r => r.visibility === vis).length === 0 && (
           <Text dimColor>{vis === 'private' ? '프라이빗' : '퍼블릭'} 저장소가 없어요.</Text>
         )}
         <Input
@@ -397,6 +499,9 @@ export const register: Register = on_ => {
       <Box flexDirection="column">
         {GUIDE.map(line => (
           <Text key={line} dimColor>{line}</Text>
+        ))}
+        {D.errors.map(line => (
+          <Text key={`err-${line}`}>{line}</Text>
         ))}
       </Box>
     )
