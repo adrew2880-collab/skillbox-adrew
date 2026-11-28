@@ -1,5 +1,10 @@
 ﻿# skillbox-adrew — 클로드-코덱스 스킬 모음
 
+## 사용법 (Code 탭 깃 패널)
+1. 스킬 받기: claude.ai 설정 → 기능 → 스킬에서 `zips/git.zip` 올리기 (또는 Claude에게 "Skillbox_adrew의 git스킬 불러와줘")
+2. Code 탭에서 `/git` → (처음 한 번) "깃 패널 설치할게요" → **예**
+3. 앱 새로고침(Ctrl+R) → `/git` → 프롬프트 위에 깃 패널(팀원·폴더 / 사용할 스킬 / 저장)
+
 ## 한 줄로 전부 불러오기
 
 > 아무 계정에서 **"Skillbox_adrew의 git스킬 불러와줘"** 한 문장이면 깃허브 연결 확인 → git 스킬 설치 → 창 띄우기 → 안내 4줄까지 자동으로 진행한다. 아직 안 받은 메인 스킬은 스위치 자리의 다운로드 버튼으로 받는다.
@@ -33,7 +38,7 @@ Claude를 머리(대화·설계·리뷰)로, Codex CLI를 몸(코딩·빌드·�
 2. 설정 → 기능(Capabilities) → 스킬에서 업로드한다.
 
 ### Claude Code 플러그인
-탭 패널(모드)과 git 스킬을 함께 설치하려면 이 두 줄을 한 번에 붙여 넣는다:
+보통은 위 사용법 2번(/git → 예)이 사용자 설정에 플러그인을 켜 줘서 필요 없다. 자동 설치가 안 될 때만 이 두 줄을 한 번에 붙여 넣는다:
 ```
 /plugin marketplace add adrew2880-collab/skillbox-adrew
 /plugin install skillbox-git@adrew-codex-duo
