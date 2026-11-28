@@ -170,6 +170,7 @@ OFF: dtn-walkframe-making
 - `folders`: `내 계정 스킬`(이 대화에서 보이는 사용자 스킬), 그다음 7절 기본 스킬 저장소마다 폴더 하나(`skillbox-adrew`, `ponytail`), 마지막으로 프로젝트 저장소 이름(그 저장소 `.claude/skills/`가 있으면)
 - `presets`: 저장소 `presets/*.json`의 `{name: skills}`. `presetSrc`는 `skillbox-adrew/presets`
 - `mine`, `on`: 이 프로젝트에서 쓰는 스킬과 켜짐 상태(CLAUDE.md의 스킬 설정, 없으면 켜진 프리셋)
+- `invites`·`fetch`는 `/git refresh` 명령이 쓰는 `~/.skillbox/cache/team.json`에서 가져온다.
 - `invites`: 받은 초대 `[{id, from, repo}]`. `gh api user/repository_invitations --jq '[.[]|{id:.id,from:.inviter.login,repo:.repository.full_name}]'`. 없으면 `[]`. 팀원·폴더 탭 맨 위에 `📨 <보낸사람>/<저장소> 초대` + [수락] [거절].
 - `fetch`: 새로고침 결과 `{at:'HH:MM', n, by, when:'HH:MM', where, changed:[경로], err}`. `git fetch` 후 `git log HEAD..@{u} --format='%an%x09%at'`(n·by·when), `git diff --name-only HEAD...@{u}`(changed, where=가장 많이 바뀐 맨 위 폴더). 바뀐 폴더·파일에는 점이 붙는다.
 
@@ -182,7 +183,10 @@ OFF: dtn-walkframe-making
 - `깃허브 계정/저장소의 경로 폴더 가져와줘|파일 받아줘`: 작업 폴더로 가져오고 파일 카드로 보내며, PC가 연결돼 있으면 기본 받기 위치에도 둔다.
 - `폴더 탭에 계정/저장소 저장소 파일 목록 보여줘`: 그 저장소로 `repo`, `files`를 바꿔 메인 창을 다시 띄운다.
 - `/git invite accept <id>` / `/git invite decline <id>`: `gh api -X PATCH|DELETE user/repository_invitations/<id>`. 수락하면 `team`에 `{t:'들어간 팀', m:[{n:보낸사람, r:'초대한 사람', p:저장소}]}`를 더하고 `repos`에 그 저장소를 넣어 창을 다시 띄운다(Code 탭은 data.json). 실패하면 `⚠️ <저장소> 초대 수락 실패 → 깃허브 알림에서 직접`.
-- `/git refresh`: 위 `fetch` 값을 채워 창을 다시 띄운다. `invites`도 다시 읽는다. 원격이 없으면 `err`에 `⚠️ 따라가는 원격 브랜치가 없어요 → git push -u origin <브랜치>`.
+- `/git refresh`: 아래 Bash 명령 **한 번**(jq 없이 git·`gh --jq`·awk만 씀, 약 2초)으로 `~/.skillbox/cache/team.json`에 `{fetch, invites}`를 쓰고, 그 값을 `DATA.fetch`·`DATA.invites`에 넣어 창을 다시 띄운다(Code 탭은 이 파일로 끝). 다른 도구로 JSON을 만들지 않는다.
+```bash
+B=~/.skillbox; mkdir -p $B/cache; T=$(date +%H:%M); E=""; git fetch --quiet 2>/dev/null || E="⚠️ 새로고침 실패 → 이 폴더가 깃 저장소인지, 원격이 있는지 확인"; L=$(git log 'HEAD..@{u}' --format='%an%x09%at' 2>/dev/null) || { [ -z "$E" ] && E="⚠️ 따라가는 원격 브랜치가 없어요 → git push -u origin <브랜치>"; }; C=$(git diff --name-only 'HEAD...@{u}' 2>/dev/null); I=$(gh api user/repository_invitations --jq '[.[]|{id:.id,from:.inviter.login,repo:.repository.full_name}]' 2>/dev/null || echo '[]'); { printf '%s\n' "$L" | sed 's/^/L\t/'; printf '%s\n' "$C" | sed 's/^/C\t/'; } | awk -F'\t' -v at="$T" -v err="$E" -v inv="$I" 'function q(s){gsub("\"","\\\"",s);return "\"" s "\""} $1=="L"&&$2!=""{n++; if(n==1){by=$2; w=strftime("%H:%M",$3)}} $1=="C"&&$2!=""{f=$2; ch=ch (ch?",":"") q(f); top=(index(f,"/")?substr(f,1,index(f,"/")-1):"/"); c[top]++; if(c[top]>best){best=c[top];wh=top}} END{printf "{\"fetch\":{\"at\":%s,\"n\":%d,\"by\":%s,\"when\":%s,\"where\":%s,\"changed\":[%s],\"err\":%s},\"invites\":%s}\n", q(at), n, q(by), q(w), q(wh), ch, q(err), inv}' > $B/cache/team.json; cat $B/cache/team.json
+```
 - `/git pull`: `git pull --ff-only` 후 `/git refresh`와 같이 다시 띄운다. 겹치면 `err`에 `⚠️ 받기 실패(내 변경과 겹침) → "깃 받기 도와줘"`.
 - `/git invite <아이디>`: 깃허브 아이디만 받는다. `@`가 들어 있으면(이메일) 실행하지 않고 `⚠️ 개인 저장소는 깃허브 아이디로만 초대돼요 → 친구 깃허브 아이디를 넣어주세요` 한 줄. 아이디면 reference.md의 invite 절차.
 - Code 탭 모드는 초대 수락·거절, 새로고침(↻), 받기를 `gh`·`git`으로 직접 해서 이 명령들이 오지 않는다. 초대 보내기만 `/git invite <아이디>`로 온다.
