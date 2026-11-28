@@ -12,13 +12,12 @@ description: "/git" 명령어 모음. "/git command"로 목록을 보고, /git n
 ## 0. 처음 쓸 때 (한 문장 불러오기, BRIEF v2 A~E)
 사용자가 **"Skillbox_adrew의 git스킬 불러와줘"** 한 문장만 보내도 아래를 끝까지 자동으로 한다. 계정이 어디든 같다.
 
-**빠르게 (Code 탭, 목표: 첫 설치 1분 · 설치된 계정 5초):** 1·2번과 창 데이터는 Bash 명령 **한 번**으로 한다. 도구 호출마다 몇 초씩 드니 나눠 실행하지 않는다.
+**빠르게 (Code 탭, 목표: 첫 설치 1분 · 설치된 계정 5초):** 연결 확인과 창 데이터는 Bash 명령 **한 번**으로 한다. 도구 호출마다 몇 초씩 드니 나눠 실행하지 않는다. Claude는 `~/.claude/skills`에 스킬을 직접 내려받지 않는다(자동 모드의 안전 검사가 막는다). 설치는 사용자가 붙여 넣는 `/plugin` 두 줄이 한다.
 ```bash
-B=~/.skillbox; mkdir -p $B/cache ~/.claude/skills; A=$(gh api user -q .login 2>/dev/null || echo NONE); ( curl -sfL https://raw.githubusercontent.com/adrew2880-collab/skillbox-adrew/main/zips/git.zip -o $B/git.zip && cd ~/.claude/skills && unzip -oq $B/git.zip && echo ok > $B/.s || echo fail > $B/.s ) & if [ "$A" != NONE ]; then R=$(gh repo list --limit 30 --json name,visibility,pushedAt --jq '[.[]|{n:.name,v:(.visibility|ascii_downcase),d:.pushedAt[0:10]}]' 2>/dev/null || echo '[]'); printf '{"account":"%s"}\n' "$A" > $B/config.json; printf '{"account":"%s","repos":%s}\n' "$A" "$R" > $B/cache/data.json; fi; wait; [ -f $B/mod ] && M=yes || M=no; echo "ACCOUNT=$A SKILL=$(cat $B/.s) MOD=$M"
+B=~/.skillbox; mkdir -p $B/cache; A=$(gh api user -q .login 2>/dev/null || echo NONE); if [ "$A" != NONE ]; then R=$(gh repo list --limit 30 --json name,visibility,pushedAt --jq '[.[]|{n:.name,v:(.visibility|ascii_downcase),d:.pushedAt[0:10]}]' 2>/dev/null || echo '[]'); printf '{"account":"%s"}\n' "$A" > $B/config.json; printf '{"account":"%s","repos":%s}\n' "$A" "$R" > $B/cache/data.json; fi; [ -f $B/mod ] && M=yes || M=no; echo "ACCOUNT=$A MOD=$M"
 ```
 - `ACCOUNT=NONE` → 1번의 `gh auth login --web`, 끝나면 같은 명령을 한 번 더.
-- `SKILL=fail` → 4번 아래 `⚠️ git 스킬 받기 실패 → 인터넷 연결 확인 후 "깃 스킬 다시 받아줘"`.
-- `MOD=no` → 4번 아래 `/plugin` 줄(4번 끝). `MOD=yes`면 붙이지 않는다(모드가 켜질 때 `~/.skillbox/mod`를 쓴다).
+- `MOD=no` → 4번 아래 `/plugin` 두 줄(4번 끝). 이 두 줄이 탭 패널(모드)과 git 스킬을 함께 설치한다. `MOD=yes`면 붙이지 않는다(모드가 켜질 때 `~/.skillbox/mod`를 쓴다).
 - 그다음 바로 3번과 4번을 **한 답**에 끝낸다. 확인 질문은 하지 않는다.
 
 **저장 위치 (Code 탭):** 메모리 대신 파일을 쓴다.
@@ -30,7 +29,7 @@ B=~/.skillbox; mkdir -p $B/cache ~/.claude/skills; A=$(gh api user -q .login 2>/
    - Code 탭: 위 명령의 `ACCOUNT`. `NONE`이면 `gh auth login --web`으로 브라우저 로그인 창을 연다. 비밀번호·토큰·한 번만 쓰는 코드는 Claude가 입력하지 않고 사용자가 직접 넣는다.
    - 채팅: claude.ai 깃허브 연결이 없으면 연결 화면 링크와 "설정 → 커넥터 → GitHub 연결" 한 줄을 보여 주고, 연결되면 이어서 한다.
 2. **git 스킬 설치:**
-   - Code 탭: 위 명령이 `zips/git.zip` 하나로 `~/.claude/skills/git/`(SKILL.md, reference.md, ui/)에 둔다. 클론하지 않는다.
+   - Code 탭: `skillbox-git` 플러그인에 git 스킬(SKILL.md, reference.md, ui/)이 들어 있다. 4번의 `/plugin` 두 줄을 사용자가 붙여 넣으면 모드와 스킬이 함께 깔린다. 손으로 받는 방법은 README '직접 복사'.
    - 채팅: 이 스킬 카드를 저장한다.
 3. **창 띄우기:**
    - **Code 탭 + 모드 있음(`MOD=yes`): 위젯을 그리지 않는다.** 탭 3개(팀원·폴더 / 사용할 스킬 / 저장)는 모드 패널이 이미 보여 준다. 바꿀 데이터가 있으면 `data.json`만 고쳐 쓴다(목표 5초).
@@ -53,7 +52,7 @@ B=~/.skillbox; mkdir -p $B/cache ~/.claude/skills; A=$(gh api user -q .login 2>/
 깃허브 연동 재확인: /git account check
 ```
    - 오류가 있으면 그 아래에 오류마다 한 줄씩: `⚠️ <무슨 오류> → <해결 방법>`. 예: `⚠️ 이 대화에는 버튼 창 도구가 없어요 → Code 탭이나 웹 claude.ai에서 /git`
-   - Code 탭에서 `MOD=no`면 오류 줄 하나 `⚠️ 탭 패널(모드)이 아직 없어요 → 아래 두 줄을 한 번에 붙여 넣기`와 그 바로 아래 코드 블록 하나:
+   - Code 탭에서 `MOD=no`면 오류 줄 하나 `⚠️ 탭 패널·git 스킬이 아직 없어요 → 아래 두 줄을 한 번에 붙여 넣기`와 그 바로 아래 코드 블록 하나:
 ```
 /plugin marketplace add adrew2880-collab/skillbox-adrew
 /plugin install skillbox-git@adrew-codex-duo

@@ -1,0 +1,91 @@
+<h2 class="sr-only">작업 스레드 패널: 고른 저장소에 이 대화의 진행 상황을 커밋·푸시</h2>
+<!-- 파일로 바로 열 때만 쓰이는 기본값: 채팅 위젯은 자기 변수·아이콘 글꼴을 주므로 그대로 보인다 (@layer는 위젯 변수보다 약함) -->
+<style>
+@layer sbdefaults{
+:root{--text-primary:#1f1f1e;--text-secondary:#5f5e5a;--text-muted:#8a8984;--text-danger:#b3261e;--text-accent:#2f6fd6;--border:rgba(0,0,0,.12);--border-strong:rgba(0,0,0,.2);--border-stronger:rgba(0,0,0,.32);--border-danger:#e3a39e;--surface-2:#f4f3ef;--fill-secondary:#eceae4;--fill-ghost-hover:rgba(0,0,0,.05);--fill-ghost-selected:rgba(0,0,0,.08);--fill-danger:#b3261e;--fill-success:#2f8a4c;--fill-pro:#6b4fd8;--on-danger:#fff;--bg-accent:#e7effc;--radius:8px;--font-mono:ui-monospace,Consolas,monospace;--text-tint-violet:#6b4fd8;--bg-tint-violet:#efebfc;--text-tint-blue:#2f6fd6;--bg-tint-blue:#e7effc;--text-tint-green:#2f8a4c;--bg-tint-green:#e6f4ea;--text-tint-amber:#9a6a00;--bg-tint-amber:#fbf1d9;--text-tint-red:#b3261e;--bg-tint-red:#fbe9e7;--text-tint-gray:#5f5e5a;--bg-tint-gray:#eceae4;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--text-primary:#ecebe6;--text-secondary:#b5b3ac;--text-muted:#8c8a84;--text-danger:#f2928a;--text-accent:#8ab4f8;--border:rgba(255,255,255,.12);--border-strong:rgba(255,255,255,.2);--border-stronger:rgba(255,255,255,.32);--border-danger:#7a3a35;--surface-2:#2a2a28;--fill-secondary:#34332f;--fill-ghost-hover:rgba(255,255,255,.06);--fill-ghost-selected:rgba(255,255,255,.1);--fill-danger:#d9534a;--fill-success:#4caf6e;--fill-pro:#9a85f0;--on-danger:#fff;--bg-accent:#1f2f4a;--text-tint-violet:#b6a6f7;--bg-tint-violet:#2e2747;--text-tint-blue:#8ab4f8;--bg-tint-blue:#1f2f4a;--text-tint-green:#7fd197;--bg-tint-green:#1e3326;--text-tint-amber:#f0c060;--bg-tint-amber:#3a2f14;--text-tint-red:#f2928a;--bg-tint-red:#3d2321;--text-tint-gray:#b5b3ac;--bg-tint-gray:#34332f}}
+html.noti{background:Canvas;color:var(--text-primary);font-family:system-ui,"Malgun Gothic",sans-serif;font-size:13px}
+html.noti body{width:680px;margin:0 auto;padding:12px 0;box-sizing:border-box}
+html.noti button{background:transparent;border:0.5px solid var(--border-strong);border-radius:6px;cursor:pointer}
+html.noti input{font:inherit;color:inherit;background:transparent;border:0.5px solid var(--border-strong);border-radius:6px;padding:3px 6px}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+}
+html.noti .ti{font-style:normal;display:inline-block;min-width:1em;text-align:center}
+html.noti .ti::before{font-family:system-ui,"Segoe UI Symbol",sans-serif}
+html.noti .ti-adjustments::before{content:"⚙"}html.noti .ti-brand-github::before{content:"🐙"}html.noti .ti-checks::before,html.noti .ti-check::before{content:"✓"}html.noti .ti-circle-check::before{content:"✔"}
+html.noti .ti-chevron-down::before{content:"▾"}html.noti .ti-chevron-up::before{content:"▴"}html.noti .ti-chevron-left::before{content:"‹"}html.noti .ti-chevron-right::before{content:"›"}
+html.noti .ti-device-floppy::before{content:"💾"}html.noti .ti-dots::before{content:"…"}html.noti .ti-download::before{content:"⬇"}html.noti .ti-upload::before{content:"⬆"}
+html.noti .ti-file::before{content:"📄"}html.noti .ti-file-zip::before{content:"🗜"}html.noti .ti-markdown::before{content:"Ⓜ"}html.noti .ti-folder::before{content:"📁"}html.noti .ti-folder-open::before{content:"📂"}
+html.noti .ti-plus::before{content:"+"}html.noti .ti-puzzle::before{content:"🧩"}html.noti .ti-search::before{content:"🔍"}html.noti .ti-stack-2::before{content:"☰"}html.noti .ti-trash::before{content:"🗑"}html.noti .ti-users::before{content:"👥"}html.noti .ti-x::before{content:"✕"}html.noti .ti-git-branch::before{content:"⑂"}
+</style>
+<script>
+// 아이콘 글꼴(tabler-icons)을 주는 스타일이 없으면(파일로 바로 연 경우) 글자 아이콘으로 대체
+(function(){function chk(){var p=document.createElement('i');p.className='ti';p.style.position='absolute';p.style.visibility='hidden';document.documentElement.appendChild(p);var f=getComputedStyle(p).fontFamily||'';p.remove();if(!/tabler/i.test(f))document.documentElement.classList.add('noti');else document.documentElement.classList.remove('noti');}if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',chk);else chk();})();
+</script>
+<style>
+button{height:24px;min-height:24px;font-size:11px;padding:0 6px;line-height:1;white-space:nowrap;display:inline-flex;align-items:center;gap:3px;color:var(--text-secondary);letter-spacing:-0.2px}
+button .ti{font-size:11px}
+input[type=text]{height:26px;font-size:11px}
+.sw{position:relative;width:32px;height:18px;border-radius:9px;background:var(--fill-secondary);border:0.5px solid var(--border-strong);cursor:pointer;flex-shrink:0;transition:background-color .28s ease}
+.sw::after{content:'';position:absolute;top:1.5px;left:2px;width:14px;height:14px;border-radius:50%;background:var(--surface-2);border:0.5px solid var(--border-strong);transition:transform .28s cubic-bezier(.4,0,.2,1)}
+.sw.on{background:var(--fill-pro)}
+.sw.on::after{transform:translateX(13px)}
+.swl{font-size:11px;color:var(--text-muted);transition:color .2s}
+.swl.act{color:var(--text-primary);font-weight:500}
+.repo{display:flex;align-items:center;gap:6px;padding:4px 8px;border-radius:var(--radius);cursor:pointer;font-size:11px;min-height:26px}
+.repo:hover{background:var(--fill-ghost-hover)}
+.ib{width:24px;padding:0;justify-content:center}
+.ib .ti{font-size:12px}
+.mt{font-size:11px;color:var(--text-muted)}
+</style>
+<div style="background:var(--surface-2);border:0.5px solid var(--border);border-radius:12px;padding:10px 12px;">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px;">
+    <div style="min-width:0;">
+      <p style="margin:0;font-weight:500;font-size:13px;display:flex;align-items:center;gap:5px;"><i class="ti ti-git-branch" style="font-size:14px" aria-hidden="true"></i><span id="skill"></span></p>
+      <p class="mt" style="margin:1px 0 0;color:var(--text-secondary);">프로젝트 · <span id="proj"></span></p>
+    </div>
+    <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+      <div id="av" style="width:22px;height:22px;border-radius:50%;background:var(--bg-accent);color:var(--text-accent);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:500;"></div>
+      <div style="text-align:right;line-height:1.3"><p id="acct" style="margin:0;font-size:11px;font-weight:500;"></p><p class="mt" style="margin:0;">저장 계정</p></div>
+    </div>
+  </div>
+  <div style="display:flex;align-items:center;gap:4px;margin-bottom:8px;">
+    <button onclick="act('commit')"><i class="ti ti-check" aria-hidden="true"></i>커밋</button>
+    <button onclick="act('push')"><i class="ti ti-upload" aria-hidden="true"></i>푸시</button>
+    <span class="mt" style="margin-left:4px;">이 대화의 진행 상황을 아래 저장소에 저장해요</span>
+  </div>
+  <p class="mt" style="margin:0 0 4px;color:var(--text-secondary);">저장할 곳</p>
+  <div style="border:0.5px solid var(--border);border-radius:var(--radius);">
+    <div style="display:flex;align-items:center;gap:6px;padding:4px 8px;">
+      <button id="exp" class="ib" onclick="toggle()" aria-label="저장소 펼치기"><i id="chev" class="ti ti-chevron-down" style="transition:transform .18s" aria-hidden="true"></i></button>
+      <i class="ti ti-folder" style="font-size:13px;color:var(--text-secondary)" aria-hidden="true"></i>
+      <span id="cur" style="flex:1;font-size:12px;font-weight:500;"></span>
+      <span id="curd" class="mt"></span>
+    </div>
+    <div id="list"></div>
+    <div style="display:flex;justify-content:space-between;align-items:center;border-top:0.5px solid var(--border);padding:4px 8px;min-height:32px;">
+      <div style="display:flex;align-items:center;gap:6px;">
+        <span id="lp" class="swl">퍼블릭</span>
+        <div id="sw" class="sw on" role="switch" aria-checked="true" aria-label="프라이빗" tabindex="0" onclick="flip()" onkeydown="if(event.key===' '||event.key==='Enter'){event.preventDefault();flip();}"></div>
+        <span id="lr" class="swl act">프라이빗</span>
+      </div>
+      <button onclick="toggleNew()"><i class="ti ti-plus" aria-hidden="true"></i>저장소 추가</button>
+    </div>
+    <div id="newbox"></div>
+  </div>
+</div>
+<script>
+var DATA={skill:'skillbox git',project:'프로젝트 이름',account:'owner',repos:[{n:'repo-a',v:'public',d:'오늘'},{n:'repo-b',v:'private',d:'어제'}],sel:{public:'repo-a',private:'repo-b'}};
+var repos=DATA.repos,vis='private',open=false,newOpen=false,sel=DATA.sel;
+document.getElementById('skill').textContent=DATA.skill;document.getElementById('proj').textContent=DATA.project;document.getElementById('acct').textContent=DATA.account;document.getElementById('av').textContent=DATA.account.slice(0,2).toUpperCase();
+function draw(){var s=sel[vis],r=repos.filter(function(x){return x.n===s;})[0];document.getElementById('cur').textContent=s||'저장소 없음';document.getElementById('curd').textContent=r?r.d:'';
+var l=document.getElementById('list');if(!open){l.innerHTML='';return;}var h='<div style="border-top:0.5px solid var(--border);padding:2px 4px;">';repos.forEach(function(x){if(x.v!==vis||x.n===s)return;h+='<div class="repo" onclick="pick(\''+x.n+'\')"><i class="ti ti-folder" style="font-size:13px;color:var(--text-muted)" aria-hidden="true"></i><span style="flex:1;">'+x.n+'</span><span class="mt">'+x.d+'</span></div>';});h+='</div>';l.innerHTML=h;}
+function toggle(){open=!open;document.getElementById('chev').style.transform=open?'rotate(180deg)':'none';document.getElementById('exp').setAttribute('aria-label',open?'저장소 접기':'저장소 펼치기');draw();}
+function pick(n){sel[vis]=n;open=false;document.getElementById('chev').style.transform='none';draw();}
+function flip(){vis=vis==='private'?'public':'private';var on=vis==='private';var s=document.getElementById('sw');s.classList.toggle('on',on);s.setAttribute('aria-checked',on);document.getElementById('lp').classList.toggle('act',!on);document.getElementById('lr').classList.toggle('act',on);draw();if(newOpen){toggleNew();toggleNew();}}
+function act(a){if(!sel[vis])return;sendPrompt('/git '+a+' --repo '+DATA.account+'/'+sel[vis]+' (이 대화 진행 상황)');}
+function toggleNew(){newOpen=!newOpen;var b=document.getElementById('newbox');if(!newOpen){b.innerHTML='';return;}
+b.innerHTML='<div style="border-top:0.5px solid var(--border);padding:6px 8px;"><p class="mt" style="margin:0 0 4px;color:var(--text-secondary)">새 저장소 ('+(vis==='private'?'프라이빗':'퍼블릭')+')</p><div style="display:flex;gap:4px;align-items:center"><input id="nn" type="text" placeholder="dungeon-guardian" style="flex:1" oninput="document.getElementById(\'nerr\').textContent=\'\'"><button onclick="toggleNew()">취소</button><button onclick="mk()">만들기</button></div><p id="nerr" style="margin:4px 0 0;font-size:11px;color:var(--text-danger)"></p></div>';}
+function mk(){var n=document.getElementById('nn').value.trim(),e=document.getElementById('nerr');if(!n){e.textContent='저장소 이름을 입력해 주세요';return;}if(!/^[A-Za-z0-9._-]+$/.test(n)){e.textContent='영문, 숫자, - _ . 만 쓸 수 있어요';return;}sendPrompt('/git new '+n+' '+vis);}
+draw();
+</script>

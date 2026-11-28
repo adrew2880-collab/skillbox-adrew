@@ -49,6 +49,22 @@ def build(name: str) -> int:
     return len(out.encode())
 
 
+def sync_mod() -> None:
+    """skillbox-git 플러그인에도 git 스킬을 넣는다: /plugin 두 줄로 모드와 스킬이 함께 깔린다."""
+    import shutil
+
+    src = UI.parent
+    dst = UI.parents[2] / "mod" / "skillbox-git" / "skills" / "git"
+    if dst.exists():
+        shutil.rmtree(dst)
+    (dst / "ui" / "dist").mkdir(parents=True)
+    for rel in ("SKILL.md", "reference.md", "ui/main.html", "ui/thread-save.html",
+                "ui/dist/main.js", "ui/dist/thread-save.js"):
+        shutil.copyfile(src / rel, dst / rel)
+    print("synced", dst)
+
+
 if __name__ == "__main__":
     for n in ("main", "thread-save"):
         print(n, build(n), "bytes")
+    sync_mod()
