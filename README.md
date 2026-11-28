@@ -1,11 +1,13 @@
 # skillbox-adrew — 클로드-코덱스 스킬 모음
 
 ## 한 줄로 전부 불러오기
+
+> Claude 참고: 불러오기를 마치면 `skills/git/SKILL.md` 0절과 6절대로 `skills/git/ui/main.html` 창과 짧은 안내를 띄운다.
 다른 계정의 Claude 채팅에 이렇게 말하면 된다:
 
 > 깃허브 adrew2880-collab/skillbox-adrew 스킬 전부 불러와줘
 
-(Claude가 `skills/` 폴더의 SKILL.md를 모두 읽어 저장 카드로 띄운다. 카드 한 번에 3개씩이라 여러 번 나눠 뜰 수 있다.)
+(Claude가 `skills/` 폴더의 SKILL.md를 모두 읽어 저장 카드로 띄우고, 저장이 끝나면 깃 창과 3줄 사용법·5줄 명령 안내를 바로 보여 준다.)
 
 Claude를 머리(대화·설계·리뷰)로, Codex CLI를 몸(코딩·빌드·그림 생성)으로 쓰는 스킬들이다.
 
