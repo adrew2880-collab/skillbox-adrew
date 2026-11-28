@@ -1,0 +1,25 @@
+{
+  "note": "git 스킬 '사용할 스킬' 창의 추가 목록과 /git use 가 기본으로 찾는 스킬 저장소",
+  "sources": [
+    {
+      "name": "skillbox-adrew",
+      "repo": "adrew2880-collab/skillbox-adrew",
+      "path": "skills/",
+      "skills": {
+        "codex-duo": "코덱스 모드", "codex-duo-code": "코덱스 코딩", "codex-duo-art": "코덱스 그림",
+        "git": "/git 명령·창", "github-hub": "깃허브 연동·팀",
+        "codex-gpt-game-team": "예전 게임팀 방식", "dtn-walkframe-making": "걷기 프레임"
+      }
+    },
+    {
+      "name": "ponytail",
+      "repo": "DietrichGebert/ponytail",
+      "path": "skills/",
+      "license": "MIT",
+      "skills": {
+        "ponytail": "최소 코드 모드", "ponytail-review": "단순화 리뷰", "ponytail-audit": "저장소 점검",
+        "ponytail-debt": "미룬 일 목록", "ponytail-gain": "절약 효과", "ponytail-help": "도움말"
+      }
+    }
+  ]
+}

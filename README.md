@@ -21,6 +21,9 @@ Claude를 머리(대화·설계·리뷰)로, Codex CLI를 몸(코딩·빌드·�
 | `codex-gpt-game-team` | Day to Night 때 쓴 원래 팀 운영 방식 |
 | `dtn-walkframe-making` | 뼈대+IK로 걷기·달리기 프레임 만들기 |
 
+## 다른 프로젝트·채팅에서 다시 쓰기
+한 번 저장한 스킬은 `/git use 스킬이름`(또는 프리셋 이름, `all`)으로 바로 불러온다. 기본 스킬 저장소는 `sources.json`(skillbox-adrew, DietrichGebert/ponytail)이다.
+
 ## 설치
 
 ### claude.ai / Claude 앱 (다른 계정)

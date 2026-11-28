@@ -20,7 +20,7 @@ description: "/git" 명령어 모음. "/git command"로 목록을 보고, /git n
 
 /git            창 열기
 /git new 이름    새 비공개 프로젝트
-/git status      진행 상황
+/git use 스킬이름   저장된 스킬을 여기서 쓰기
 /git push-at 23:00   푸시 예약 (commit-at도 같음)
 /git command detail  전체 명령
 ```
@@ -44,6 +44,7 @@ description: "/git" 명령어 모음. "/git command"로 목록을 보고, /git n
 ### 전체 명령 (`/git command detail`, 또는 "깃 기능 더 알려줘")
 | 명령 | 하는 일 |
 |---|---|
+| `/git use <스킬\|프리셋\|all>` | 이미 저장된 스킬을 이 대화·프로젝트에서 쓰기 (없으면 기본 저장소에서 설치) |
 | `/git setup` | 내 계정 연동(1회)과 커밋 이름·이메일 설정 |
 | `/git new <이름> [private\|public] [unity\|web\|python\|empty]` | 새 저장소(기본 비공개) + 프로젝트 뼈대 + 이 채팅·PC 연결 |
 | `/git open <이름>` | 기존 저장소를 이 채팅과 PC 양쪽에 연결 |
@@ -249,7 +250,7 @@ github-hub 1-2절. 켜면 리뷰를 통과한 커밋마다 자동으로 푸시�
 - `repos`: `list_repos` 결과의 이름들
 - `repo`, `files`: 지금 프로젝트 저장소와 그 파일 목록(`git ls-files`, 최대 300개)
 - `info`: 스킬 이름 → 짧은 설명(6자 안팎)
-- `folders`: `내 계정 스킬`(이 대화에서 보이는 사용자 스킬), `skillbox-adrew`(저장소 `skills/` 목록), 프로젝트 저장소 이름(그 저장소 `.claude/skills/`가 있으면)
+- `folders`: `내 계정 스킬`(이 대화에서 보이는 사용자 스킬), 그다음 7절 기본 스킬 저장소마다 폴더 하나(`skillbox-adrew`, `ponytail`), 마지막으로 프로젝트 저장소 이름(그 저장소 `.claude/skills/`가 있으면)
 - `presets`: 저장소 `presets/*.json`의 `{name: skills}`. `presetSrc`는 `skillbox-adrew/presets`
 - `mine`, `on`: 이 프로젝트에서 쓰는 스킬과 켜짐 상태(CLAUDE.md의 스킬 설정, 없으면 켜진 프리셋)
 
@@ -261,3 +262,25 @@ github-hub 1-2절. 켜면 리뷰를 통과한 커밋마다 자동으로 푸시�
 - `이 프로젝트 스킬 설정 적용 — 켜기: … / 끄기: …`: 1-1절 형식으로 답하고, 연결된 프로젝트가 있으면 그 저장소 `CLAUDE.md`에 기록한다.
 - `깃허브 계정/저장소의 경로 폴더 가져와줘|파일 받아줘`: 작업 폴더로 가져오고 파일 카드로 보내며, PC가 연결돼 있으면 기본 받기 위치에도 둔다.
 - `폴더 탭에 계정/저장소 저장소 파일 목록 보여줘`: 그 저장소로 `repo`, `files`를 바꿔 메인 창을 다시 띄운다.
+
+## 7. 스킬 불러오기 (`/git use`)와 기본 스킬
+**기본 스킬 저장소:** `skillbox-adrew` 저장소 루트의 `sources.json`에 적힌 순서대로 쓴다. 지금은 둘이다.
+- `adrew2880-collab/skillbox-adrew`: codex-duo, codex-duo-code, codex-duo-art, git, github-hub, codex-gpt-game-team, dtn-walkframe-making
+- `DietrichGebert/ponytail` (MIT): ponytail, ponytail-review, ponytail-audit, ponytail-debt, ponytail-gain, ponytail-help
+  - 포니테일은 원저작자 저장소에서만 받는다. 이름이 같은 다른 사본은 쓰지 않는다.
+- 사용자가 저장소를 더 추가하라고 하면 `sources.json`에 넣고 커밋·푸시한다.
+
+**`/git use <이름>`:** 한 번 저장한 스킬을 다른 프로젝트나 새 채팅에서 바로 쓰게 한다.
+1. 이름이 프리셋이면 그 프리셋의 스킬 전부, `all`이면 기본 저장소의 스킬 전부를 대상으로 한다.
+2. 대상 스킬이 이 계정에 이미 있으면(이 대화의 스킬 목록에 보이면) 설치하지 않는다. 이 대화에서 켜고, 연결된 프로젝트가 있으면 그 저장소 `CLAUDE.md`의 스킬 설정에 추가한다.
+3. 없으면 기본 스킬 저장소에서 찾아 SKILL.md를 끝까지 읽은 뒤 설치한다.
+   - claude.ai: propose_skills 카드
+   - Claude Code: `~/.claude/skills/`에 복사. 포니테일은 사용자에게 `/plugin marketplace add DietrichGebert/ponytail`을 안내한다.
+4. 답은 1-1절과 같은 모양으로 짧게 한다:
+```
+ON: ponytail, git
+설치: ponytail (카드 저장 필요)
+이 대화에서 바로 쓸게요.
+```
+5. 이름만 치고 정확한 이름이 기억나지 않으면 `/git use`만 쳐도 된다. 그러면 사용할 스킬 창의 추가 목록을 연 채로 메인 창을 띄운다.
+
