@@ -8,13 +8,18 @@ const PANE = 'skillbox-git'
 const ACCOUNT = 'adrew2880-collab'
 const REPO = 'skillbox-adrew'
 
-const tab = atom({ plugin: PLUGIN, key: 'tab' } as const, 'main' as Tab, {
+const tab = atom({ plugin: PLUGIN, key: 'tab' } as const, 'team' as Tab, {
   shape: 'tab-1',
 })
 const on = atom(
   { plugin: PLUGIN, key: 'on' } as const,
   { git: true } as Record<string, boolean>,
   { shape: 'on-1' },
+)
+const installed = atom(
+  { plugin: PLUGIN, key: 'installed' } as const,
+  { git: true } as Record<string, boolean>,
+  { shape: 'installed-1' },
 )
 const folded = atom(
   { plugin: PLUGIN, key: 'folded' } as const,
@@ -39,14 +44,15 @@ const picked = atom(
 )
 
 // Data from the skillbox-adrew repo (sources.json, presets/, skills/) at build time.
+// The mod reads live data through the chat when a button sends a command.
 const TEAM = [
   { title: '관리', members: [{ name: ACCOUNT, role: '관리자', path: '/ (전체)' }] },
 ]
 const INFO: Record<string, string> = {
+  git: '/git 명령·창',
   'codex-duo': '코덱스 모드',
   'codex-duo-code': '코덱스 코딩',
   'codex-duo-art': '코덱스 그림',
-  git: '/git 명령·창',
   'github-hub': '깃허브 연동·팀',
   'codex-gpt-game-team': '예전 게임팀 방식',
   'dtn-walkframe-making': '걷기 프레임',
@@ -61,10 +67,10 @@ const FOLDERS: { name: string; items: string[] }[] = [
   {
     name: REPO,
     items: [
+      'git',
       'codex-duo',
       'codex-duo-code',
       'codex-duo-art',
-      'git',
       'github-hub',
       'codex-gpt-game-team',
       'dtn-walkframe-making',
@@ -104,6 +110,12 @@ const ENTRIES: { name: string; isDir: boolean }[] = [
 const REPOS: { name: string; visibility: Visibility; date: string }[] = [
   { name: REPO, visibility: 'public', date: '오늘' },
 ]
+const GUIDE = [
+  '다른 프로젝트·채팅에서 창 띄우기: /git',
+  '창 닫기: "깃 창 닫기"',
+  '깃허브 연동 계정 변경: /git account change',
+  '깃허브 연동 재확인: /git account check',
+]
 
 export const register: Register = on_ => {
   on_('session.start', async ($, e, next) => {
@@ -126,6 +138,7 @@ export const register: Register = on_ => {
     const { Box, Text, Button, Input } = $.ui.resolve(e)
     const current = await read($, tab)
     const flags = await read($, on)
+    const inst = await read($, installed)
     const fold = await read($, folded)
     const q = await read($, query)
     const text = await read($, draft)
@@ -136,8 +149,14 @@ export const register: Register = on_ => {
     const setTab = (t: Tab) => () => update($, tab, () => t)
     const toggleFold = (k: string) => () =>
       update($, folded, f => ({ ...f, [k]: !f[k] }))
+    // 슬라이드 스위치 자리: 설치 안 된 스킬은 다운로드, 설치됐으면 켜기·끄기
     const toggleSkill = (n: string) => () =>
       update($, on, f => ({ ...f, [n]: !f[n] }))
+    const download = (n: string) => () => {
+      update($, installed, f => ({ ...f, [n]: true }))
+      update($, on, f => ({ ...f, [n]: true }))
+      void $.prompt.submit({ text: `/git use ${n}` })
+    }
     const applyPreset = (k: string) => () =>
       update($, on, () =>
         Object.fromEntries(
@@ -149,9 +168,11 @@ export const register: Register = on_ => {
       <Button key={`tab-${t}`} label={current === t ? `[${label}]` : label} onPress={setTab(t)} />
     )
 
+    // 메인 대화 탭 2개 + 저장 탭 (BRIEF A-3). 스레드에서는 저장 탭만 보여도 된다.
     const head = (
       <Box flexDirection="row" gap={1}>
-        {tabButton('main', '메인')}
+        {tabButton('team', '팀원·폴더')}
+        {tabButton('skills', '사용할 스킬')}
         {tabButton('save', '저장')}
       </Box>
     )
@@ -173,11 +194,6 @@ export const register: Register = on_ => {
               ))}
             </Box>
           ))}
-      </Box>
-    )
-
-    const folderView = (
-      <Box flexDirection="column">
         <Box flexDirection="row" gap={1}>
           <Text bold>폴더</Text>
           <Text dimColor>{REPOS[0].name}</Text>
@@ -192,7 +208,7 @@ export const register: Register = on_ => {
               </Text>
               <Button
                 key={`get-${en.name}`}
-                label={en.isDir ? '가져오기' : '받기'}
+                label={en.isDir ? '↓ 폴더' : '↓ 받기'}
                 onPress={say(
                   `깃허브 ${ACCOUNT}/${REPO}의 ${en.name}${en.isDir ? ' 폴더 가져와줘' : ' 파일 받아줘'}`,
                 )}
@@ -202,15 +218,29 @@ export const register: Register = on_ => {
       </Box>
     )
 
+    // 왼쪽: 프리셋 목록 / 오른쪽: 스킬 줄 (슬라이드 자리 = 켜기·끄기 또는 다운로드)
+    const presetList = (
+      <Box flexDirection="column">
+        <Text dimColor>프리셋</Text>
+        {Object.keys(PRESETS).map(k => (
+          <Button key={`preset-${k}`} label={`${k} (${PRESETS[k].length})`} onPress={applyPreset(k)} />
+        ))}
+      </Box>
+    )
+
     const skillRows = Object.keys(INFO)
       .filter(n => !q || n.includes(q.toLowerCase()) || INFO[n].includes(q))
       .map(n => (
         <Box key={`sk-${n}`} flexDirection="row" gap={1}>
-          <Button
-            key={`sw-${n}`}
-            label={`${flags[n] ? '[켜짐]' : '[꺼짐]'} ${n}`}
-            onPress={toggleSkill(n)}
-          />
+          {inst[n] ? (
+            <Button
+              key={`sw-${n}`}
+              label={flags[n] ? `● 켜짐 ${n}` : `○ 꺼짐 ${n}`}
+              onPress={toggleSkill(n)}
+            />
+          ) : (
+            <Button key={`dl-${n}`} label={`↓ 설치 ${n}`} onPress={download(n)} />
+          )}
           <Text dimColor>{INFO[n]}</Text>
         </Box>
       ))
@@ -231,32 +261,23 @@ export const register: Register = on_ => {
               onSubmit={() => undefined}
             />
             <Box flexDirection="row" gap={1}>
-              {Object.keys(PRESETS).map(k => (
-                <Button key={`preset-${k}`} label={`프리셋 ${k}`} onPress={applyPreset(k)} />
-              ))}
-              <Button key="apply" label="적용 ↗" onPress={() => $.prompt.submit({
-                text: `이 프로젝트 스킬 설정 적용 — 켜기: ${Object.keys(INFO).filter(n => flags[n]).join(', ') || '없음'} / 끄기: ${Object.keys(INFO).filter(n => !flags[n]).join(', ') || '없음'}`,
-              })} />
+              {presetList}
+              <Box flexDirection="column">
+                {skillRows}
+                <Box flexDirection="row" gap={1}>
+                  <Button key="apply" label="적용 ↗" onPress={() => $.prompt.submit({
+                    text: `이 프로젝트 스킬 설정 적용 — 켜기: ${Object.keys(INFO).filter(n => flags[n] && inst[n]).join(', ') || '없음'} / 끄기: ${Object.keys(INFO).filter(n => !flags[n] && inst[n]).join(', ') || '없음'}`,
+                  })} />
+                  <Button key="more" label="더보기…" onPress={say('스킬 더 찾아줘 (내 계정·깃허브 skillbox·공개 스킬에서 검색)')} />
+                </Box>
+              </Box>
             </Box>
-            {skillRows}
-            <Button
-              key="more"
-              label="더보기…"
-              onPress={say('스킬 더 찾아줘 (내 계정·깃허브 skillbox·공개 스킬에서 검색)')}
-            />
           </Box>
         )}
       </Box>
     )
 
-    const mainView = (
-      <Box flexDirection="column" gap={1}>
-        {teamView}
-        {folderView}
-        {skillsView}
-      </Box>
-    )
-
+    // 저장 탭 (BRIEF 3): 커밋·푸시, 퍼블릭/프라이빗 스위치, 저장소 추가
     const saveView = (
       <Box flexDirection="column" gap={1}>
         <Text bold>작업 스레드 저장</Text>
@@ -268,12 +289,12 @@ export const register: Register = on_ => {
         <Box flexDirection="row" gap={1}>
           <Button
             key="vis-public"
-            label={vis === 'public' ? '[퍼블릭]' : '퍼블릭'}
+            label={vis === 'public' ? '● 퍼블릭' : '○ 퍼블릭'}
             onPress={() => update($, visibility, () => 'public' as Visibility)}
           />
           <Button
             key="vis-private"
-            label={vis === 'private' ? '[프라이빗]' : '프라이빗'}
+            label={vis === 'private' ? '● 프라이빗' : '○ 프라이빗'}
             onPress={() => update($, visibility, () => 'private' as Visibility)}
           />
         </Box>
@@ -299,10 +320,27 @@ export const register: Register = on_ => {
       </Box>
     )
 
+    // 안내 4줄 (BRIEF D) — 메인 대화에서만 보인다
+    const guide = (
+      <Box flexDirection="column">
+        {GUIDE.map(line => (
+          <Text key={line} dimColor>{line}</Text>
+        ))}
+      </Box>
+    )
+
+    const body =
+      current === 'team'
+        ? teamView
+        : current === 'skills'
+          ? skillsView
+          : saveView
+
     return (
       <Box flexDirection="column" borderStyle="round" paddingX={1}>
         {head}
-        {current === 'main' ? mainView : saveView}
+        {body}
+        {current !== 'save' && guide}
       </Box>
     )
   })

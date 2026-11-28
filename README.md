@@ -2,6 +2,8 @@
 
 ## 한 줄로 전부 불러오기
 
+> 아무 계정에서 **"Skillbox_adrew의 git스킬 불러와줘"** 한 문장이면 깃허브 연결 확인 → git 스킬 설치 → 창 띄우기 → 안내 4줄까지 자동으로 진행한다. 아직 안 받은 메인 스킬은 스위치 자리의 다운로드 버튼으로 받는다.
+
 > Claude 참고: 불러오기를 마치면 `skills/git/SKILL.md` 0절과 6절대로 `skills/git/ui/main.html` 창과 짧은 안내를 띄운다.
 다른 계정의 Claude 채팅에 이렇게 말하면 된다:
 
@@ -58,7 +60,7 @@ cd skills && for s in */; do zip -qr ../zips/${s%/}.zip $s; done
 
 ## Code 탭 모드: skillbox git 패널
 
-mod/skillbox-git/은 Claude 데스크톱 앱 Code 탭에서 대화 옆에 띄우는 git 패널이다. 왼쪽 팀원·폴더, 오른쪽 사용할 스킬, 저장 탭(커밋·푸시)을 제공한다.
+mod/skillbox-git/은 Claude 데스크톱 앱 Code 탭에서 대화 옆에 띄우는 git 패널이다. 탭 3개: 팀원·폴더 / 사용할 스킬(왼쪽 프리셋, 슬라이드 스위치, 아직 안 받은 스킬은 다운로드 버튼) / 저장(커밋·푸시). 디자인은 skills/git/ui/ 위젯과 맞춘다.
 
 설치: 이 폴더를 로컬에 받은 뒤 Code 탭에서 mod/skillbox-git을 플러그인 폴더로 연결한다.
 `powershell
@@ -66,4 +68,4 @@ git clone https://github.com/adrew2880-collab/skillbox-adrew.git
 `
 그다음 Code 탭에서 /git을 입력하면 패널이 열린다.
 
-한계: 팀원·폴더·프리셋 목록은 빌드 시점 값이다. 실제 저장소 데이터 읽기와 버튼 명령 실행은 대화로 전달되며, 설치 후 한 번 직접 확인이 필요하다.
+한계: 이 모드의 UI는 Box/Text/Button 수준이라 위젯의 픽셀 단위(24px 버튼, 11px 글자, 0.28초 스위치 애니메이션)는 그대로 옮기지 못한다. 구조와 동작은 맞춘다. 팀원·폴더·프리셋 목록은 빌드 시점 값이고, 버튼은 대화로 명령을 보낸다. 설치 후 Code 탭에서 직접 한 번 확인이 필요하다.

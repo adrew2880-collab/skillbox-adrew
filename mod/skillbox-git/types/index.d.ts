@@ -1,4 +1,4 @@
-export type Tab = 'main' | 'save'
+export type Tab = 'team' | 'skills' | 'save'
 export type Visibility = 'public' | 'private'
 
 declare module 'claude-code' {
@@ -6,6 +6,7 @@ declare module 'claude-code' {
     'skillbox-git': {
       tab: Shaped<Tab>
       on: Shaped<Record<string, boolean>>
+      installed: Shaped<Record<string, boolean>>
       folded: Shaped<Record<string, boolean>>
       query: Shaped<string>
       draft: Shaped<string>

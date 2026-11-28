@@ -77,10 +77,11 @@ var DATA={
  account:'owner',
  team:[{t:'관리',c:'violet',m:[{n:'owner',r:'관리자',p:'/ (전체)'}]}],
  repos:['repo-a'],repo:'repo-a',files:['README.md'],
- info:{'git':'/git 명령·패널'},
- folders:[{id:'acc',name:'내 계정 스킬',items:['git']}],
- presets:{},presetSrc:'skillbox/presets',
- mine:['git'],on:{'git':1}};
+ info:{'git':'/git 명령·창','codex-duo':'코덱스 모드','codex-duo-code':'코덱스 코딩','codex-duo-art':'코덱스 그림','github-hub':'깃허브 연동·팀','codex-gpt-game-team':'예전 게임팀 방식','dtn-walkframe-making':'걷기 프레임'},
+ folders:[{id:'acc',name:'내 계정 스킬',items:['git']},{id:'sb',name:'skillbox-adrew',items:['codex-duo','codex-duo-code','codex-duo-art','github-hub','codex-gpt-game-team','dtn-walkframe-making']}],
+ presets:{'게임 개발 (코덱스)':['codex-duo','codex-duo-code','codex-duo-art','git','github-hub','dtn-walkframe-making']},presetSrc:'skillbox-adrew/presets',
+ installed:{'git':1},
+ mine:['git','codex-duo','codex-duo-code','codex-duo-art','github-hub','codex-gpt-game-team','dtn-walkframe-making'],on:{'git':1}};
 var g=DATA.team,h='';g.forEach(function(x){h+='<div style="margin-bottom:4px;"><p class="mt" style="margin:0 0 1px;">'+x.t+'</p>';x.m.forEach(function(m){h+='<div style="display:flex;align-items:center;gap:5px;padding:2px 0;"><span style="font-size:11px;font-weight:500;flex-shrink:0;max-width:105px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">'+m.n+'</span><span style="font-size:11px;padding:0 5px;border-radius:var(--radius);background:var(--bg-tint-'+x.c+');color:var(--text-tint-'+x.c+');flex-shrink:0;line-height:16px">'+m.r+'</span><span style="font-size:11px;color:var(--text-secondary);font-family:var(--font-mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;" title="'+m.p+'">'+m.p+'</span></div>';});h+='</div>';});
 document.getElementById('b-team').innerHTML=h||'<p class="mt" style="margin:4px">팀원이 없어요. /git invite로 초대해요</p>';
 var repos=DATA.repos,cur=DATA.repo,rOpen=false,ok=/\.(md|json|txt|cs|py|ts|js|zip|png|csv|yml|yaml)$/i,open={},folded={};
@@ -97,11 +98,12 @@ function fold(k){folded[k]=!folded[k];document.getElementById('b-'+k).style.disp
 function tg(p){open[p]=!open[p];renderTree();}
 function imp(p){sendPrompt('깃허브 '+DATA.account+'/'+cur+'의 '+p+' 폴더 가져와줘');}
 function dl(p){sendPrompt('깃허브 '+DATA.account+'/'+cur+'의 '+p+' 파일 받아줘');}
-var info=DATA.info,folders=DATA.folders,presets=DATA.presets,mine=DATA.mine,on=DATA.on;
+var info=DATA.info,folders=DATA.folders,presets=DATA.presets,mine=DATA.mine,on=DATA.on,inst=DATA.installed||{};
 var addOpen=false,bodyOpen=true,searchOpen=false,flyOpen=false,openF={},edit=false,pick={},saveOpen=false;
 document.getElementById('presetsrc').textContent=DATA.presetSrc;
 var TRASH='<button class="ib" onclick="startEdit()" aria-label="스킬 제거" title="제거"><i class="ti ti-trash" aria-hidden="true"></i></button>';
-function sw(n){return '<div class="sw'+(on[n]?' on':'')+'" data-n="'+n+'" role="switch" aria-checked="'+(!!on[n])+'" aria-label="'+n+'" tabindex="0"></div>';}
+function sw(n){if(!inst[n])return '<button class="ib" data-dl="'+n+'" aria-label="'+n+' 설치" title="설치"><i class="ti ti-download" aria-hidden="true"></i></button>';return '<div class="sw'+(on[n]?' on':'')+'" data-n="'+n+'" role="switch" aria-checked="'+(!!on[n])+'" aria-label="'+n+'" tabindex="0"></div>';}
+function dlSkill(n){inst[n]=true;on[n]=true;sendPrompt('/git use '+n);renderMine();renderAdd();renderPresets();}
 function ck(n){return '<div class="ck pop'+(pick[n]?' on':'')+'" data-c="'+n+'" role="checkbox" aria-checked="'+(!!pick[n])+'" aria-label="'+n+' 선택" tabindex="0"></div>';}
 function row(n,m){return '<div class="row">'+(m?ck(n):'')+'<div style="flex:1;min-width:0"><div class="nm">'+n+'</div><div class="ds">'+(info[n]||'')+'</div></div>'+(m?'':sw(n))+'</div>';}
 function renderMine(){document.getElementById('mine').innerHTML=mine.length?mine.map(function(n){return row(n,edit);}).join(''):'<p class="mt" style="margin:6px 2px">목록이 비었어요. 추가로 스킬을 넣어 주세요</p>';}
@@ -115,7 +117,7 @@ function flip(n){setSw(n,!on[n]);if(on[n]&&mine.indexOf(n)<0){setTimeout(functio
 function flipCk(n){pick[n]=!pick[n];var e=document.querySelector('.ck[data-c="'+n+'"]');e.classList.toggle('on',pick[n]);e.setAttribute('aria-checked',pick[n]);updAll();}
 function updAll(){var all=mine.length&&mine.every(function(n){return pick[n];});document.getElementById('alltxt').textContent=all?'선택 해제':'전체 선택';var c=mine.filter(function(n){return pick[n];}).length;var d=document.getElementById('delbtn');if(d)d.innerHTML='<i class="ti ti-trash" aria-hidden="true"></i>삭제'+(c?' ('+c+')':'');}
 function selAll(){var all=mine.every(function(n){return pick[n];});mine.forEach(function(n){pick[n]=!all;});document.querySelectorAll('.ck').forEach(function(e){var n=e.getAttribute('data-c');e.classList.toggle('on',!!pick[n]);e.setAttribute('aria-checked',!!pick[n]);});updAll();}
-document.addEventListener('click',function(e){var t=e.target.closest('.sw');if(t){flip(t.getAttribute('data-n'));return;}var c=e.target.closest('.ck');if(c){flipCk(c.getAttribute('data-c'));return;}var p=e.target.closest('.pi[data-p]');if(p){choose(p.getAttribute('data-p'));}});
+document.addEventListener('click',function(e){var d=e.target.closest('[data-dl]');if(d){dlSkill(d.getAttribute('data-dl'));return;}var t=e.target.closest('.sw');if(t){flip(t.getAttribute('data-n'));return;}var c=e.target.closest('.ck');if(c){flipCk(c.getAttribute('data-c'));return;}var p=e.target.closest('.pi[data-p]');if(p){choose(p.getAttribute('data-p'));}});
 document.addEventListener('keydown',function(e){if(e.key!==' '&&e.key!=='Enter')return;var t=e.target.closest&&e.target.closest('.sw');if(t){e.preventDefault();flip(t.getAttribute('data-n'));return;}var c=e.target.closest&&e.target.closest('.ck');if(c){e.preventDefault();flipCk(c.getAttribute('data-c'));}});
 function startEdit(){if(flyOpen)toggleFly();edit=true;pick={};document.getElementById('pbtn').classList.add('out');document.getElementById('allbtn').classList.remove('out');document.getElementById('editbtns').innerHTML='<button onclick="endEdit()">취소</button><button id="delbtn" style="color:var(--text-danger);border-color:var(--border-danger)" onclick="doDel()"><i class="ti ti-trash" aria-hidden="true"></i>삭제</button>';renderMine();updAll();}
 function endEdit(){edit=false;pick={};document.getElementById('pbtn').classList.remove('out');document.getElementById('allbtn').classList.add('out');document.getElementById('editbtns').innerHTML=TRASH;renderMine();renderPresets();}
