@@ -1,0 +1,7 @@
+{
+  "name": "adrew-codex-duo",
+  "owner": { "name": "adrew2880-collab" },
+  "plugins": [
+    { "name": "codex-duo-pack", "source": "./", "description": "클로드-코덱스 스킬 모음 (codex-duo, codex-duo-code, codex-duo-art, github-hub 외)" }
+  ]
+}

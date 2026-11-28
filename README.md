@@ -4,8 +4,10 @@ Claude를 머리(대화·설계·리뷰)로, Codex CLI를 몸(코딩·빌드·�
 
 | 스킬 | 용도 |
 |---|---|
+| `codex-duo` | "코덱스 스킬 활성화" 한마디로 스레드·프로젝트에 모드 켜기 + 요청 길잡이 |
 | `codex-duo-code` | 코딩: 명령 세트 + Codex 세션 이어쓰기 + Unity 빌드 + 깃 연동 |
-| `codex-duo-art` | 그림: 정밀 수정 표시본, 2×2 시안, 코드 후처리, 한도·정책 대응 |
+| `codex-duo-art` | 그림: 인간·몬스터·배경·도구 × 일러스트·애니메이션, 포즈 가이드, 정밀 수정, 한도·정책 대응 |
+| `github-hub` | 깃허브: 연결·자동 업로드·자동 불러오기, 팀 협업, 스킬 배포/불러오기 |
 | `codex-gpt-game-team` | Day to Night 때 쓴 원래 팀 운영 방식 |
 | `dtn-walkframe-making` | 뼈대+IK로 걷기·달리기 프레임 만들기 |
 
@@ -15,12 +17,21 @@ Claude를 머리(대화·설계·리뷰)로, Codex CLI를 몸(코딩·빌드·�
 1. `zips/`에서 원하는 스킬 zip을 내려받는다.
 2. 설정 → 기능(Capabilities) → 스킬에서 업로드한다.
 
-### Claude Code (PC)
+### Claude Code 플러그인
+```
+/plugin marketplace add adrew2880-collab/claude-codex-skills
+/plugin install codex-duo-pack@adrew-codex-duo
+```
+
+### Claude Code (직접 복사)
 ```powershell
 git clone https://github.com/<계정>/claude-codex-skills.git
 Copy-Item -Recurse claude-codex-skills\skills\* $HOME\.claude\skills\
 ```
 macOS/Linux: `cp -r claude-codex-skills/skills/* ~/.claude/skills/`
+
+### Codex
+`skills/*`를 `~/.codex/skills/`에 복사한다.
 
 ## 필요한 것
 - Codex CLI (`npm i -g @openai/codex`) + `codex login` (ChatGPT 구독, API 키 쓰지 않음)
