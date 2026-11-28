@@ -15,6 +15,11 @@ declare module 'claude-code' {
       busy: Shaped<Record<string, boolean>>
       failed: Shaped<Record<string, string>>
       rev: Shaped<number>
+      invites: Shaped<{ id: number; from: string; repo: string }[]>
+      joined: Shaped<{ from: string; repo: string }[]>
+      fetched: Shaped<{ at: string; n: number; by: string; when: string; where: string; changed: string[]; err: string }>
+      inviteDraft: Shaped<string>
+      teamMsg: Shaped<string>
     }
   }
 }

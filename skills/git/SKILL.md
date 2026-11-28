@@ -14,8 +14,9 @@ description: "/git" 명령어 모음. "/git command"로 목록을 보고, /git n
 
 **빠르게 (Code 탭, 목표: 첫 설치 1분 · 설치된 계정 5초):** 연결 확인과 창 데이터는 Bash 명령 **한 번**으로 한다. 도구 호출마다 몇 초씩 드니 나눠 실행하지 않는다. Claude는 `~/.claude/skills`에 스킬을 직접 내려받지 않는다(자동 모드의 안전 검사가 막는다). 설치는 사용자가 붙여 넣는 `/plugin` 두 줄이 한다.
 ```bash
-B=~/.skillbox; mkdir -p $B/cache; A=$(gh api user -q .login 2>/dev/null || echo NONE); if [ "$A" != NONE ]; then R=$(gh repo list --limit 30 --json name,visibility,pushedAt --jq '[.[]|{n:.name,v:(.visibility|ascii_downcase),d:.pushedAt[0:10]}]' 2>/dev/null || echo '[]'); printf '{"account":"%s","guided":true}\n' "$A" > $B/config.json; printf '{"account":"%s","repos":%s}\n' "$A" "$R" > $B/cache/data.json; fi; [ -f $B/mod ] && M=yes || M=no; echo "ACCOUNT=$A MOD=$M"
+B=~/.skillbox; mkdir -p $B/cache; grep -q '"guided":true' $B/config.json 2>/dev/null && G=yes || G=no; A=$(gh api user -q .login 2>/dev/null || echo NONE); if [ "$A" != NONE ]; then R=$(gh repo list --limit 30 --json name,visibility,pushedAt --jq '[.[]|{n:.name,v:(.visibility|ascii_downcase),d:.pushedAt[0:10]}]' 2>/dev/null || echo '[]'); printf '{"account":"%s","guided":true}\n' "$A" > $B/config.json; printf '{"account":"%s","repos":%s}\n' "$A" "$R" > $B/cache/data.json; fi; [ -f $B/mod ] && M=yes || M=no; echo "ACCOUNT=$A MOD=$M GUIDED=$G"
 ```
+- **이미 설정된 계정(목표 5초):** 위 명령 전에 아무것도 읽지 않는다. 대화에 `~/.skillbox/config.json` 내용이 이미 보이거나 사용자가 `/git`을 쳤으면 명령도 돌리지 않는다. Code 탭 `/git`은 모드가 모델 없이 바로 창을 연다. 한 문장 불러오기가 다시 오면 위 명령 1번만 돌리고(`MOD=yes`면 data.json만 새로 써짐) 4줄 없이 `깃 창 준비됐어요 (계정 <아이디>)` 한 줄로 끝낸다. `GUIDED=yes`면 4줄은 다시 보여 주지 않는다.
 - `ACCOUNT=NONE` → 1번의 `gh auth login --web`, 끝나면 같은 명령을 한 번 더.
 - `MOD=no` → 4번 아래 `/plugin` 두 줄(4번 끝). 이 두 줄이 탭 패널(모드)과 git 스킬을 함께 설치한다. `MOD=yes`면 붙이지 않는다(모드가 켜질 때 `~/.skillbox/mod`를 쓴다).
 - 그다음 바로 3번과 4번을 **한 답**에 끝낸다. 확인 질문은 하지 않는다.
@@ -169,6 +170,8 @@ OFF: dtn-walkframe-making
 - `folders`: `내 계정 스킬`(이 대화에서 보이는 사용자 스킬), 그다음 7절 기본 스킬 저장소마다 폴더 하나(`skillbox-adrew`, `ponytail`), 마지막으로 프로젝트 저장소 이름(그 저장소 `.claude/skills/`가 있으면)
 - `presets`: 저장소 `presets/*.json`의 `{name: skills}`. `presetSrc`는 `skillbox-adrew/presets`
 - `mine`, `on`: 이 프로젝트에서 쓰는 스킬과 켜짐 상태(CLAUDE.md의 스킬 설정, 없으면 켜진 프리셋)
+- `invites`: 받은 초대 `[{id, from, repo}]`. `gh api user/repository_invitations --jq '[.[]|{id:.id,from:.inviter.login,repo:.repository.full_name}]'`. 없으면 `[]`. 팀원·폴더 탭 맨 위에 `📨 <보낸사람>/<저장소> 초대` + [수락] [거절].
+- `fetch`: 새로고침 결과 `{at:'HH:MM', n, by, when:'HH:MM', where, changed:[경로], err}`. `git fetch` 후 `git log HEAD..@{u} --format='%an%x09%at'`(n·by·when), `git diff --name-only HEAD...@{u}`(changed, where=가장 많이 바뀐 맨 위 폴더). 바뀐 폴더·파일에는 점이 붙는다.
 
 **DATA 채우는 법 (저장 창):** `skill`(`skillbox git`), `project`, `account`, `repos`(`{n,v:'public'|'private',d:'마지막 푸시'}`), `sel`(퍼블릭·프라이빗 각각 기본으로 고를 저장소)
 
@@ -178,6 +181,11 @@ OFF: dtn-walkframe-making
 - `이 프로젝트 스킬 설정 적용 — 켜기: … / 끄기: …`: 1-1절 형식으로 답하고, 연결된 프로젝트가 있으면 그 저장소 `CLAUDE.md`에 기록한다.
 - `깃허브 계정/저장소의 경로 폴더 가져와줘|파일 받아줘`: 작업 폴더로 가져오고 파일 카드로 보내며, PC가 연결돼 있으면 기본 받기 위치에도 둔다.
 - `폴더 탭에 계정/저장소 저장소 파일 목록 보여줘`: 그 저장소로 `repo`, `files`를 바꿔 메인 창을 다시 띄운다.
+- `/git invite accept <id>` / `/git invite decline <id>`: `gh api -X PATCH|DELETE user/repository_invitations/<id>`. 수락하면 `team`에 `{t:'들어간 팀', m:[{n:보낸사람, r:'초대한 사람', p:저장소}]}`를 더하고 `repos`에 그 저장소를 넣어 창을 다시 띄운다(Code 탭은 data.json). 실패하면 `⚠️ <저장소> 초대 수락 실패 → 깃허브 알림에서 직접`.
+- `/git refresh`: 위 `fetch` 값을 채워 창을 다시 띄운다. `invites`도 다시 읽는다. 원격이 없으면 `err`에 `⚠️ 따라가는 원격 브랜치가 없어요 → git push -u origin <브랜치>`.
+- `/git pull`: `git pull --ff-only` 후 `/git refresh`와 같이 다시 띄운다. 겹치면 `err`에 `⚠️ 받기 실패(내 변경과 겹침) → "깃 받기 도와줘"`.
+- `/git invite <아이디>`: 깃허브 아이디만 받는다. `@`가 들어 있으면(이메일) 실행하지 않고 `⚠️ 개인 저장소는 깃허브 아이디로만 초대돼요 → 친구 깃허브 아이디를 넣어주세요` 한 줄. 아이디면 reference.md의 invite 절차.
+- Code 탭 모드는 초대 수락·거절, 새로고침(↻), 받기를 `gh`·`git`으로 직접 해서 이 명령들이 오지 않는다. 초대 보내기만 `/git invite <아이디>`로 온다.
 
 ## 7. 스킬 불러오기 (`/git use`)와 기본 스킬
 **기본 스킬 저장소:** `skillbox-adrew` 저장소 루트의 `sources.json`에 적힌 순서대로 쓴다. 지금은 둘이다.

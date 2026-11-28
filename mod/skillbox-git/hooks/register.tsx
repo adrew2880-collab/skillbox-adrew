@@ -1,5 +1,5 @@
 import { atom, read, update } from 'claude-code'
-import type { Register } from 'claude-code'
+import type { EngineInterface, Register } from 'claude-code'
 
 import type { Tab, Visibility } from '../types'
 
@@ -7,7 +7,7 @@ const PLUGIN = 'skillbox-git'
 const PANE = 'skillbox-git'
 const ACCOUNT = 'adrew2880-collab'
 const REPO = 'skillbox-adrew'
-const VERSION = '0.7.1'
+const VERSION = '0.8.0'
 
 const tab = atom({ plugin: PLUGIN, key: 'tab' } as const, 'team' as Tab, {
   shape: 'tab-1',
@@ -55,6 +55,91 @@ const failed = atom(
   {} as Record<string, string>,
   { shape: 'failed-1' },
 )
+
+// ── 팀: 받은 초대, 새로고침(fetch) 결과, 초대 입력 ──
+type Invite = { id: number; from: string; repo: string }
+type FetchInfo = {
+  at: string // 마지막 확인 HH:MM
+  n: number // 새 커밋 수
+  by: string // 마지막 커밋 작성자
+  when: string // 마지막 커밋 HH:MM
+  where: string // 가장 많이 바뀐 맨 위 폴더
+  changed: string[] // 바뀐 파일 경로
+  err: string
+}
+const invites = atom(
+  { plugin: PLUGIN, key: 'invites' } as const,
+  [] as Invite[],
+  { shape: 'invites-1' },
+)
+const joined = atom(
+  { plugin: PLUGIN, key: 'joined' } as const,
+  [] as { from: string; repo: string }[],
+  { shape: 'joined-1' },
+)
+const fetched = atom(
+  { plugin: PLUGIN, key: 'fetched' } as const,
+  { at: '', n: 0, by: '', when: '', where: '', changed: [], err: '' } as FetchInfo,
+  { shape: 'fetched-1' },
+)
+const inviteDraft = atom({ plugin: PLUGIN, key: 'inviteDraft' } as const, '', {
+  shape: 'inviteDraft-1',
+})
+const teamMsg = atom({ plugin: PLUGIN, key: 'teamMsg' } as const, '', {
+  shape: 'teamMsg-1',
+})
+
+const hhmm = (d: Date) =>
+  `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+
+// gh api user/repository_invitations 응답 → Invite[]
+const parseInvites = (json: string): Invite[] => {
+  const raw = JSON.parse(json) as {
+    id: number
+    inviter?: { login?: string }
+    repository?: { full_name?: string }
+  }[]
+  return raw.map(r => ({
+    id: r.id,
+    from: r.inviter?.login ?? '?',
+    repo: r.repository?.full_name ?? '?',
+  }))
+}
+
+// git log HEAD..@{u} --format=%an%x09%at 와 git diff --name-only 결과 → FetchInfo
+const summarizeFetch = (log: string, files: string, now: Date): FetchInfo => {
+  const commits = log.split('\n').filter(Boolean).map(l => {
+    const [by = '?', at = '0'] = l.split('\t')
+    return { by, at: Number(at) }
+  })
+  const changed = files.split('\n').map(s => s.trim()).filter(Boolean)
+  const count = new Map<string, number>()
+  for (const f of changed) {
+    const top = f.includes('/') ? (f.split('/')[0] ?? f) : '/'
+    count.set(top, (count.get(top) ?? 0) + 1)
+  }
+  const where = [...count].sort((a, b) => b[1] - a[1])[0]?.[0] ?? ''
+  const last = commits[0]
+  return {
+    at: hhmm(now),
+    n: commits.length,
+    by: last?.by ?? '',
+    when: last ? hhmm(new Date(last.at * 1000)) : '',
+    where,
+    changed,
+    err: '',
+  }
+}
+
+// 초대는 깃허브 아이디로만: 이메일이면 안내 한 줄, 아이디 모양이 아니면 다른 한 줄
+const checkInviteId = (v: string): string => {
+  const s = v.trim()
+  if (!s) return ''
+  if (s.includes('@')) return '⚠️ 개인 저장소는 깃허브 아이디로만 초대돼요 → 친구 깃허브 아이디를 넣어주세요'
+  if (!/^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$/.test(s))
+    return '⚠️ 깃허브 아이디 모양이 아니에요 → 영문·숫자·하이픈(-)만, 39자까지'
+  return ''
+}
 
 // Data from the skillbox-adrew repo (sources.json, presets/, skills/) at build time.
 // The mod reads live data through the chat when a button sends a command.
@@ -201,6 +286,57 @@ let cache: { mtime: number; view: View } | undefined
 const homeOf = async ($: { env: { get: (n: string) => Promise<string | undefined> } }) =>
   (await $.env.get('USERPROFILE')) ?? (await $.env.get('HOME'))
 
+// ── 팀 동작: gh·git을 모드가 직접 실행한다 (모델 턴 없이 바로) ──
+const loadInvites = async ($: EngineInterface) => {
+  const r = await $.process.run(['gh', 'api', 'user/repository_invitations'], { timeoutMs: 15000 })
+  if (r.exitCode !== 0) {
+    await update($, teamMsg, () => '⚠️ 초대 목록을 못 불러왔어요 → /git account check')
+    return
+  }
+  await update($, invites, () => parseInvites(r.stdout || '[]'))
+}
+const answerInvite = async ($: EngineInterface, inv: Invite, accept: boolean) => {
+  const r = await $.process.run(
+    ['gh', 'api', '-X', accept ? 'PATCH' : 'DELETE', `user/repository_invitations/${inv.id}`],
+    { timeoutMs: 15000 },
+  )
+  if (r.exitCode !== 0) {
+    await update($, teamMsg, () => `⚠️ ${inv.repo} 초대 ${accept ? '수락' : '거절'} 실패 → 깃허브 알림에서 직접`)
+    return
+  }
+  await update($, invites, l => l.filter(x => x.id !== inv.id))
+  if (accept) {
+    // 팀 목록·저장소 목록에 바로 넣는다
+    await update($, joined, l => [...l.filter(x => x.repo !== inv.repo), { from: inv.from, repo: inv.repo }])
+    await update($, teamMsg, () => `✅ ${inv.repo} 팀에 들어갔어요`)
+  } else {
+    await update($, teamMsg, () => `${inv.repo} 초대를 거절했어요`)
+  }
+}
+const refreshRepo = async ($: EngineInterface) => {
+  const now = new Date()
+  const f = await $.process.run(['git', 'fetch', '--quiet'], { timeoutMs: 60000 })
+  if (f.exitCode !== 0) {
+    await update($, fetched, x => ({ ...x, at: hhmm(now), err: '⚠️ 새로고침 실패 → 이 폴더가 깃 저장소인지, 원격이 있는지 확인' }))
+    return
+  }
+  const log = await $.process.run(['git', 'log', 'HEAD..@{u}', '--format=%an%x09%at'])
+  const files = await $.process.run(['git', 'diff', '--name-only', 'HEAD...@{u}'])
+  if (log.exitCode !== 0) {
+    await update($, fetched, x => ({ ...x, at: hhmm(now), n: 0, changed: [], err: '⚠️ 따라가는 원격 브랜치가 없어요 → git push -u origin <브랜치>' }))
+    return
+  }
+  await update($, fetched, () => summarizeFetch(log.stdout, files.stdout, now))
+}
+const pullRepo = async ($: EngineInterface) => {
+  const r = await $.process.run(['git', 'pull', '--ff-only', '--quiet'], { timeoutMs: 120000 })
+  if (r.exitCode !== 0) {
+    await update($, fetched, x => ({ ...x, err: '⚠️ 받기 실패(내 변경과 겹침) → "깃 받기 도와줘"라고 보내 주세요' }))
+    return
+  }
+  await refreshRepo($)
+}
+
 export const register: Register = on_ => {
   on_('session.start', async ($, e, next) => {
     await $.command.register({
@@ -208,6 +344,7 @@ export const register: Register = on_ => {
       description: 'skillbox git 창을 연다',
     })
     void $.ui.open({ id: PANE, title: 'skillbox git' })
+    void loadInvites($).catch(() => undefined)
     // 모드가 깔려 있다는 표시: git 스킬 0절이 이 파일로 /plugin 안내를 생략한다
     void (async () => {
       const home = await homeOf($)
@@ -271,6 +408,18 @@ export const register: Register = on_ => {
     const chosen = await read($, picked)
     const busyMap = await read($, busy)
     const failMap = await read($, failed)
+    const invList = await read($, invites)
+    const joinedList = await read($, joined)
+    const fx = await read($, fetched)
+    const invDraft = await read($, inviteDraft)
+    const msg = await read($, teamMsg)
+    // 수락한 초대 저장소도 저장소 목록에 넣는다
+    const repoList = [
+      ...D.REPOS,
+      ...joinedList
+        .filter(j => !D.REPOS.some(r => r.name === (j.repo.split('/')[1] ?? j.repo)))
+        .map(j => ({ name: j.repo.split('/')[1] ?? j.repo, visibility: 'private' as Visibility, date: '방금' })),
+    ]
 
     const say = (line: string) => () => $.prompt.submit({ text: line })
     const setTab = (t: Tab) => () => update($, tab, () => t)
@@ -341,23 +490,61 @@ export const register: Register = on_ => {
       </Box>
     )
 
+    const changedTop = new Set(fx.changed.map(p => (p.includes('/') ? (p.split('/')[0] ?? p) : p)))
+    const teamGroups = joinedList.length
+      ? [...D.TEAM, { title: '들어간 팀', members: joinedList.map(j => ({ name: j.from, role: '초대한 사람', path: j.repo })) }]
+      : D.TEAM
+    const inviteErr = checkInviteId(invDraft)
     const teamView = (
       <Box flexDirection="column">
+        {/* 받은 초대: 탭 맨 위 */}
+        {invList.map(inv => (
+          <Box key={`inv-${inv.id}`} flexDirection="row" gap={1}>
+            <Text>📨 {inv.from}/{inv.repo.split('/')[1] ?? inv.repo} 초대</Text>
+            <Button key={`acc-${inv.id}`} label="수락" onPress={() => answerInvite($, inv, true)} />
+            <Button key={`dec-${inv.id}`} label="거절" onPress={() => answerInvite($, inv, false)} />
+          </Box>
+        ))}
+        {msg ? <Text dimColor>{msg}</Text> : null}
         <Box flexDirection="row" gap={1}>
           <Text bold>팀원</Text>
           <Button key="fold-team" label={fold.team ? '▼' : '▲'} onPress={toggleFold('team')} />
+          <Button key="refresh" label="↻" onPress={() => Promise.all([refreshRepo($), loadInvites($)])} />
         </Box>
+        {fx.at ? <Text dimColor>마지막 확인 {fx.at}</Text> : null}
+        {fx.n > 0 && (
+          <Box flexDirection="row" gap={1}>
+            <Text>🆕 {fx.n}건 · {fx.by} · {fx.when} · {fx.where}</Text>
+            <Button key="pull" label="받기" onPress={() => pullRepo($)} />
+          </Box>
+        )}
+        {fx.err ? <Text>{fx.err}</Text> : null}
         {!fold.team &&
-          D.TEAM.map(g => (
+          teamGroups.map(g => (
             <Box key={g.title} flexDirection="column">
               <Text dimColor>{g.title}</Text>
               {g.members.map(m => (
-                <Text key={m.name}>
+                <Text key={`${g.title}-${m.name}-${m.path}`}>
                   {m.name} · {m.role} · {m.path}
                 </Text>
               ))}
             </Box>
           ))}
+        {!fold.team && (
+          <Input
+            key="invite-id"
+            label="팀원 초대"
+            placeholder="친구 깃허브 아이디"
+            value={invDraft}
+            onInput={v => update($, inviteDraft, () => v)}
+            onSubmit={v => {
+              if (checkInviteId(v) || !v.trim()) return
+              void update($, inviteDraft, () => '')
+              return $.prompt.submit({ text: `/git invite ${v.trim()}` })
+            }}
+          />
+        )}
+        {inviteErr ? <Text>{inviteErr}</Text> : null}
         <Box flexDirection="row" gap={1}>
           <Text bold>폴더</Text>
           <Text dimColor>{D.REPOS[0]?.name}</Text>
@@ -369,6 +556,7 @@ export const register: Register = on_ => {
               <Text>
                 {en.isDir ? '▸ ' : '  '}
                 {en.name}
+                {changedTop.has(en.name) ? ' •' : ''}
               </Text>
               <Button
                 key={`get-${en.name}`}
@@ -473,14 +661,14 @@ export const register: Register = on_ => {
           />
         </Box>
         <Text>저장할 곳</Text>
-        {D.REPOS.filter(r => r.visibility === vis).map(r => (
+        {repoList.filter(r => r.visibility === vis).map(r => (
           <Button
             key={`repo-${r.name}`}
             label={`${chosen[vis] === r.name || !chosen[vis] ? '●' : '○'} ${r.name} · ${r.date}`}
             onPress={() => update($, picked, p => ({ ...p, [vis]: r.name }))}
           />
         ))}
-        {D.REPOS.filter(r => r.visibility === vis).length === 0 && (
+        {repoList.filter(r => r.visibility === vis).length === 0 && (
           <Text dimColor>{vis === 'private' ? '프라이빗' : '퍼블릭'} 저장소가 없어요.</Text>
         )}
         <Input
