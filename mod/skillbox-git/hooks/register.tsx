@@ -7,7 +7,7 @@ const PLUGIN = 'skillbox-git'
 const PANE = 'skillbox-git'
 const ACCOUNT = 'adrew2880-collab'
 const REPO = 'skillbox-adrew'
-const VERSION = '0.7.0'
+const VERSION = '0.7.1'
 
 const tab = atom({ plugin: PLUGIN, key: 'tab' } as const, 'team' as Tab, {
   shape: 'tab-1',

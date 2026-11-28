@@ -14,7 +14,7 @@ description: "/git" 명령어 모음. "/git command"로 목록을 보고, /git n
 
 **빠르게 (Code 탭, 목표: 첫 설치 1분 · 설치된 계정 5초):** 연결 확인과 창 데이터는 Bash 명령 **한 번**으로 한다. 도구 호출마다 몇 초씩 드니 나눠 실행하지 않는다. Claude는 `~/.claude/skills`에 스킬을 직접 내려받지 않는다(자동 모드의 안전 검사가 막는다). 설치는 사용자가 붙여 넣는 `/plugin` 두 줄이 한다.
 ```bash
-B=~/.skillbox; mkdir -p $B/cache; A=$(gh api user -q .login 2>/dev/null || echo NONE); if [ "$A" != NONE ]; then R=$(gh repo list --limit 30 --json name,visibility,pushedAt --jq '[.[]|{n:.name,v:(.visibility|ascii_downcase),d:.pushedAt[0:10]}]' 2>/dev/null || echo '[]'); printf '{"account":"%s"}\n' "$A" > $B/config.json; printf '{"account":"%s","repos":%s}\n' "$A" "$R" > $B/cache/data.json; fi; [ -f $B/mod ] && M=yes || M=no; echo "ACCOUNT=$A MOD=$M"
+B=~/.skillbox; mkdir -p $B/cache; A=$(gh api user -q .login 2>/dev/null || echo NONE); if [ "$A" != NONE ]; then R=$(gh repo list --limit 30 --json name,visibility,pushedAt --jq '[.[]|{n:.name,v:(.visibility|ascii_downcase),d:.pushedAt[0:10]}]' 2>/dev/null || echo '[]'); printf '{"account":"%s","guided":true}\n' "$A" > $B/config.json; printf '{"account":"%s","repos":%s}\n' "$A" "$R" > $B/cache/data.json; fi; [ -f $B/mod ] && M=yes || M=no; echo "ACCOUNT=$A MOD=$M"
 ```
 - `ACCOUNT=NONE` → 1번의 `gh auth login --web`, 끝나면 같은 명령을 한 번 더.
 - `MOD=no` → 4번 아래 `/plugin` 두 줄(4번 끝). 이 두 줄이 탭 패널(모드)과 git 스킬을 함께 설치한다. `MOD=yes`면 붙이지 않는다(모드가 켜질 때 `~/.skillbox/mod`를 쓴다).
