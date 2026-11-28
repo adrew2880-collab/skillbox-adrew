@@ -170,6 +170,16 @@ never: text, logo, watermark, gradient background, checkerboard, extra limbs, tu
 - 잔혹 표현은 바꾼다: blood/gore → `dark red magic sparks`, `defeated pose`.
 - REFUSED가 나오면 표현을 한 번만 바꿔 다시 시도한다. 두 번째도 거절되면 사유를 한 줄로 알리고 방향을 묻는다.
 
+**생성과 코드 처리 나누기:** 이미지 생성은 한도를 쓰고 매번 결과가 달라진다. 코드 처리는 한도를 쓰지 않고 정확하다.
+| 요청 | 방법 |
+|---|---|
+| 색 바꾸기, 팔레트 맞추기, 밝기·대비 | ART-FIX |
+| 크기, 위치, 기울기, 좌우 반전, 여백, 발 위치 맞추기 | ART-FIX |
+| 외곽선 두께, 키 색 제거, 시트 자르기·합치기, 이음매 | ART-FIX |
+| 부분 모양 변경(투구 추가, 칼을 도끼로), 표정, 자세 | ART-EDIT |
+| 새 캐릭터·배경, 분위기 전체 변경 | ART-NEW |
+| 걷기·달리기 프레임 | dtn-walkframe-making 또는 ART-ANIM(포즈 가이드) |
+
 **한도 아끼기:**
 - 코드로 되는 일(색, 크기, 정렬, 외곽선, 키 제거, 반전, 이음매)은 ART-FIX로 한다.
 - 시안은 2×2 한 장으로 받는다.
@@ -250,7 +260,16 @@ never: text, logo, watermark, gradient background, checkerboard, extra limbs, tu
 - 소품 동작(상자 열림, 문): 1×3~1×4, 바닥 접점 고정.
 - 무기 휘두름 궤적(슬래시)은 이펙트로 따로 만든다. 무기 그림 자체는 회전으로 처리한다.
 
-## 12. 사용자 보고 형식
+## 12. 세션과 내부 프로그램
+- **레인:** 에셋마다 `art-<asset>` 레인 하나를 쓴다. 생성, 수정, 후처리를 같은 세션에서 이어 하므로 매번 스펙을 다시 설명하지 않는다.
+- **내부 프로그램:** Codex는 프로젝트 폴더에서 workspace-write로 돌기 때문에, 같은 세션 안에서 다음을 바로 쓸 수 있다.
+  - Python과 Pillow
+  - ImageMagick, Aseprite CLI(`aseprite -b`, 설치돼 있을 때)
+  - Unity 임포트 설정 스크립트
+- 실제로 써 본 도구는 `art/NOTES.md`에 기록한다.
+- 에셋당 생성은 최대 3번이다. 그래도 안 되면 ART-FIX로 맞추거나 절차 생성으로 간다(manifest의 `sourceType: procedural`). 합격본만 `art/final`에 두고, 원본은 지우거나 덮어쓰지 않는다.
+
+## 13. 사용자 보고 형식
 ```
 🎨 skel_hero 걷기 v2 (포즈 가이드 방식 · 8프레임)
 [검사 스트립 1장]
