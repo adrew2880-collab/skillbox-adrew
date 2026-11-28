@@ -7,7 +7,7 @@ const PLUGIN = 'skillbox-git'
 const PANE = 'skillbox-git'
 const ACCOUNT = 'adrew2880-collab'
 const REPO = 'skillbox-adrew'
-const VERSION = '0.8.0'
+const VERSION = '0.9.0'
 
 const tab = atom({ plugin: PLUGIN, key: 'tab' } as const, 'team' as Tab, {
   shape: 'tab-1',
@@ -88,6 +88,29 @@ const inviteDraft = atom({ plugin: PLUGIN, key: 'inviteDraft' } as const, '', {
 const teamMsg = atom({ plugin: PLUGIN, key: 'teamMsg' } as const, '', {
   shape: 'teamMsg-1',
 })
+
+// ── 고정 패널(프롬프트 위 띠): 접기, 저장 탭, 결과 한 줄 ──
+type SaveInfo = { name: string; email: string; origin: string; lastCommit: string; lastPush: string }
+const collapsed = atom({ plugin: PLUGIN, key: 'collapsed' } as const, false, { shape: 'collapsed-1' })
+const commitOpen = atom({ plugin: PLUGIN, key: 'commitOpen' } as const, false, { shape: 'commitOpen-1' })
+const commitMsg = atom({ plugin: PLUGIN, key: 'commitMsg' } as const, '', { shape: 'commitMsg-1' })
+const idEdit = atom({ plugin: PLUGIN, key: 'idEdit' } as const, false, { shape: 'idEdit-1' })
+const nameDraft = atom({ plugin: PLUGIN, key: 'nameDraft' } as const, '', { shape: 'nameDraft-1' })
+const emailDraft = atom({ plugin: PLUGIN, key: 'emailDraft' } as const, '', { shape: 'emailDraft-1' })
+const saveInfo = atom(
+  { plugin: PLUGIN, key: 'saveInfo' } as const,
+  { name: '', email: '', origin: '', lastCommit: '', lastPush: '' } as SaveInfo,
+  { shape: 'saveInfo-1' },
+)
+const result = atom({ plugin: PLUGIN, key: 'result' } as const, '', { shape: 'result-1' })
+const made = atom(
+  { plugin: PLUGIN, key: 'made' } as const,
+  [] as { name: string; visibility: Visibility }[],
+  { shape: 'made-1' },
+)
+
+// origin URL → "계정/저장소"
+const repoOf = (url: string) => url.trim().replace(/\.git$/, '').replace(/^.*github\.com[/:]/, '')
 
 const hhmm = (d: Date) =>
   `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
@@ -337,14 +360,95 @@ const pullRepo = async ($: EngineInterface) => {
   await refreshRepo($)
 }
 
+// ── 저장 탭 동작 ──
+const git = ($: EngineInterface, args: string[], timeoutMs = 30000) =>
+  $.process.run(['git', ...args], { timeoutMs })
+const firstLine = (s: string) => s.trim().split('\n')[0] ?? ''
+const say1 = ($: EngineInterface, line: string) => update($, result, () => line)
+
+const loadSaveInfo = async ($: EngineInterface) => {
+  const [n, m, o, c, p] = await Promise.all([
+    git($, ['config', 'user.name']),
+    git($, ['config', 'user.email']),
+    git($, ['remote', 'get-url', 'origin']),
+    git($, ['log', '-1', '--format=%cd', '--date=format:%m-%d %H:%M']),
+    git($, ['log', '-1', '--format=%cd', '--date=format:%m-%d %H:%M', '@{u}']),
+  ])
+  await update($, saveInfo, () => ({
+    name: n.stdout.trim(),
+    email: m.stdout.trim(),
+    origin: o.exitCode === 0 ? repoOf(o.stdout) : '',
+    lastCommit: c.exitCode === 0 ? c.stdout.trim() : '',
+    lastPush: p.exitCode === 0 ? p.stdout.trim() : '',
+  }))
+}
+const doCommit = async ($: EngineInterface, message: string) => {
+  const msg = message.trim() || '이 대화 진행 상황'
+  const add = await git($, ['add', '-A'])
+  if (add.exitCode !== 0) return say1($, `⚠️ ${firstLine(add.stderr)} → 이 폴더가 깃 저장소인지 확인`)
+  const r = await git($, ['commit', '-m', msg])
+  if (r.exitCode !== 0) {
+    const out = r.stdout + r.stderr
+    if (/nothing to commit|nothing added/i.test(out)) return say1($, '⚠️ 커밋할 변경이 없어요 → 파일을 고친 뒤 다시')
+    if (/user\.name|user\.email|identity/i.test(out)) return say1($, '⚠️ 커밋 이름·이메일이 없어요 → 아래 이름·이메일을 넣어 주세요')
+    return say1($, `⚠️ ${firstLine(r.stderr) || '커밋 실패'} → "깃 커밋 도와줘"라고 보내 주세요`)
+  }
+  await update($, commitOpen, () => false)
+  await update($, commitMsg, () => '')
+  await loadSaveInfo($)
+  return say1($, `✓ 커밋 완료 ${hhmm(new Date())}`)
+}
+const doPush = async ($: EngineInterface, target: string) => {
+  const info = await read($, saveInfo)
+  // 고른 저장소가 origin과 다르면 그 저장소로, 같으면 origin으로
+  const args =
+    target && target !== info.origin
+      ? ['push', `https://github.com/${target}.git`, 'HEAD']
+      : ['push', '-u', 'origin', 'HEAD']
+  const r = await git($, args, 120000)
+  if (r.exitCode !== 0) {
+    const out = r.stderr
+    if (/rejected|fetch first|non-fast-forward/i.test(out)) return say1($, '⚠️ 원격에 새 커밋이 있어요 → 팀원·폴더 탭 ↻ 후 받기, 그다음 푸시')
+    if (/No configured push destination|does not appear to be a git repository|origin/i.test(out) && !info.origin)
+      return say1($, '⚠️ 푸시할 저장소가 없어요 → 저장소를 고르거나 저장소 추가')
+    if (/Authentication|403|denied/i.test(out)) return say1($, '⚠️ 깃허브 권한이 없어요 → /git account check')
+    return say1($, `⚠️ ${firstLine(out) || '푸시 실패'} → "깃 푸시 도와줘"라고 보내 주세요`)
+  }
+  await loadSaveInfo($)
+  return say1($, `✓ 푸시 완료 ${hhmm(new Date())}`)
+}
+const setIdentity = async ($: EngineInterface, name: string, email: string) => {
+  if (email && !/^[^@\s]+@[^@\s]+$/.test(email)) return say1($, '⚠️ 이메일 모양이 아니에요 → name@example.com 처럼')
+  if (name) await git($, ['config', 'user.name', name.trim()])
+  if (email) await git($, ['config', 'user.email', email.trim()])
+  await update($, idEdit, () => false)
+  await loadSaveInfo($)
+  return say1($, `✓ 커밋 이름·이메일 저장 ${hhmm(new Date())}`)
+}
+const createRepo = async ($: EngineInterface, name: string, vis: Visibility) => {
+  const n = name.trim()
+  if (!/^[A-Za-z0-9._-]{1,100}$/.test(n)) return say1($, '⚠️ 저장소 이름은 영문·숫자·- _ . 만 → 다시 입력')
+  const r = await $.process.run(['gh', 'repo', 'create', n, vis === 'public' ? '--public' : '--private'], { timeoutMs: 60000 })
+  if (r.exitCode !== 0) {
+    if (/already exists/i.test(r.stderr)) return say1($, `⚠️ ${n}은 이미 있어요 → 다른 이름`)
+    return say1($, `⚠️ ${firstLine(r.stderr) || '저장소 만들기 실패'} → /git account check`)
+  }
+  const acct = (await $.process.run(['gh', 'api', 'user', '-q', '.login'])).stdout.trim()
+  await update($, picked, p => ({ ...p, [vis]: n }))
+  await update($, made, l => [...l.filter(x => x.name !== n), { name: n, visibility: vis }])
+  await update($, draft, () => '')
+  return say1($, `✓ ${acct}/${n} (${vis === 'public' ? '퍼블릭' : '프라이빗'}) 만들었어요 ${hhmm(new Date())}`)
+}
+
 export const register: Register = on_ => {
   on_('session.start', async ($, e, next) => {
     await $.command.register({
       name: 'git',
       description: 'skillbox git 창을 연다',
     })
-    void $.ui.open({ id: PANE, title: 'skillbox git' })
+    // 패널은 프롬프트 위 띠(AbovePrompt)에 고정된다: 대화를 스크롤해도 같은 자리
     void loadInvites($).catch(() => undefined)
+    void loadSaveInfo($).catch(() => undefined)
     // 모드가 깔려 있다는 표시: git 스킬 0절이 이 파일로 /plugin 안내를 생략한다
     void (async () => {
       const home = await homeOf($)
@@ -368,17 +472,23 @@ export const register: Register = on_ => {
   })
 
   on_('command.run', { command: 'git' }, async ($, e) => {
-    await $.ui.open({ id: PANE, title: 'skillbox git' })
-    // /git 만 치면 창만 연다. /git use … 처럼 뒤에 말이 있으면 git 스킬이 처리하게 모델에 넘긴다.
-    if (!e.args.trim()) return { text: '깃 창을 열었어요.' }
+    const a = e.args.trim()
+    // /git → 패널 펼치기, /git close → 접기. 뒤에 다른 말이 있으면 git 스킬이 처리하게 모델에 넘긴다.
+    if (a === 'close' || a === '닫기') {
+      await update($, collapsed, () => true)
+      return { text: '깃 패널을 접었어요. /git 으로 다시 펼쳐요.' }
+    }
+    await update($, collapsed, () => false)
+    if (!a) return { text: '깃 패널을 펼쳤어요.' }
 
     return {
-      text: `깃 창을 열었어요. /git ${e.args} 처리 중…`,
+      text: `깃 패널을 펼쳤어요. /git ${e.args} 처리 중…`,
       context: [`/git ${e.args} — git 스킬의 해당 절차대로 처리해줘.`],
     }
   })
 
-  on_('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
+  on_('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
+    if (e.props.hasSurvey) return next(e)
     const { Box, Text, Button, Input } = $.ui.resolve(e)
     await read($, rev)
     let D = DEFAULT_VIEW
@@ -413,12 +523,24 @@ export const register: Register = on_ => {
     const fx = await read($, fetched)
     const invDraft = await read($, inviteDraft)
     const msg = await read($, teamMsg)
+    const isCollapsed = await read($, collapsed)
+    const cOpen = await read($, commitOpen)
+    const cMsg = await read($, commitMsg)
+    const editing = await read($, idEdit)
+    const nDraft = await read($, nameDraft)
+    const eDraft = await read($, emailDraft)
+    const si = await read($, saveInfo)
+    const res = await read($, result)
+    const madeList = await read($, made)
     // 수락한 초대 저장소도 저장소 목록에 넣는다
     const repoList = [
       ...D.REPOS,
       ...joinedList
         .filter(j => !D.REPOS.some(r => r.name === (j.repo.split('/')[1] ?? j.repo)))
         .map(j => ({ name: j.repo.split('/')[1] ?? j.repo, visibility: 'private' as Visibility, date: '방금' })),
+      ...madeList
+        .filter(m => !D.REPOS.some(r => r.name === m.name))
+        .map(m => ({ name: m.name, visibility: m.visibility, date: '방금' })),
     ]
 
     const say = (line: string) => () => $.prompt.submit({ text: line })
@@ -482,11 +604,18 @@ export const register: Register = on_ => {
     )
 
     // 메인 대화 탭 2개 + 저장 탭 (BRIEF A-3). 스레드에서는 저장 탭만 보여도 된다.
+    // 탭 3개 + 접기/펼치기: 접으면 이 한 줄만 남는다(높이만 줄어듦)
     const head = (
       <Box flexDirection="row" gap={1}>
+        <Text bold>skillbox git</Text>
         {tabButton('team', '팀원·폴더')}
         {tabButton('skills', '사용할 스킬')}
         {tabButton('save', '저장')}
+        <Button
+          key="collapse"
+          label={isCollapsed ? '▼ 펼치기' : '▲ 접기'}
+          onPress={() => update($, collapsed, c => !c)}
+        />
       </Box>
     )
 
@@ -505,7 +634,6 @@ export const register: Register = on_ => {
             <Button key={`dec-${inv.id}`} label="거절" onPress={() => answerInvite($, inv, false)} />
           </Box>
         ))}
-        {msg ? <Text dimColor>{msg}</Text> : null}
         <Box flexDirection="row" gap={1}>
           <Text bold>팀원</Text>
           <Button key="fold-team" label={fold.team ? '▼' : '▲'} onPress={toggleFold('team')} />
@@ -639,46 +767,88 @@ export const register: Register = on_ => {
       </Box>
     )
 
-    // 저장 탭 (BRIEF 3): 커밋·푸시, 퍼블릭/프라이빗 스위치, 저장소 추가
+    // 저장 탭: 패널 안에서 끝 (스레드를 따로 열지 않음). 모든 버튼은 git·gh를 직접 실행한다.
+    const target = chosen[vis] ?? repoList.find(r => r.visibility === vis)?.name ?? ''
+    const targetFull = target ? `${D.ACCOUNT}/${target}` : si.origin
     const saveView = (
-      <Box flexDirection="column" gap={1}>
-        <Text bold>작업 스레드 저장</Text>
-        <Text dimColor>프로젝트 · 저장 계정 {D.ACCOUNT}</Text>
-        <Box flexDirection="row" gap={1}>
-          <Button key="commit" label="커밋" onPress={say(`/git commit --repo ${D.ACCOUNT}/${D.REPO} (이 대화 진행 상황)`)} />
-          <Button key="push" label="푸시" onPress={say(`/git push --repo ${D.ACCOUNT}/${D.REPO} (이 대화 진행 상황)`)} />
-        </Box>
+      <Box flexDirection="column">
         <Box flexDirection="row" gap={1}>
           <Button
-            key="vis-public"
-            label={vis === 'public' ? '● 퍼블릭' : '○ 퍼블릭'}
-            onPress={() => update($, visibility, () => 'public' as Visibility)}
+            key="commit"
+            label="커밋"
+            onPress={() => (cOpen ? doCommit($, cMsg) : update($, commitOpen, () => true))}
           />
-          <Button
-            key="vis-private"
-            label={vis === 'private' ? '● 프라이빗' : '○ 프라이빗'}
-            onPress={() => update($, visibility, () => 'private' as Visibility)}
-          />
+          <Button key="push" label="푸시" onPress={() => doPush($, targetFull)} />
+          <Text dimColor>
+            마지막 커밋 {si.lastCommit || '없음'} · 마지막 푸시 {si.lastPush || '없음'}
+          </Text>
         </Box>
-        <Text>저장할 곳</Text>
-        {repoList.filter(r => r.visibility === vis).map(r => (
-          <Button
-            key={`repo-${r.name}`}
-            label={`${chosen[vis] === r.name || !chosen[vis] ? '●' : '○'} ${r.name} · ${r.date}`}
-            onPress={() => update($, picked, p => ({ ...p, [vis]: r.name }))}
-          />
-        ))}
-        {repoList.filter(r => r.visibility === vis).length === 0 && (
-          <Text dimColor>{vis === 'private' ? '프라이빗' : '퍼블릭'} 저장소가 없어요.</Text>
+        {cOpen && (
+          <Box flexDirection="row" gap={1}>
+            <Input
+              key="commit-msg"
+              label="커밋 메시지"
+              placeholder="비우면 '이 대화 진행 상황'"
+              value={cMsg}
+              onInput={v => update($, commitMsg, () => v)}
+              onSubmit={v => doCommit($, v)}
+            />
+            <Button key="commit-go" label="커밋하기" onPress={() => doCommit($, cMsg)} />
+            <Button key="commit-cancel" label="취소" onPress={() => update($, commitOpen, () => false)} />
+          </Box>
         )}
+        <Box flexDirection="row" gap={1}>
+          <Text>저장소</Text>
+          <Text bold>{targetFull || '없음'}</Text>
+          <Button
+            key="vis-toggle"
+            label={vis === 'public' ? '○ 프라이빗 · ● 퍼블릭' : '● 프라이빗 · ○ 퍼블릭'}
+            onPress={() => update($, visibility, v => (v === 'public' ? 'private' : 'public') as Visibility)}
+          />
+        </Box>
+        <Box flexDirection="row" gap={1}>
+          {repoList.filter(r => r.visibility === vis).map(r => (
+            <Button
+              key={`repo-${r.name}`}
+              label={`${target === r.name ? '●' : '○'} ${r.name}`}
+              onPress={() => update($, picked, p => ({ ...p, [vis]: r.name }))}
+            />
+          ))}
+          {repoList.filter(r => r.visibility === vis).length === 0 && (
+            <Text dimColor>{vis === 'private' ? '프라이빗' : '퍼블릭'} 저장소가 없어요.</Text>
+          )}
+        </Box>
         <Input
           key="new-repo"
           label="저장소 추가"
           placeholder="dungeon-guardian (영문·숫자·- _ .)"
           value={text}
           onInput={v => update($, draft, () => v)}
-          onSubmit={v => $.prompt.submit({ text: `/git new ${v.trim()} ${vis}` })}
+          onSubmit={v => createRepo($, v, vis)}
         />
+        {editing ? (
+          <Box flexDirection="row" gap={1}>
+            <Input key="id-name" label="이름" value={nDraft} onInput={v => update($, nameDraft, () => v)} onSubmit={() => setIdentity($, nDraft, eDraft)} />
+            <Input key="id-email" label="이메일" value={eDraft} onInput={v => update($, emailDraft, () => v)} onSubmit={() => setIdentity($, nDraft, eDraft)} />
+            <Button key="id-save" label="저장" onPress={() => setIdentity($, nDraft, eDraft)} />
+            <Button key="id-cancel" label="취소" onPress={() => update($, idEdit, () => false)} />
+          </Box>
+        ) : (
+          <Box flexDirection="row" gap={1}>
+            <Text dimColor>
+              커밋 이름 {si.name || '없음'} · 이메일 {si.email || '없음'}
+            </Text>
+            <Button
+              key="id-edit"
+              label="수정"
+              onPress={async () => {
+                await update($, nameDraft, () => si.name)
+                await update($, emailDraft, () => si.email)
+                await update($, idEdit, () => true)
+              }}
+            />
+          </Box>
+        )}
       </Box>
     )
 
@@ -701,11 +871,24 @@ export const register: Register = on_ => {
           ? skillsView
           : saveView
 
+    // 결과 한 줄: "✓ 푸시 완료 23:50" / "⚠️ 오류 → 해결"
+    const resultLine = res || msg ? <Text>{res || msg}</Text> : null
+
+    if (isCollapsed) {
+      return (
+        <Box flexDirection="column" borderStyle="round" paddingX={1}>
+          {head}
+          {resultLine}
+        </Box>
+      )
+    }
+
     return (
       <Box flexDirection="column" borderStyle="round" paddingX={1}>
         {head}
         {body}
-        {current !== 'save' && guide}
+        {current === 'team' && guide}
+        {resultLine}
       </Box>
     )
   })

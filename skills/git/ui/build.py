@@ -35,6 +35,13 @@ def build(name: str) -> int:
     if not m:
         raise SystemExit(f"{name}: var DATA 줄을 찾지 못함")
     code = code[: m.start()] + code[m.end():]
+    # 채팅 호스트가 인라인 스크립트를 함수 안에서 돌리면 `var DATA`가 전역이 안 된다 → window.DATA로 받는다.
+    # 이 파일이 함수 안에서 실행돼도 onclick="fn()"이 동작하게 함수들을 window에 건다.
+    names = sorted(set(re.findall(r"(?:^|[;}\n])function ([A-Za-z_$][\w$]*)\(", code)))
+    code = (
+        "var DATA=window.DATA||{};\n" + code + "\n"
+        + "".join(f"typeof {n}==='function'&&(window.{n}={n});" for n in names) + "\n"
+    )
     css = "\n".join(x.strip() for x in styles)
     out = (
         "(function(){var R=document.getElementById('sb-git');"
@@ -64,7 +71,20 @@ def sync_mod() -> None:
     print("synced", dst)
 
 
+def pin_cdn() -> str:
+    """SKILL.md의 jsDelivr 주소를 지금 버전 태그(@v1.2.3)로 고정한다. @main은 최대 12시간 캐시돼 옛 코드가 뜬다."""
+    root = UI.parents[2]
+    ver = json.loads((root / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))["version"]
+    p = UI.parent / "SKILL.md"
+    s = p.read_text(encoding="utf-8")
+    s2 = re.sub(r"(cdn\.jsdelivr\.net/gh/adrew2880-collab/skillbox-adrew)@[^/]+/", rf"\1@v{ver}/", s)
+    if s2 != s:
+        p.write_text(s2, encoding="utf-8", newline="")
+    return ver
+
+
 if __name__ == "__main__":
     for n in ("main", "thread-save"):
         print(n, build(n), "bytes")
+    print("cdn pinned to v" + pin_cdn())
     sync_mod()

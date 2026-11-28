@@ -20,6 +20,15 @@ declare module 'claude-code' {
       fetched: Shaped<{ at: string; n: number; by: string; when: string; where: string; changed: string[]; err: string }>
       inviteDraft: Shaped<string>
       teamMsg: Shaped<string>
+      collapsed: Shaped<boolean>
+      commitOpen: Shaped<boolean>
+      commitMsg: Shaped<string>
+      idEdit: Shaped<boolean>
+      nameDraft: Shaped<string>
+      emailDraft: Shaped<string>
+      saveInfo: Shaped<{ name: string; email: string; origin: string; lastCommit: string; lastPush: string }>
+      result: Shaped<string>
+      made: Shaped<{ name: string; visibility: Visibility }[]>
     }
   }
 }
