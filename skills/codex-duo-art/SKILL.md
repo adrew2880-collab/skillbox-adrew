@@ -165,7 +165,7 @@ never: text, logo, watermark, gradient background, checkerboard, extra limbs, tu
 ## 7. 제한에 걸리지 않게
 **정책(거절) 피하기:**
 - 고유명사 대신 특징으로 쓴다.
-  - 예: 밝은 해골 주인공 액션 게임 느낌 → `crisp dark-fantasy pixel art, chunky silhouette, big readable head, 2-3 tone hard shading`
+  - 예: 유명한 해골 주인공 액션 게임 같은 느낌 → `crisp dark-fantasy pixel art, chunky silhouette, big readable head, 2-3 tone hard shading`
 - 실존 인물, 로고, 기존 캐릭터는 넣지 않는다.
 - 잔혹 표현은 바꾼다: blood/gore → `dark red magic sparks`, `defeated pose`.
 - REFUSED가 나오면 표현을 한 번만 바꿔 다시 시도한다. 두 번째도 거절되면 사유를 한 줄로 알리고 방향을 묻는다.
