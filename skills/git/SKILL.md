@@ -107,7 +107,7 @@ github-hub 1-3절(다시 불러오기)을 그대로 따른다. 받아 온 뒤 PR
 github-hub 1-2절. 켜면 리뷰를 통과한 커밋마다 자동으로 푸시한다. 세션마다 첫 푸시 때만 한 줄로 알린다.
 
 ## 4. 스킬 저장소 자동 업데이트
-- 사용자의 스킬 저장소는 `adrew2880-collab/claude-codex-skills`이다(다른 사용자는 자기 저장소).
+- 사용자의 스킬 저장소는 `adrew2880-collab/skillbox-adrew`이다(다른 사용자는 자기 저장소).
 - 이 저장소에 든 스킬을 고치면(propose_skills로 수정을 제안할 때) 같은 턴에 다음을 자동으로 한다.
   1. `skills/<name>/SKILL.md` 갱신
   2. `zips/` 다시 만들기

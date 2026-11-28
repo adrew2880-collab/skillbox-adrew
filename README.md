@@ -1,4 +1,11 @@
-# 클로드-코덱스 스킬 모음
+# skillbox-adrew — 클로드-코덱스 스킬 모음
+
+## 한 줄로 전부 불러오기
+다른 계정의 Claude 채팅에 이렇게 말하면 된다:
+
+> 깃허브 adrew2880-collab/skillbox-adrew 스킬 전부 불러와줘
+
+(Claude가 `skills/` 폴더의 SKILL.md를 모두 읽어 저장 카드로 띄운다. 카드 한 번에 3개씩이라 여러 번 나눠 뜰 수 있다.)
 
 Claude를 머리(대화·설계·리뷰)로, Codex CLI를 몸(코딩·빌드·그림 생성)으로 쓰는 스킬들이다.
 
@@ -20,16 +27,16 @@ Claude를 머리(대화·설계·리뷰)로, Codex CLI를 몸(코딩·빌드·�
 
 ### Claude Code 플러그인
 ```
-/plugin marketplace add adrew2880-collab/claude-codex-skills
+/plugin marketplace add adrew2880-collab/skillbox-adrew
 /plugin install codex-duo-pack@adrew-codex-duo
 ```
 
 ### Claude Code (직접 복사)
 ```powershell
-git clone https://github.com/<계정>/claude-codex-skills.git
-Copy-Item -Recurse claude-codex-skills\skills\* $HOME\.claude\skills\
+git clone https://github.com/<계정>/skillbox-adrew.git
+Copy-Item -Recurse skillbox-adrew\skills\* $HOME\.claude\skills\
 ```
-macOS/Linux: `cp -r claude-codex-skills/skills/* ~/.claude/skills/`
+macOS/Linux: `cp -r skillbox-adrew/skills/* ~/.claude/skills/`
 
 ### Codex
 `skills/*`를 `~/.codex/skills/`에 복사한다.
