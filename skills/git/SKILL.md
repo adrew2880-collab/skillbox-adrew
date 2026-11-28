@@ -11,38 +11,43 @@ description: "/git" 명령어 모음. "/git command"로 목록을 보고, /git n
 
 ## 0. 처음 쓸 때 (설치 직후 1회)
 1. github-hub 0절(계정 연동)을 한다. 메모리 `/topics/github.md`에 계정이 이미 있으면 건너뛴다.
-2. 아래 **명령어 표**를 사용자에게 그대로 보여 준다.
-3. 메모리 `/topics/github.md`에 `명령어 안내함`을 적는다. 다음부터는 `/git command`로 물을 때만 다시 보여 준다.
+2. 아래 **기본 명령 7개**만 보여 준다. 마지막 줄에 "더 많은 기능은 `/git command detail`"이라고 덧붙인다.
+3. 메모리 `/topics/github.md`에 `명령어 안내함`을 적는다. 다음부터는 물을 때만 다시 보여 준다.
 
-## 1. 명령어 표 (`/git command` 또는 `/git help`)
+## 1. 명령어 안내
+### 기본 명령 7개 (`/git command`)
 | 명령 | 하는 일 |
 |---|---|
-| `/git command` | 이 표를 다시 보여 준다 |
-| `/git setup` | 내 계정 연동(1회)과 커밋 이름·이메일 설정 |
-| `/git new <이름> [private\|public] [unity\|web\|python\|empty]` | 새 저장소(기본 비공개)를 만들고 프로젝트 뼈대를 올린 뒤 이 채팅과 PC에 연결 |
-| `/git open <이름>` | 기존 저장소를 이 채팅(클라우드)과 PC 작업 폴더 양쪽에 연결 |
-| `/git list` | 내 프로젝트 목록과 마지막 활동 |
-| `/git status [이름\|all]` | 진행 상황: 현재/다음/막힌 것, 커밋 안 된 변경, 원격과의 차이, 열린 이슈 |
-| `/git update [이름]` | 원격 최신으로 받아 오고 바뀐 내용 요약, 진행 기록 갱신 |
-| `/git commit [메시지]` | 지금 변경을 커밋(메시지가 없으면 변경 내용으로 자동 작성) |
-| `/git commit-at <시간> [메시지]` | 커밋 예약 (예: `오늘 23:00`, `매일 22:30`) |
-| `/git push` | 커밋을 깃허브에 올림 |
+| `/git new <이름>` | 새 프로젝트 시작: 비공개 저장소를 만들고 이 채팅과 PC에 연결 |
+| `/git status [이름\|all]` | 진행 상황 보기 |
+| `/git update [이름]` | 최신으로 받아 오고 바뀐 내용 요약 |
+| `/git commit [메시지]` | 지금 만든 것 커밋 |
+| `/git commit-at <시간>` | 커밋 예약 (예: `오늘 23:00`, `매일 22:30`) |
+| `/git push` | 깃허브에 올리기 |
 | `/git push-at <시간>` | 푸시 예약 |
-| `/git sync` | 커밋 → 받아오기(rebase) → 푸시 한 번에 |
-| `/git schedule` | 걸어 둔 예약 목록 / `/git schedule cancel <번호>` 취소 |
+
+더 많은 기능은 `/git command detail`
+
+### 전체 명령 (`/git command detail`, 또는 "깃 기능 더 알려줘")
+| 명령 | 하는 일 |
+|---|---|
+| `/git setup` | 내 계정 연동(1회)과 커밋 이름·이메일 설정 |
+| `/git new <이름> [private\|public] [unity\|web\|python\|empty]` | 새 저장소(기본 비공개) + 프로젝트 뼈대 + 이 채팅·PC 연결 |
+| `/git open <이름>` | 기존 저장소를 이 채팅과 PC 양쪽에 연결 |
+| `/git list` | 내 프로젝트 목록 |
+| `/git sync` | 커밋 → 받아오기 → 푸시 한 번에 |
+| `/git schedule` | 예약 목록 / `/git schedule cancel <번호>` 취소 |
 | `/git auto on\|off` | 자동 업로드 켜기·끄기 |
-| `/git branch <이름>` | 작업 브랜치 만들고 이동 |
-| `/git pr [제목]` | 현재 브랜치로 PR 만들기 |
-| `/git team` | 팀 현황: 사람별 진행·PR·막힌 것 (5절) |
-| `/git invite <아이디> [역할] [폴더]` | 팀원 초대 준비 + TEAM.md·CODEOWNERS에 역할 추가 |
-| `/git join <owner/repo>` | (팀원 쪽) 초대 수락 후 연결·클론·내 역할 확인·작업 환경 세팅 |
-| `/git take <#이슈>` | 이슈를 내 것으로 가져오고 브랜치 만들기 |
-| `/git done` | 내 작업 마무리: 커밋·푸시·PR(Closes #)·담당 리뷰어 요청 |
-| `/git review <#PR>` | PR 요약과 위험한 곳 짚기(Codex 읽기 전용 리뷰), 의견 초안 |
-| `/git check` | 겹치는 파일·담당 밖 수정·오래된 브랜치 미리 찾기 |
-| `/git lock <파일>` / `/git unlock <파일>` | Unity 씬·프리팹 잠그기(동시 수정 방지) |
-| `/git standup [at <시간>]` | 오늘 팀 요약(어제 한 일·오늘 할 일·막힘), 예약도 가능 |
-| `/git handoff [메모]` | 다음 사람에게 넘기는 메모를 남김 |
+| `/git branch <이름>` / `/git pr [제목]` | 작업 브랜치 만들기 / PR 만들기 |
+| `/git invite <아이디> [역할] [폴더]` | 팀원 초대 준비 (역할·폴더를 안 정하면 전체 관리자) |
+| `/git join [owner/repo]` | 초대 수락 후 연결 (저장소를 안 적으면 가장 최근 초대) |
+| `/git start <#번호>` | 할 일(이슈) #번호를 내가 맡아서 시작: 담당자를 나로 바꾸고 작업 브랜치 만들기 |
+| `/git done` | 맡은 일 마무리: 커밋·푸시·PR·리뷰 요청 |
+| `/git review <#PR>` | PR 요약과 위험한 곳, 리뷰 의견 초안 |
+| `/git check` | 겹치는 수정·담당 밖 수정·오래된 브랜치 찾기 |
+| `/git lock <파일>` / `/git unlock <파일>` | Unity 씬·프리팹 잠그기 |
+| `/git team` / `/git standup [at <시간>]` | 팀 현황 / 매일 팀 요약 |
+| `/git handoff [메모]` | 다음 사람에게 넘기는 메모 |
 | `/git skill push` / `/git skill pull <저장소> [형식]` | 스킬 배포·불러오기(github-hub 3절) |
 
 ## 2. 프로젝트 기록부
@@ -122,23 +127,31 @@ github-hub 1-2절. 켜면 리뷰를 통과한 커밋마다 자동으로 푸시�
 
 ### `/git invite <아이디> [역할] [폴더]` (팀장)
 1. 초대는 깃허브 정책상 사용자가 직접 한다. 링크를 준다: `https://github.com/<owner>/<repo>/settings/access` → Add people → 아이디.
+   - **역할·폴더를 안 정하면 전체 관리자로 둔다.** TEAM.md 역할은 `관리자(전체)`, 맡은 폴더는 `전체`로 쓰고, CODEOWNERS에 `* @<아이디>`를 추가한다.
+   - 개인 계정 저장소는 깃허브 권한이 주인과 협업자 두 가지뿐이다. 협업자도 코드 읽기·쓰기·브랜치·PR은 다 된다. 설정 변경 같은 진짜 관리자 권한까지 주려면 조직(Organization) 저장소로 옮겨야 한다는 것만 한 줄로 알린다.
 2. Claude는 `TEAM.md`에 한 줄을 추가하고, `.github/CODEOWNERS`에 `<폴더> @<아이디>`를 추가하고, `team/<아이디>.md`를 만든다. 그다음 커밋·푸시한다.
 3. 팀원에게 보낼 안내문을 만든다(복사용): 저장소 주소, 역할, 맡은 폴더, `/git join <owner/repo>` 한 줄.
 
-### `/git join <owner/repo>` (팀원)
-1. **초대 수락:** github.com/notifications 또는 이메일에서 초대를 수락했는지 확인한다. 안 됐으면 수락 링크 `https://github.com/<owner>/<repo>/invitations`를 준다.
+### `/git join [owner/repo]` (팀원)
+1. **초대 수락:** `/git join`이라고 치면 그 자체가 수락 요청이다.
+   - **저장소를 안 적었을 때:**
+     - PC에 gh가 있으면 `gh api user/repository_invitations`로 대기 중인 초대를 보고, 가장 최근 것(`created_at` 최신) 하나만 `gh api -X PATCH user/repository_invitations/<id>`로 수락한다. 다른 초대는 건드리지 않는다.
+     - gh가 없으면 https://github.com/notifications 를 안내해 맨 위 초대를 누르게 한다.
+   - **저장소를 적었을 때:** 그 저장소 초대만 수락한다. gh가 없으면 `https://github.com/<owner>/<repo>/invitations` 링크를 준다.
+   - 대기 중인 초대가 없으면 "받은 초대가 없어요"라고 하고 멈춘다.
 2. **연결:** 처음이면 github-hub 0절(내 계정 연동)을 한다.
 3. **받기:** `add_repo`로 이 채팅에 붙이고, PC에도 클론한다(`/git open`과 같음).
 4. **역할 확인:** `TEAM.md`에서 내 역할과 폴더를 읽어 3줄로 알려 준다.
 5. **작업 환경:** AGENTS.md와 `tools/cc.ps1`이 있으면 codex-duo 모드도 이 프로젝트에 켠다.
 6. **기록:** 메모리 기록부에 프로젝트를 추가한다.
 
-### `/git take <#이슈>`
+### `/git start <#번호>` (할 일 맡기)
+이슈는 깃허브에 올린 "할 일" 카드다. `/git start #12`는 "할 일 12번을 내가 맡아서 지금 시작할게"라는 뜻이다.
 `gh issue edit <번호> --add-assignee @me`(또는 깃허브 연결로 같은 작업) → 브랜치 `<아이디>/<번호>-<짧은설명>` 생성 → `team/<아이디>.md`의 "현재"를 갱신 → 보드가 있으면 "진행 중"으로 옮긴다.
 
 ### `/git done`
 1. 커밋 → `git pull --rebase origin main` → 푸시
-2. PR 생성: 제목은 이슈 제목, 본문은 템플릿 + `Closes #번호`, 리뷰어는 CODEOWNERS가 자동 지정
+2. PR 생성: 제목은 할 일(이슈) 제목, 본문은 템플릿 + `Closes #번호`, 리뷰어는 CODEOWNERS가 자동 지정
 3. `team/<아이디>.md` 갱신
 4. 잠근 파일이 있으면 풀지 물어본다
 

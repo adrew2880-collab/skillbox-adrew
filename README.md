@@ -14,7 +14,7 @@ Claude를 머리(대화·설계·리뷰)로, Codex CLI를 몸(코딩·빌드·�
 | `codex-duo` | "코덱스 스킬 활성화" 한마디로 스레드·프로젝트에 모드 켜기 + 요청 길잡이 |
 | `codex-duo-code` | 코딩: 명령 세트 + Codex 세션 이어쓰기 + Unity 빌드 + 깃 연동 |
 | `codex-duo-art` | 그림: 인간·몬스터·배경·도구 × 일러스트·애니메이션, 포즈 가이드, 정밀 수정, 한도·정책 대응 |
-| `git` | `/git command`로 보는 명령어: new(비공개 프로젝트 시작)·open·list·status·update·commit·commit-at·push·push-at·sync·auto·skill |
+| `git` | `/git command`(기본 7개)·`/git command detail`(전체): 프로젝트 시작·진행·커밋·푸시·예약·팀 작업 |
 | `github-hub` | 깃허브: 연결·자동 업로드·자동 불러오기, 팀 협업, 스킬 배포/불러오기 |
 | `codex-gpt-game-team` | Day to Night 때 쓴 원래 팀 운영 방식 |
 | `dtn-walkframe-making` | 뼈대+IK로 걷기·달리기 프레임 만들기 |
