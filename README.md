@@ -9,7 +9,7 @@
 
 > 깃허브 adrew2880-collab/skillbox-adrew 스킬 전부 불러와줘
 
-(Claude가 `skills/` 폴더의 SKILL.md를 모두 읽어 저장 카드로 띄우고, 저장이 끝나면 깃 창과 3줄 사용법·5줄 명령 안내를 바로 보여 준다.)
+(Claude가 `skills/` 폴더의 SKILL.md를 모두 읽어 저장 카드로 띄우고, 저장이 끝나면 깃 창과 안내 4줄(git 스킬 0절)을 바로 보여 준다.)
 
 Claude를 머리(대화·설계·리뷰)로, Codex CLI를 몸(코딩·빌드·그림 생성)으로 쓰는 스킬들이다.
 
