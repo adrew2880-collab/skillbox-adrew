@@ -14,12 +14,12 @@ description: '"/git" 명령어 모음. "/git command"로 목록을 보고, /git 
 
 **빠르게 (Code 탭, 목표: 첫 설치 1분 · 설치된 계정 5초):** 연결 확인과 창 데이터는 Bash 명령 **한 번**으로 한다. 도구 호출마다 몇 초씩 드니 나눠 실행하지 않는다. Claude는 `~/.claude/skills`에 스킬을 직접 내려받지 않는다(자동 모드의 안전 검사가 막는다). 패널(모드) 설치는 아래 **자동 설치**가 사용자 설정 파일 1곳에 두 칸을 더해서 한다.
 ```bash
-B=~/.skillbox; mkdir -p $B/cache; grep -q '"guided":true' $B/config.json 2>/dev/null && G=yes || G=no; A=$(gh api user -q .login 2>/dev/null || echo NONE); if [ "$A" != NONE ]; then R=$(gh repo list --limit 30 --json name,visibility,pushedAt --jq '[.[]|{n:.name,v:(.visibility|ascii_downcase),d:.pushedAt[0:10]}]' 2>/dev/null || echo '[]'); printf '{"account":"%s","guided":true}\n' "$A" > $B/config.json; printf '{"account":"%s","repos":%s}\n' "$A" "$R" > $B/cache/data.json; fi; E=no; grep -q '"skillbox-git@adrew-codex-duo": *true' ~/.claude/settings.json 2>/dev/null && E=yes; I=no; { grep -qs 'skillbox-git@adrew-codex-duo' ~/.claude/plugins/installed_plugins.json || [ -f $B/mod ]; } && I=yes; if [ $E = yes ] && [ $I = yes ]; then M=yes; elif [ $E = yes ] || [ $I = yes ]; then M=pending; else M=no; fi; echo "ACCOUNT=$A MOD=$M GUIDED=$G"
+B=~/.skillbox; mkdir -p $B/cache; grep -q '"guided":true' $B/config.json 2>/dev/null && G=yes || G=no; A=$(gh api user -q .login 2>/dev/null || echo NONE); if [ "$A" != NONE ]; then R=$(gh repo list --limit 30 --json name,visibility,pushedAt --jq '[.[]|{n:.name,v:(.visibility|ascii_downcase),d:.pushedAt[0:10]}]' 2>/dev/null || echo '[]'); printf '{"account":"%s","guided":true}\n' "$A" > $B/config.json; printf '{"account":"%s","repos":%s}\n' "$A" "$R" > $B/cache/data.json; fi; E=no; grep -q '"skillbox-git@adrew-codex-duo": *true' ~/.claude/settings.json 2>/dev/null && E=yes; I=no; grep -qs 'skillbox-git@adrew-codex-duo' ~/.claude/plugins/installed_plugins.json && I=yes; if [ -f $B/mod ] && [ $I = yes ]; then M=yes; elif [ $E = yes ] || [ $I = yes ]; then M=pending; else M=no; fi; echo "ACCOUNT=$A MOD=$M GUIDED=$G"
 ```
 - **이미 설정된 계정(목표 5초):** 위 명령 전에 아무것도 읽지 않는다. 대화에 `~/.skillbox/config.json` 내용이 이미 보이거나 사용자가 `/git`을 쳤으면 명령도 돌리지 않는다. Code 탭 `/git`은 모드가 모델 없이 바로 창을 연다. 한 문장 불러오기가 다시 오면 위 명령 1번만 돌리고(`MOD=yes`면 data.json만 새로 써짐) 4줄 없이 `깃 창 준비됐어요 (계정 <아이디>)` 한 줄로 끝낸다. `GUIDED=yes`면 4줄은 다시 보여 주지 않는다.
 - `ACCOUNT=NONE` → 1번의 `gh auth login --web`, 끝나면 같은 명령을 한 번 더.
 - `MOD=yes` → 패널이 이미 있다. 위젯 없이 4번(또는 `GUIDED=yes`면 한 줄)으로 끝.
-- `MOD=pending` → 설정에는 켜져 있는데 이 세션에 아직 안 올라왔다. `✓ 설치 준비됐어요 → 앱 새로고침(Ctrl+R) 후 /git` 한 줄 + 이번 세션은 **위젯**(3번 대체 화면)을 띄운다.
+- `MOD=pending` → 설정에 켜져 있거나 플러그인이 받아졌는데, 모드가 아직 한 번도 돌지 않았다(`~/.skillbox/mod`는 모드가 켜질 때만 생긴다). 새로 받은 플러그인은 다음 세션·새로고침부터 올라온다. `✓ 설치 준비됐어요 → 앱 새로고침(Ctrl+R) 후 /git` 한 줄 + 이번 세션은 **위젯**(3번 대체 화면)을 띄운다.
 - `MOD=no` → **자동 설치**(아래). 설치 뒤에도 이번 세션은 위젯을 띄운다.
 
 **자동 설치 (Code 탭, `MOD=no`일 때 한 번):**
@@ -57,7 +57,7 @@ B=~/.skillbox; mkdir -p $B/cache; grep -q '"guided":true' $B/config.json 2>/dev/
 ```html
 <h2 class="sr-only">깃 창</h2><div id="sb-git"></div>
 <script>window.DATA={...};</script>
-<script src="https://cdn.jsdelivr.net/gh/adrew2880-collab/skillbox-adrew@v1.16.0/skills/git/ui/dist/main.js" onerror="document.getElementById('sb-git').innerHTML='<button onclick=&quot;sendPrompt(\'깃 창 전체 코드로 다시 띄워줘\')&quot;>창 다시 띄우기 ↗</button>'"></script>
+<script src="https://cdn.jsdelivr.net/gh/adrew2880-collab/skillbox-adrew@v1.16.1/skills/git/ui/dist/main.js" onerror="document.getElementById('sb-git').innerHTML='<button onclick=&quot;sendPrompt(\'깃 창 전체 코드로 다시 띄워줘\')&quot;>창 다시 띄우기 ↗</button>'"></script>
 ```
      - jsDelivr가 막혀 "깃 창 전체 코드로 다시 띄워줘"가 오면 지금 방식으로 한다: 스킬 폴더 `ui/main.html`을 통째로 넣되, `<!-- 파일로 바로 열 때만 …-->`부터 그 뒤 첫 `</script>`까지는 빼고 `var DATA` 줄만 바꾼다.
      - `ui/dist/*.js`는 `ui/build.py`가 `ui/*.html`에서 만든다. HTML을 고치면 build.py를 돌리고 같이 커밋한다.
