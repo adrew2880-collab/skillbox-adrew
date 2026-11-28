@@ -229,6 +229,13 @@ github-hub 1-2절. 켜면 리뷰를 통과한 커밋마다 자동으로 푸시�
 ## 6. 화면(UI) 띄우기
 명령어를 몰라도 버튼으로 쓰게 하는 것이 기본이다. 창은 visualize 도구의 `show_widget`으로 띄우고, 버튼은 `sendPrompt`로 명령을 보내 온다.
 
+**띄우는 순서 (빠르게, 실패해도 멈추지 않게):**
+1. 먼저 한 줄로 "깃 창 여는 중이에요"라고 답을 시작한다. 사용자가 빈 화면만 보며 기다리지 않게 하기 위해서다.
+2. visualize 도구가 있는지 확인한다(`show_widget`, 필요하면 ToolSearch로 불러옴). 처음 띄울 때는 `read_me`(modules: interactive, mockup)를 먼저 한 번 부른다.
+3. 템플릿과 데이터는 가장 가까운 곳부터 쓴다. 스킬 폴더의 `ui/` → 이 세션에 이미 있는 skillbox 클론 → `add_repo` 후 `git clone --depth 1`. 클론이 2분 넘게 걸리거나 실패하면 기다리지 말고 4로 간다.
+4. **대체 화면:** visualize 도구가 없거나 템플릿을 못 가져오면, AskUserQuestion으로 같은 기능의 버튼(커밋, 푸시, 저장소 고르기, 스킬 켜기)을 띄우고 이유를 한 줄로 알린다. 그것도 없으면 7줄 이내 글 메뉴로 답한다.
+5. `/git`이 짧은 시간에 두 번 들어오면(예: `/git`과 `/anthropic-skills:git`) 한 번만 처리한다.
+
 **템플릿 위치:**
 - 이 스킬 폴더의 `ui/main.html`(메인 창), `ui/thread-save.html`(저장 창)을 쓴다.
 - 스킬 폴더에 `ui/`가 없으면(claude.ai 카드로 저장한 경우) 깃허브 `adrew2880-collab/skillbox-adrew`의 `skills/git/ui/`를 읽어서 쓴다(`add_repo` 읽기 + clone).
