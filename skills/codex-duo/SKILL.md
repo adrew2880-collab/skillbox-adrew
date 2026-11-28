@@ -1,6 +1,6 @@
 ---
-name: codex-duo
-description: "코덱스 스킬 활성화"/"코덱스 모드 켜줘"라고 하면 사용. 그 스레드와 지정한 프로젝트에서 클로드-코덱스 모드를 켜고, 이후 요청을 코딩(codex-duo-code)·그림(codex-duo-art)·깃허브(github-hub)로 나눠 보낸다. "코덱스 스킬 해제"로 끈다.
+name: 'codex-duo'
+description: '"코덱스 스킬 활성화"/"코덱스 모드 켜줘"라고 하면 사용. 그 스레드와 지정한 프로젝트에서 클로드-코덱스 모드를 켜고, 이후 요청을 코딩(codex-duo-code)·그림(codex-duo-art)·깃허브(github-hub)로 나눠 보낸다. "코덱스 스킬 해제"로 끈다.'
 ---
 
 # 클로드-코덱스 모드 (활성화 + 길잡이)

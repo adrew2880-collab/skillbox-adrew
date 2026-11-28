@@ -1,6 +1,6 @@
 ---
-name: git
-description: "/git" 명령어 모음. "/git command"로 목록을 보고, /git new·open·list·status·update·commit·commit-at·push·push-at·sync·auto·skill 등으로 깃허브 프로젝트를 만들고 연결하고 커밋·푸시(예약 포함)한다. 자세한 규칙은 github-hub 스킬을 따른다.
+name: 'git'
+description: '"/git" 명령어 모음. "/git command"로 목록을 보고, /git new·open·list·status·update·commit·commit-at·push·push-at·sync·auto·skill 등으로 깃허브 프로젝트를 만들고 연결하고 커밋·푸시(예약 포함)한다. 자세한 규칙은 github-hub 스킬을 따른다.'
 ---
 
 # /git 명령어
