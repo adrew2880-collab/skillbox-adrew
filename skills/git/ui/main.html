@@ -1,4 +1,26 @@
 <h2 class="sr-only">메인 프로젝트 창: 왼쪽은 팀원과 폴더, 오른쪽은 사용할 스킬</h2>
+<!-- 파일로 바로 열 때만 쓰이는 기본값: 채팅 위젯은 자기 변수·아이콘 글꼴을 주므로 그대로 보인다 (@layer는 위젯 변수보다 약함) -->
+<style>
+@layer sbdefaults{
+:root{--text-primary:#1f1f1e;--text-secondary:#5f5e5a;--text-muted:#8a8984;--text-danger:#b3261e;--text-accent:#2f6fd6;--border:rgba(0,0,0,.12);--border-strong:rgba(0,0,0,.2);--border-stronger:rgba(0,0,0,.32);--border-danger:#e3a39e;--surface-2:#f4f3ef;--fill-secondary:#eceae4;--fill-ghost-hover:rgba(0,0,0,.05);--fill-ghost-selected:rgba(0,0,0,.08);--fill-danger:#b3261e;--fill-success:#2f8a4c;--fill-pro:#6b4fd8;--on-danger:#fff;--bg-accent:#e7effc;--radius:8px;--font-mono:ui-monospace,Consolas,monospace;--text-tint-violet:#6b4fd8;--bg-tint-violet:#efebfc;--text-tint-blue:#2f6fd6;--bg-tint-blue:#e7effc;--text-tint-green:#2f8a4c;--bg-tint-green:#e6f4ea;--text-tint-amber:#9a6a00;--bg-tint-amber:#fbf1d9;--text-tint-red:#b3261e;--bg-tint-red:#fbe9e7;--text-tint-gray:#5f5e5a;--bg-tint-gray:#eceae4;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--text-primary:#ecebe6;--text-secondary:#b5b3ac;--text-muted:#8c8a84;--text-danger:#f2928a;--text-accent:#8ab4f8;--border:rgba(255,255,255,.12);--border-strong:rgba(255,255,255,.2);--border-stronger:rgba(255,255,255,.32);--border-danger:#7a3a35;--surface-2:#2a2a28;--fill-secondary:#34332f;--fill-ghost-hover:rgba(255,255,255,.06);--fill-ghost-selected:rgba(255,255,255,.1);--fill-danger:#d9534a;--fill-success:#4caf6e;--fill-pro:#9a85f0;--on-danger:#fff;--bg-accent:#1f2f4a;--text-tint-violet:#b6a6f7;--bg-tint-violet:#2e2747;--text-tint-blue:#8ab4f8;--bg-tint-blue:#1f2f4a;--text-tint-green:#7fd197;--bg-tint-green:#1e3326;--text-tint-amber:#f0c060;--bg-tint-amber:#3a2f14;--text-tint-red:#f2928a;--bg-tint-red:#3d2321;--text-tint-gray:#b5b3ac;--bg-tint-gray:#34332f}}
+html.noti{background:Canvas;color:var(--text-primary);font-family:system-ui,"Malgun Gothic",sans-serif;font-size:13px}
+html.noti button{background:transparent;border:0.5px solid var(--border-strong);border-radius:6px;cursor:pointer}
+html.noti input{font:inherit;color:inherit;background:transparent;border:0.5px solid var(--border-strong);border-radius:6px;padding:3px 6px}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+}
+html.noti .ti{font-style:normal;display:inline-block;min-width:1em;text-align:center}
+html.noti .ti::before{font-family:system-ui,"Segoe UI Symbol",sans-serif}
+html.noti .ti-adjustments::before{content:"⚙"}html.noti .ti-brand-github::before{content:"🐙"}html.noti .ti-checks::before,html.noti .ti-check::before{content:"✓"}html.noti .ti-circle-check::before{content:"✔"}
+html.noti .ti-chevron-down::before{content:"▾"}html.noti .ti-chevron-up::before{content:"▴"}html.noti .ti-chevron-left::before{content:"‹"}html.noti .ti-chevron-right::before{content:"›"}
+html.noti .ti-device-floppy::before{content:"💾"}html.noti .ti-dots::before{content:"…"}html.noti .ti-download::before{content:"⬇"}html.noti .ti-upload::before{content:"⬆"}
+html.noti .ti-file::before{content:"📄"}html.noti .ti-file-zip::before{content:"🗜"}html.noti .ti-markdown::before{content:"Ⓜ"}html.noti .ti-folder::before{content:"📁"}html.noti .ti-folder-open::before{content:"📂"}
+html.noti .ti-plus::before{content:"+"}html.noti .ti-puzzle::before{content:"🧩"}html.noti .ti-search::before{content:"🔍"}html.noti .ti-stack-2::before{content:"☰"}html.noti .ti-trash::before{content:"🗑"}html.noti .ti-users::before{content:"👥"}html.noti .ti-x::before{content:"✕"}html.noti .ti-git-branch::before{content:"⑂"}
+</style>
+<script>
+// 아이콘 글꼴(tabler-icons)을 주는 스타일이 없으면(파일로 바로 연 경우) 글자 아이콘으로 대체
+(function(){function chk(){var p=document.createElement('i');p.className='ti';p.style.position='absolute';p.style.visibility='hidden';document.documentElement.appendChild(p);var f=getComputedStyle(p).fontFamily||'';p.remove();if(!/tabler/i.test(f))document.documentElement.classList.add('noti');else document.documentElement.classList.remove('noti');}if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',chk);else chk();})();
+</script>
 <style>
 button{height:24px;min-height:24px;font-size:11px;padding:0 6px;line-height:1;white-space:nowrap;display:inline-flex;align-items:center;gap:3px;color:var(--text-secondary);letter-spacing:-0.2px}
 button .ti{font-size:11px}

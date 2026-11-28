@@ -140,10 +140,15 @@ export const register: Register = on_ => {
     return next(e)
   })
 
-  on_('command.run', { command: 'git' }, async $ => {
+  on_('command.run', { command: 'git' }, async ($, e) => {
     await $.ui.open({ id: PANE, title: 'skillbox git' })
+    // /git 만 치면 창만 연다. /git use … 처럼 뒤에 말이 있으면 git 스킬이 처리하게 모델에 넘긴다.
+    if (!e.args.trim()) return { text: '깃 창을 열었어요.' }
 
-    return { text: '깃 창을 열었어요.' }
+    return {
+      text: `깃 창을 열었어요. /git ${e.args} 처리 중…`,
+      context: [`/git ${e.args} — git 스킬의 해당 절차대로 처리해줘.`],
+    }
   })
 
   on_('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
@@ -168,25 +173,36 @@ export const register: Register = on_ => {
       update($, on, f => ({ ...f, [n]: !f[n] }))
     // 다운로드: "설치 중" 표시 → 설치 확인 후에만 설치됨·켜짐으로 바꾼다. 실패하면 원래대로 + ⚠️ 한 줄.
     const download = (n: string) => async () => {
-      update($, busy, f => ({ ...f, [n]: true }))
-      update($, failed, f => ({ ...f, [n]: '' }))
+      // 어떤 경우에도 먼저 "설치 중"을 그린다
+      await update($, busy, f => ({ ...f, [n]: true }))
+      await update($, failed, f => ({ ...f, [n]: '' }))
       try {
-        await $.prompt.submit({ text: `/git use ${n}` })
-        // 설치 확인: ~/.claude/skills/<n>/SKILL.md 가 실제로 생겼는지 본다 (git 스킬 7절)
+        // 설치 확인: ~/.claude/skills/<n>/SKILL.md 가 실제로 있는지 본다 (git 스킬 7절)
         const home = (await $.env.get('USERPROFILE')) ?? (await $.env.get('HOME'))
-        // 설치 턴이 끝날 때까지 최대 3분, 3초마다 확인
-        let ok = false
-        for (let i = 0; home && !ok && i < 60; i++) {
-          ok = await $.fs.exists(`${home}/.claude/skills/${n}/SKILL.md`)
-          if (!ok) await $.clock.sleep(3000)
+        if (!home) throw new Error('no home')
+        const file = `${home}/.claude/skills/${n}/SKILL.md`
+        let ok = await $.fs.exists(file)
+        if (ok) {
+          // 이미 있던 스킬도 "설치 중"을 잠깐 보여 준 뒤 켠다
+          await $.clock.sleep(1200)
+        } else {
+          // 슬래시 명령(/git …)은 이 모드의 명령 훅이 가로채므로 글로 요청한다
+          await $.prompt.submit({
+            text: `git 스킬 7절(/git use)대로 ${n} 스킬을 ${ACCOUNT}/${REPO}에서 ~/.claude/skills/${n}/ 에 설치해줘`,
+          })
+          // 설치 턴이 끝날 때까지 최대 3분, 3초마다 확인
+          for (let i = 0; !ok && i < 60; i++) {
+            await $.clock.sleep(3000)
+            ok = await $.fs.exists(file)
+          }
         }
         if (!ok) throw new Error('not installed')
-        update($, installed, f => ({ ...f, [n]: true }))
-        update($, on, f => ({ ...f, [n]: true }))
+        await update($, installed, f => ({ ...f, [n]: true }))
+        await update($, on, f => ({ ...f, [n]: true }))
       } catch (err) {
         update($, failed, f => ({
           ...f,
-          [n]: `⚠️ ${n} 설치 실패 → 다시 누르거나 /git use ${n} 를 직접 보내 주세요`,
+          [n]: `⚠️ ${n} 설치 확인 안 됨 → 다시 누르거나 "${n} 스킬 설치해줘"라고 보내 주세요`,
         }))
       } finally {
         update($, busy, f => ({ ...f, [n]: false }))
