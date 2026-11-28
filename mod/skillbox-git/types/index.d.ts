@@ -12,6 +12,8 @@ declare module 'claude-code' {
       draft: Shaped<string>
       visibility: Shaped<Visibility>
       picked: Shaped<Record<string, string>>
+      busy: Shaped<Record<string, boolean>>
+      failed: Shaped<Record<string, string>>
     }
   }
 }

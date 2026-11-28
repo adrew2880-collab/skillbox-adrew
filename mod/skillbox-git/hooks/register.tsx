@@ -42,6 +42,18 @@ const picked = atom(
   {} as Record<string, string>,
   { shape: 'picked-1' },
 )
+// 설치 진행 중인 스킬 (다운로드 버튼 → "설치 중…")
+const busy = atom(
+  { plugin: PLUGIN, key: 'busy' } as const,
+  {} as Record<string, boolean>,
+  { shape: 'busy-1' },
+)
+// 설치 실패 시 그 자리 아래에 보여 줄 ⚠️ 한 줄
+const failed = atom(
+  { plugin: PLUGIN, key: 'failed' } as const,
+  {} as Record<string, string>,
+  { shape: 'failed-1' },
+)
 
 // Data from the skillbox-adrew repo (sources.json, presets/, skills/) at build time.
 // The mod reads live data through the chat when a button sends a command.
@@ -144,6 +156,8 @@ export const register: Register = on_ => {
     const text = await read($, draft)
     const vis = await read($, visibility)
     const chosen = await read($, picked)
+    const busyMap = await read($, busy)
+    const failMap = await read($, failed)
 
     const say = (line: string) => () => $.prompt.submit({ text: line })
     const setTab = (t: Tab) => () => update($, tab, () => t)
@@ -152,15 +166,41 @@ export const register: Register = on_ => {
     // 슬라이드 스위치 자리: 설치 안 된 스킬은 다운로드, 설치됐으면 켜기·끄기
     const toggleSkill = (n: string) => () =>
       update($, on, f => ({ ...f, [n]: !f[n] }))
-    const download = (n: string) => () => {
-      update($, installed, f => ({ ...f, [n]: true }))
-      update($, on, f => ({ ...f, [n]: true }))
-      void $.prompt.submit({ text: `/git use ${n}` })
+    // 다운로드: "설치 중" 표시 → 설치 확인 후에만 설치됨·켜짐으로 바꾼다. 실패하면 원래대로 + ⚠️ 한 줄.
+    const download = (n: string) => async () => {
+      update($, busy, f => ({ ...f, [n]: true }))
+      update($, failed, f => ({ ...f, [n]: '' }))
+      try {
+        await $.prompt.submit({ text: `/git use ${n}` })
+        // 설치 확인: ~/.claude/skills/<n>/SKILL.md 가 실제로 생겼는지 본다 (git 스킬 7절)
+        const home = (await $.env.get('USERPROFILE')) ?? (await $.env.get('HOME'))
+        // 설치 턴이 끝날 때까지 최대 3분, 3초마다 확인
+        let ok = false
+        for (let i = 0; home && !ok && i < 60; i++) {
+          ok = await $.fs.exists(`${home}/.claude/skills/${n}/SKILL.md`)
+          if (!ok) await $.clock.sleep(3000)
+        }
+        if (!ok) throw new Error('not installed')
+        update($, installed, f => ({ ...f, [n]: true }))
+        update($, on, f => ({ ...f, [n]: true }))
+      } catch (err) {
+        update($, failed, f => ({
+          ...f,
+          [n]: `⚠️ ${n} 설치 실패 → 다시 누르거나 /git use ${n} 를 직접 보내 주세요`,
+        }))
+      } finally {
+        update($, busy, f => ({ ...f, [n]: false }))
+      }
+    }
+    // 제거: 설치 기록과 켜짐을 지운다 (쓰레기통 버튼)
+    const remove = (n: string) => () => {
+      update($, installed, f => ({ ...f, [n]: false }))
+      update($, on, f => ({ ...f, [n]: false }))
     }
     const applyPreset = (k: string) => () =>
       update($, on, () =>
         Object.fromEntries(
-          Object.keys(INFO).map(n => [n, PRESETS[k].includes(n)]),
+          Object.keys(INFO).map(n => [n, (PRESETS[k] ?? []).includes(n)]),
         ),
       )
 
@@ -196,7 +236,7 @@ export const register: Register = on_ => {
           ))}
         <Box flexDirection="row" gap={1}>
           <Text bold>폴더</Text>
-          <Text dimColor>{REPOS[0].name}</Text>
+          <Text dimColor>{REPOS[0]?.name}</Text>
           <Button key="fold-folder" label={fold.folder ? '▼' : '▲'} onPress={toggleFold('folder')} />
         </Box>
         {!fold.folder &&
@@ -223,25 +263,35 @@ export const register: Register = on_ => {
       <Box flexDirection="column">
         <Text dimColor>프리셋</Text>
         {Object.keys(PRESETS).map(k => (
-          <Button key={`preset-${k}`} label={`${k} (${PRESETS[k].length})`} onPress={applyPreset(k)} />
+          <Button key={`preset-${k}`} label={`${k} (${(PRESETS[k] ?? []).length})`} onPress={applyPreset(k)} />
         ))}
       </Box>
     )
 
     const skillRows = Object.keys(INFO)
-      .filter(n => !q || n.includes(q.toLowerCase()) || INFO[n].includes(q))
+      .filter(n => !q || n.includes(q.toLowerCase()) || (INFO[n] ?? "").includes(q))
       .map(n => (
-        <Box key={`sk-${n}`} flexDirection="row" gap={1}>
-          {inst[n] ? (
-            <Button
-              key={`sw-${n}`}
-              label={flags[n] ? `● 켜짐 ${n}` : `○ 꺼짐 ${n}`}
-              onPress={toggleSkill(n)}
-            />
-          ) : (
-            <Button key={`dl-${n}`} label={`↓ 설치 ${n}`} onPress={download(n)} />
-          )}
-          <Text dimColor>{INFO[n]}</Text>
+        <Box key={`sk-${n}`} flexDirection="column">
+          <Box flexDirection="row" gap={1}>
+            {inst[n] ? (
+              <Button
+                key={`sw-${n}`}
+                label={flags[n] ? `● 켜짐 ${n}` : `○ 꺼짐 ${n}`}
+                onPress={toggleSkill(n)}
+              />
+            ) : (
+              <Button
+                key={`dl-${n}`}
+                label={busyMap[n] ? `… 설치 중 ${n}` : `↓ 설치 ${n}`}
+                onPress={busyMap[n] ? () => undefined : download(n)}
+              />
+            )}
+            {inst[n] && (
+              <Button key={`rm-${n}`} label="🗑" onPress={remove(n)} />
+            )}
+            <Text dimColor>{INFO[n]}</Text>
+          </Box>
+          {failMap[n] && <Text>{failMap[n]}</Text>}
         </Box>
       ))
 

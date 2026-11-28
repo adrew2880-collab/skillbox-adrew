@@ -102,8 +102,9 @@ var info=DATA.info,folders=DATA.folders,presets=DATA.presets,mine=DATA.mine,on=D
 var addOpen=false,bodyOpen=true,searchOpen=false,flyOpen=false,openF={},edit=false,pick={},saveOpen=false;
 document.getElementById('presetsrc').textContent=DATA.presetSrc;
 var TRASH='<button class="ib" onclick="startEdit()" aria-label="스킬 제거" title="제거"><i class="ti ti-trash" aria-hidden="true"></i></button>';
-function sw(n){if(!inst[n])return '<button class="ib" data-dl="'+n+'" aria-label="'+n+' 설치" title="설치"><i class="ti ti-download" aria-hidden="true"></i></button>';return '<div class="sw'+(on[n]?' on':'')+'" data-n="'+n+'" role="switch" aria-checked="'+(!!on[n])+'" aria-label="'+n+'" tabindex="0"></div>';}
-function dlSkill(n){inst[n]=true;on[n]=true;sendPrompt('/git use '+n);renderMine();renderAdd();renderPresets();}
+var busy={},fail=DATA.failed||{};
+function sw(n){if(!inst[n]){if(busy[n])return '<span class="mt" aria-live="polite">설치 중…</span>';return '<button class="ib" data-dl="'+n+'" aria-label="'+n+' 설치" title="설치"><i class="ti ti-download" aria-hidden="true"></i></button>'+(fail[n]?'<span class="mt" style="color:var(--text-danger)">⚠️ '+fail[n]+'</span>':'');}return '<div class="sw'+(on[n]?' on':'')+'" data-n="'+n+'" role="switch" aria-checked="'+(!!on[n])+'" aria-label="'+n+'" tabindex="0"></div>';}
+function dlSkill(n){if(busy[n])return;busy[n]=true;delete fail[n];sendPrompt('/git use '+n+' (설치 확인 후 창을 installed 갱신해서 다시 띄우기, 실패하면 failed에 한 줄)');renderMine();renderAdd();renderPresets();}
 function ck(n){return '<div class="ck pop'+(pick[n]?' on':'')+'" data-c="'+n+'" role="checkbox" aria-checked="'+(!!pick[n])+'" aria-label="'+n+' 선택" tabindex="0"></div>';}
 function row(n,m){return '<div class="row">'+(m?ck(n):'')+'<div style="flex:1;min-width:0"><div class="nm">'+n+'</div><div class="ds">'+(info[n]||'')+'</div></div>'+(m?'':sw(n))+'</div>';}
 function renderMine(){document.getElementById('mine').innerHTML=mine.length?mine.map(function(n){return row(n,edit);}).join(''):'<p class="mt" style="margin:6px 2px">목록이 비었어요. 추가로 스킬을 넣어 주세요</p>';}

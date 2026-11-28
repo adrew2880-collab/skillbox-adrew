@@ -36,6 +36,7 @@ Claude를 머리(대화·설계·리뷰)로, Codex CLI를 몸(코딩·빌드·�
 ```
 /plugin marketplace add adrew2880-collab/skillbox-adrew
 /plugin install codex-duo-pack@adrew-codex-duo
+/plugin install skillbox-git@adrew-codex-duo
 ```
 
 ### Claude Code (직접 복사)
