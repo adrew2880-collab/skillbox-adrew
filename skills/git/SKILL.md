@@ -33,7 +33,16 @@ description: "/git" 명령어 모음. "/git command"로 목록을 보고, /git n
 | `/git auto on\|off` | 자동 업로드 켜기·끄기 |
 | `/git branch <이름>` | 작업 브랜치 만들고 이동 |
 | `/git pr [제목]` | 현재 브랜치로 PR 만들기 |
-| `/git team` | 팀 현황(github-hub 2절) |
+| `/git team` | 팀 현황: 사람별 진행·PR·막힌 것 (5절) |
+| `/git invite <아이디> [역할] [폴더]` | 팀원 초대 준비 + TEAM.md·CODEOWNERS에 역할 추가 |
+| `/git join <owner/repo>` | (팀원 쪽) 초대 수락 후 연결·클론·내 역할 확인·작업 환경 세팅 |
+| `/git take <#이슈>` | 이슈를 내 것으로 가져오고 브랜치 만들기 |
+| `/git done` | 내 작업 마무리: 커밋·푸시·PR(Closes #)·담당 리뷰어 요청 |
+| `/git review <#PR>` | PR 요약과 위험한 곳 짚기(Codex 읽기 전용 리뷰), 의견 초안 |
+| `/git check` | 겹치는 파일·담당 밖 수정·오래된 브랜치 미리 찾기 |
+| `/git lock <파일>` / `/git unlock <파일>` | Unity 씬·프리팹 잠그기(동시 수정 방지) |
+| `/git standup [at <시간>]` | 오늘 팀 요약(어제 한 일·오늘 할 일·막힘), 예약도 가능 |
+| `/git handoff [메모]` | 다음 사람에게 넘기는 메모를 남김 |
 | `/git skill push` / `/git skill pull <저장소> [형식]` | 스킬 배포·불러오기(github-hub 3절) |
 
 ## 2. 프로젝트 기록부
@@ -105,6 +114,69 @@ github-hub 1-3절(다시 불러오기)을 그대로 따른다. 받아 온 뒤 PR
 
 ### `/git auto on|off`
 github-hub 1-2절. 켜면 리뷰를 통과한 커밋마다 자동으로 푸시한다. 세션마다 첫 푸시 때만 한 줄로 알린다.
+
+## 5. 팀 명령 (비공개 저장소 공동 작업)
+**원칙:** 같은 파일을 둘이 동시에 고치지 않게, 진행 기록도 사람별로 나눈다.
+- `PROGRESS.md`는 전체 요약만 둔다(팀장 담당).
+- 각자 진행은 `team/<아이디>.md`(현재/다음/막힘 3줄 + 넘김 메모)에 쓴다. 한 파일을 여럿이 고쳐서 생기는 충돌을 없앤다.
+
+### `/git invite <아이디> [역할] [폴더]` (팀장)
+1. 초대는 깃허브 정책상 사용자가 직접 한다. 링크를 준다: `https://github.com/<owner>/<repo>/settings/access` → Add people → 아이디.
+2. Claude는 `TEAM.md`에 한 줄을 추가하고, `.github/CODEOWNERS`에 `<폴더> @<아이디>`를 추가하고, `team/<아이디>.md`를 만든다. 그다음 커밋·푸시한다.
+3. 팀원에게 보낼 안내문을 만든다(복사용): 저장소 주소, 역할, 맡은 폴더, `/git join <owner/repo>` 한 줄.
+
+### `/git join <owner/repo>` (팀원)
+1. **초대 수락:** github.com/notifications 또는 이메일에서 초대를 수락했는지 확인한다. 안 됐으면 수락 링크 `https://github.com/<owner>/<repo>/invitations`를 준다.
+2. **연결:** 처음이면 github-hub 0절(내 계정 연동)을 한다.
+3. **받기:** `add_repo`로 이 채팅에 붙이고, PC에도 클론한다(`/git open`과 같음).
+4. **역할 확인:** `TEAM.md`에서 내 역할과 폴더를 읽어 3줄로 알려 준다.
+5. **작업 환경:** AGENTS.md와 `tools/cc.ps1`이 있으면 codex-duo 모드도 이 프로젝트에 켠다.
+6. **기록:** 메모리 기록부에 프로젝트를 추가한다.
+
+### `/git take <#이슈>`
+`gh issue edit <번호> --add-assignee @me`(또는 깃허브 연결로 같은 작업) → 브랜치 `<아이디>/<번호>-<짧은설명>` 생성 → `team/<아이디>.md`의 "현재"를 갱신 → 보드가 있으면 "진행 중"으로 옮긴다.
+
+### `/git done`
+1. 커밋 → `git pull --rebase origin main` → 푸시
+2. PR 생성: 제목은 이슈 제목, 본문은 템플릿 + `Closes #번호`, 리뷰어는 CODEOWNERS가 자동 지정
+3. `team/<아이디>.md` 갱신
+4. 잠근 파일이 있으면 풀지 물어본다
+
+### `/git review <#PR>`
+- 바뀐 파일 목록을 보고, 큰 PR은 codex-duo-code REVIEW 세트(읽기 전용)로 맡긴다.
+- 사용자에게 보여 주는 것:
+  - 요약 3줄
+  - 위험한 곳(파일:줄)
+  - 리뷰 의견 초안
+- 의견은 사용자가 확인한 뒤 올린다.
+
+### `/git check`
+- 열린 PR들과 내 브랜치에서 같은 파일을 고치는 곳을 찾는다.
+- 담당(CODEOWNERS) 밖 폴더를 고친 커밋을 찾는다.
+- 7일 넘게 멈춘 브랜치를 찾는다.
+- 문제가 없으면 "깨끗해요" 한 줄로 끝낸다.
+
+### `/git lock <파일>` / `/git unlock <파일>`
+- Unity 씬(.unity)·프리팹(.prefab)은 병합이 어렵다. 그래서 Git LFS 잠금(`git lfs lock <파일>`)을 쓴다.
+- 미리 `.gitattributes`에 `*.unity lockable`, `*.prefab lockable`을 둔다(`/git new unity`가 만든다).
+- 잠금 목록은 `git lfs locks`로 보고, 남이 잠근 파일을 고치려 하면 먼저 알린다.
+- LFS 잠금은 PC의 git에서 동작한다. 클라우드 채팅에서는 목록만 확인한다.
+
+### `/git standup [at <시간>]`
+- 지난 24시간의 커밋, PR, 이슈와 각자의 `team/*.md`를 모아 사람별로 한 줄씩 보여 준다.
+```
+👥 민수: 어제 인벤토리 UI PR · 오늘 아이템 툴팁 · 막힘 없음
+   지은: 어제 보스 그림 v2 · 오늘 공격 애니 · ⚠️ 팔레트 결정 필요
+```
+- `at 09:00`을 붙이면 매일 그 시간에 도는 예약 작업으로 만든다. 결과는 알림으로 받는다.
+
+### `/git handoff [메모]`
+`team/<아이디>.md`의 "넘김" 칸에 메모, 멈춘 지점(파일·함수), 다음에 할 일을 적고 커밋·푸시한다. 다음 사람은 `/git update`를 하면 볼 수 있다.
+
+### 비공개 저장소 권한 메모
+- 팀원은 저장소 협업자(Collaborator)여야 한다.
+- 팀원 쪽 Claude가 저장소를 못 붙이면(add_repo 오류), 팀원에게 자기 계정의 Claude 깃허브 연결을 확인하게 한다.
+- 그래도 안 되면 저장소 주인 쪽 Claude 앱 접근 범위에 그 저장소가 들어 있는지 확인한다.
 
 ## 4. 스킬 저장소 자동 업데이트
 - 사용자의 스킬 저장소는 `adrew2880-collab/skillbox-adrew`이다(다른 사용자는 자기 저장소).

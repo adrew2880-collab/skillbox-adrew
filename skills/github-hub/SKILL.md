@@ -94,6 +94,8 @@ description: 깃허브 연동 3종: ① 토큰·로그인 연결, 자동 업로�
 1. **저장소와 협업자:** 저장소를 만들고 팀원을 Collaborator로 초대한다. 둘 다 사용자가 Settings → Collaborators에서 직접 한다.
 2. **Claude가 만드는 파일(그다음 커밋):**
    - `TEAM.md`: 역할표. 이름 | 깃허브 아이디 | 역할 | 맡은 폴더 | 연락
+   - `team/<아이디>.md`: 사람별 진행 기록(현재/다음/막힘 + 넘김 메모). PROGRESS.md 한 파일을 여럿이 고쳐 충돌 나는 것을 막는다.
+   - Unity면 `.gitattributes`에 `*.unity lockable`, `*.prefab lockable`(Git LFS 잠금). 팀 명령은 `git` 스킬 5절.
    - `.github/CODEOWNERS`: 폴더별 담당. 예: `/Assets/_Game/Scripts/Combat/ @minsu`. 담당자에게 자동으로 리뷰 요청이 간다.
    - `.github/pull_request_template.md`: 무엇을 / 왜 / 확인 방법 / 스크린샷
    - `.github/ISSUE_TEMPLATE/task.md`: 목표, 완료 기준, 담당, 마감
