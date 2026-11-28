@@ -95,7 +95,7 @@ description: 깃허브 연동 3종: ① 토큰·로그인 연결, 자동 업로�
 2. **Claude가 만드는 파일(그다음 커밋):**
    - `TEAM.md`: 역할표. 이름 | 깃허브 아이디 | 역할 | 맡은 폴더 | 연락
    - `team/<아이디>.md`: 사람별 진행 기록(현재/다음/막힘 + 넘김 메모). PROGRESS.md 한 파일을 여럿이 고쳐 충돌 나는 것을 막는다.
-   - Unity면 `.gitattributes`에 `*.unity lockable`, `*.prefab lockable`(Git LFS 잠금). 팀 명령은 `git` 스킬 5절.
+   - Unity면 `.gitattributes`에 `*.unity lockable`, `*.prefab lockable`(Git LFS 잠금). 팀 명령은 `git` 스킬 4절.
    - `.github/CODEOWNERS`: 폴더별 담당. 예: `/Assets/_Game/Scripts/Combat/ @minsu`. 담당자에게 자동으로 리뷰 요청이 간다.
    - `.github/pull_request_template.md`: 무엇을 / 왜 / 확인 방법 / 스크린샷
    - `.github/ISSUE_TEMPLATE/task.md`: 목표, 완료 기준, 담당, 마감
@@ -141,7 +141,7 @@ description: 깃허브 연동 3종: ① 토큰·로그인 연결, 자동 업로�
 - marketplace.json 최소 형식: `{"name":"<마켓 이름>","owner":{"name":"<계정>"},"plugins":[{"name":"<플러그인>","source":"./","description":"..."}]}`
   - `claude-code-plugins`, `agent-skills` 같은 공식 예약 이름은 쓰지 않는다.
   - 올리기 전에 `claude plugin validate .`로 확인한다.
-- **자동 업데이트:** 스킬 저장소에 든 스킬을 고치면(propose_skills로 수정 제안) 같은 턴에 다음을 묻지 않고 자동으로 한다. 사용자가 요청한 규칙이다(`git` 스킬 4절).
+- **자동 업데이트:** 스킬 저장소에 든 스킬을 고치면(propose_skills로 수정 제안) 같은 턴에 다음을 묻지 않고 자동으로 한다. 사용자가 요청한 규칙이다(`git` 스킬 5절).
   1. `skills/` 갱신
   2. `zips/` 다시 만들기
   3. `plugin.json` 버전 올리기
