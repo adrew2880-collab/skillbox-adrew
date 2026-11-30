@@ -47,7 +47,7 @@ B=~/.skillbox; mkdir -p $B/cache; grep -q '"guided":true' $B/config.json 2>/dev/
 ```html
 <h2 class="sr-only">깃 창</h2><div id="sb-git"></div>
 <script>window.DATA={...};</script>
-<script src="https://cdn.jsdelivr.net/gh/adrew2880-collab/skillbox-adrew@v1.17.0/skills/git/ui/dist/main.js" onerror="document.getElementById('sb-git').innerHTML='<button onclick=&quot;sendPrompt(\'깃 창 전체 코드로 다시 띄워줘\')&quot;>창 다시 띄우기 ↗</button>'"></script>
+<script src="https://cdn.jsdelivr.net/gh/adrew2880-collab/skillbox-adrew@v1.18.0/skills/git/ui/dist/main.js" onerror="document.getElementById('sb-git').innerHTML='<button onclick=&quot;sendPrompt(\'깃 창 전체 코드로 다시 띄워줘\')&quot;>창 다시 띄우기 ↗</button>'"></script>
 ```
 - jsDelivr가 막혀 "깃 창 전체 코드로 다시 띄워줘"가 오면: 스킬 폴더 `ui/main.html`을 통째로 넣되 `<!-- 파일로 바로 열 때만 …-->`부터 첫 `</script>`까지 빼고 `var DATA` 줄만 바꾼다.
 - `ui/dist/*.js`는 `ui/build.py`가 만든다(HTML을 고치면 돌리고 같이 커밋).

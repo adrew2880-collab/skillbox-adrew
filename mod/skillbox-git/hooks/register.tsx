@@ -7,51 +7,51 @@ const PLUGIN = 'skillbox-git'
 const PANE = 'skillbox-git'
 const ACCOUNT = 'adrew2880-collab'
 const REPO = 'skillbox-adrew'
-const VERSION = '0.11.0'
+const VERSION = '0.12.0'
 
-const tab = atom({ plugin: PLUGIN, key: 'tab' } as const, 'team' as Tab, {
+const tab = atom({ plugin: 'skillbox-git', key: 'tab' } as const, 'team' as Tab, {
   shape: 'tab-1',
 })
 const on = atom(
-  { plugin: PLUGIN, key: 'on' } as const,
+  { plugin: 'skillbox-git', key: 'on' } as const,
   { git: true } as Record<string, boolean>,
   { shape: 'on-1' },
 )
 const installed = atom(
-  { plugin: PLUGIN, key: 'installed' } as const,
+  { plugin: 'skillbox-git', key: 'installed' } as const,
   { git: true } as Record<string, boolean>,
   { shape: 'installed-1' },
 )
 const folded = atom(
-  { plugin: PLUGIN, key: 'folded' } as const,
+  { plugin: 'skillbox-git', key: 'folded' } as const,
   {} as Record<string, boolean>,
   { shape: 'folded-1' },
 )
-const query = atom({ plugin: PLUGIN, key: 'query' } as const, '', {
+const query = atom({ plugin: 'skillbox-git', key: 'query' } as const, '', {
   shape: 'query-1',
 })
-const draft = atom({ plugin: PLUGIN, key: 'draft' } as const, '', {
+const draft = atom({ plugin: 'skillbox-git', key: 'draft' } as const, '', {
   shape: 'draft-1',
 })
 const visibility = atom(
-  { plugin: PLUGIN, key: 'visibility' } as const,
+  { plugin: 'skillbox-git', key: 'visibility' } as const,
   'private' as Visibility,
   { shape: 'visibility-1' },
 )
 const picked = atom(
-  { plugin: PLUGIN, key: 'picked' } as const,
+  { plugin: 'skillbox-git', key: 'picked' } as const,
   {} as Record<string, string>,
   { shape: 'picked-1' },
 )
 // 설치 진행 중인 스킬 (다운로드 버튼 → "설치 중…")
 const busy = atom(
-  { plugin: PLUGIN, key: 'busy' } as const,
+  { plugin: 'skillbox-git', key: 'busy' } as const,
   {} as Record<string, boolean>,
   { shape: 'busy-1' },
 )
 // 설치 실패 시 그 자리 아래에 보여 줄 ⚠️ 한 줄
 const failed = atom(
-  { plugin: PLUGIN, key: 'failed' } as const,
+  { plugin: 'skillbox-git', key: 'failed' } as const,
   {} as Record<string, string>,
   { shape: 'failed-1' },
 )
@@ -68,43 +68,43 @@ type FetchInfo = {
   err: string
 }
 const invites = atom(
-  { plugin: PLUGIN, key: 'invites' } as const,
+  { plugin: 'skillbox-git', key: 'invites' } as const,
   [] as Invite[],
   { shape: 'invites-1' },
 )
 const joined = atom(
-  { plugin: PLUGIN, key: 'joined' } as const,
+  { plugin: 'skillbox-git', key: 'joined' } as const,
   [] as { from: string; repo: string }[],
   { shape: 'joined-1' },
 )
 const fetched = atom(
-  { plugin: PLUGIN, key: 'fetched' } as const,
+  { plugin: 'skillbox-git', key: 'fetched' } as const,
   { at: '', n: 0, by: '', when: '', where: '', changed: [], err: '' } as FetchInfo,
   { shape: 'fetched-1' },
 )
-const inviteDraft = atom({ plugin: PLUGIN, key: 'inviteDraft' } as const, '', {
+const inviteDraft = atom({ plugin: 'skillbox-git', key: 'inviteDraft' } as const, '', {
   shape: 'inviteDraft-1',
 })
-const teamMsg = atom({ plugin: PLUGIN, key: 'teamMsg' } as const, '', {
+const teamMsg = atom({ plugin: 'skillbox-git', key: 'teamMsg' } as const, '', {
   shape: 'teamMsg-1',
 })
 
 // ── 고정 패널(프롬프트 위 띠): 접기, 저장 탭, 결과 한 줄 ──
 type SaveInfo = { name: string; email: string; origin: string; lastCommit: string; lastPush: string }
-const collapsed = atom({ plugin: PLUGIN, key: 'collapsed' } as const, false, { shape: 'collapsed-1' })
-const commitOpen = atom({ plugin: PLUGIN, key: 'commitOpen' } as const, false, { shape: 'commitOpen-1' })
-const commitMsg = atom({ plugin: PLUGIN, key: 'commitMsg' } as const, '', { shape: 'commitMsg-1' })
-const idEdit = atom({ plugin: PLUGIN, key: 'idEdit' } as const, false, { shape: 'idEdit-1' })
-const nameDraft = atom({ plugin: PLUGIN, key: 'nameDraft' } as const, '', { shape: 'nameDraft-1' })
-const emailDraft = atom({ plugin: PLUGIN, key: 'emailDraft' } as const, '', { shape: 'emailDraft-1' })
+const collapsed = atom({ plugin: 'skillbox-git', key: 'collapsed' } as const, false, { shape: 'collapsed-1' })
+const commitOpen = atom({ plugin: 'skillbox-git', key: 'commitOpen' } as const, false, { shape: 'commitOpen-1' })
+const commitMsg = atom({ plugin: 'skillbox-git', key: 'commitMsg' } as const, '', { shape: 'commitMsg-1' })
+const idEdit = atom({ plugin: 'skillbox-git', key: 'idEdit' } as const, false, { shape: 'idEdit-1' })
+const nameDraft = atom({ plugin: 'skillbox-git', key: 'nameDraft' } as const, '', { shape: 'nameDraft-1' })
+const emailDraft = atom({ plugin: 'skillbox-git', key: 'emailDraft' } as const, '', { shape: 'emailDraft-1' })
 const saveInfo = atom(
-  { plugin: PLUGIN, key: 'saveInfo' } as const,
+  { plugin: 'skillbox-git', key: 'saveInfo' } as const,
   { name: '', email: '', origin: '', lastCommit: '', lastPush: '' } as SaveInfo,
   { shape: 'saveInfo-1' },
 )
-const result = atom({ plugin: PLUGIN, key: 'result' } as const, '', { shape: 'result-1' })
+const result = atom({ plugin: 'skillbox-git', key: 'result' } as const, '', { shape: 'result-1' })
 const made = atom(
-  { plugin: PLUGIN, key: 'made' } as const,
+  { plugin: 'skillbox-git', key: 'made' } as const,
   [] as { name: string; visibility: Visibility }[],
   { shape: 'made-1' },
 )
@@ -239,7 +239,7 @@ const GUIDE = [
 ]
 
 // data.json이 바뀌면 올라가는 번호: 그리기가 이 값을 읽어서 다시 그려진다
-const rev = atom({ plugin: PLUGIN, key: 'rev' } as const, 0, { shape: 'rev-1' })
+const rev = atom({ plugin: 'skillbox-git', key: 'rev' } as const, 0, { shape: 'rev-1' })
 
 // ~/.skillbox/cache/data.json: 위젯 DATA와 같은 모양. Claude가 쓰고 모드가 읽는다.
 type Data = {
@@ -442,10 +442,8 @@ const createRepo = async ($: EngineInterface, name: string, vis: Visibility) => 
 
 export const register: Register = on_ => {
   on_('session.start', async ($, e, next) => {
-    await $.command.register({
-      name: 'git',
-      description: 'skillbox git 창을 연다',
-    })
+    // /git은 이 플러그인의 git 스킬(/skillbox-git:git)이 이미 쓴다. 같은 이름을 또 등록하면 엔진이 거절하고
+    // 이 훅 전체가 멈춰 패널·표시 파일이 안 생겼다(v1.13~v1.17). 그래서 등록하지 않고 command.run에서 듣기만 한다.
     // 패널은 프롬프트 위 띠(AbovePrompt)에 고정된다: 대화를 스크롤해도 같은 자리
     void loadInvites($).catch(() => undefined)
     void loadSaveInfo($).catch(() => undefined)
@@ -471,20 +469,16 @@ export const register: Register = on_ => {
     return next(e)
   })
 
-  on_('command.run', { command: 'git' }, async ($, e) => {
+  // /git (스킬 쪽으로 가는 명령)을 들으면 패널을 펼치고, 스킬은 그대로 이어서 돈다. /git close는 접기만.
+  on_('command.run', async ($, e, next) => {
+    if (e.command !== 'git' && !e.command.endsWith(':git')) return next(e)
     const a = e.args.trim()
-    // /git → 패널 펼치기, /git close → 접기. 뒤에 다른 말이 있으면 git 스킬이 처리하게 모델에 넘긴다.
     if (a === 'close' || a === '닫기') {
       await update($, collapsed, () => true)
       return { text: '깃 패널을 접었어요. /git 으로 다시 펼쳐요.' }
     }
     await update($, collapsed, () => false)
-    if (!a) return { text: '깃 패널을 펼쳤어요.' }
-
-    return {
-      text: `깃 패널을 펼쳤어요. /git ${e.args} 처리 중…`,
-      context: [`/git ${e.args} — git 스킬의 해당 절차대로 처리해줘.`],
-    }
+    return next(e)
   })
 
   on_('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
