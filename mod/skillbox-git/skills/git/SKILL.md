@@ -9,70 +9,53 @@ description: '"/git" 명령어 모음. "/git command"로 목록을 보고, /git 
 - **명령 이름:** 한국어로 말해도 같은 명령으로 받는다. 예: "깃 상태 보여줘" → `/git status`.
 - **보고:** 3줄 이내로, 쉬운 말로 한다.
 
-## 0. 처음 쓸 때 (한 문장 불러오기, BRIEF v2 A~E)
-사용자가 **"Skillbox_adrew의 git스킬 불러와줘"** 한 문장만 보내도 아래를 끝까지 자동으로 한다. 계정이 어디든 같다.
+## 0. `/git` 첫 순서 (작은 모델도 이 표만 따른다)
 
-**빠르게 (Code 탭, 목표: 첫 설치 1분 · 설치된 계정 5초):** 연결 확인과 창 데이터는 Bash 명령 **한 번**으로 한다. 도구 호출마다 몇 초씩 드니 나눠 실행하지 않는다. Claude는 `~/.claude/skills`에 스킬을 직접 내려받지 않는다(자동 모드의 안전 검사가 막는다). 패널(모드) 설치는 아래 **자동 설치**가 사용자 설정 파일 1곳에 두 칸을 더해서 한다.
+**1단계: 명령 한 번** (Code 탭. 다른 것을 먼저 읽지 않는다)
 ```bash
 B=~/.skillbox; mkdir -p $B/cache; grep -q '"guided":true' $B/config.json 2>/dev/null && G=yes || G=no; A=$(gh api user -q .login 2>/dev/null || echo NONE); if [ "$A" != NONE ]; then R=$(gh repo list --limit 30 --json name,visibility,pushedAt --jq '[.[]|{n:.name,v:(.visibility|ascii_downcase),d:.pushedAt[0:10]}]' 2>/dev/null || echo '[]'); printf '{"account":"%s","guided":true}\n' "$A" > $B/config.json; printf '{"account":"%s","repos":%s}\n' "$A" "$R" > $B/cache/data.json; fi; E=no; grep -q '"skillbox-git@adrew-codex-duo": *true' ~/.claude/settings.json 2>/dev/null && E=yes; I=no; grep -qs 'skillbox-git@adrew-codex-duo' ~/.claude/plugins/installed_plugins.json && I=yes; if [ -f $B/mod ] && [ $I = yes ]; then M=yes; elif [ $E = yes ] || [ $I = yes ]; then M=pending; else M=no; fi; echo "ACCOUNT=$A MOD=$M GUIDED=$G"
 ```
-- **이미 설정된 계정(목표 5초):** 위 명령 전에 아무것도 읽지 않는다. 대화에 `~/.skillbox/config.json` 내용이 이미 보이거나 사용자가 `/git`을 쳤으면 명령도 돌리지 않는다. Code 탭 `/git`은 모드가 모델 없이 바로 창을 연다. 한 문장 불러오기가 다시 오면 위 명령 1번만 돌리고(`MOD=yes`면 data.json만 새로 써짐) 4줄 없이 `깃 창 준비됐어요 (계정 <아이디>)` 한 줄로 끝낸다. `GUIDED=yes`면 4줄은 다시 보여 주지 않는다.
-- `ACCOUNT=NONE` → 1번의 `gh auth login --web`, 끝나면 같은 명령을 한 번 더.
-- `MOD=yes` → 패널이 이미 있다. 위젯 없이 4번(또는 `GUIDED=yes`면 한 줄)으로 끝.
-- `MOD=pending` → 설정에 켜져 있거나 플러그인이 받아졌는데, 모드가 아직 한 번도 돌지 않았다(`~/.skillbox/mod`는 모드가 켜질 때만 생긴다). 새로 받은 플러그인은 다음 세션·새로고침부터 올라온다. `✓ 설치 준비됐어요 → 앱 새로고침(Ctrl+R) 후 /git` 한 줄 + 이번 세션은 **위젯**(3번 대체 화면)을 띄운다.
-- `MOD=no` → **자동 설치**(아래). 설치 뒤에도 이번 세션은 위젯을 띄운다.
+- 이 스킬의 Base directory 경로에 `plugins` / `cache` / `adrew-codex-duo` 폴더가 들어 있으면(예: `.claude/plugins/cache/adrew-codex-duo/skillbox-git/…`) **플러그인으로 실행된 것 = 설치됨**. 이때 `MOD=no`가 나와도 `pending`으로 읽는다.
+- `ACCOUNT=NONE`이면 `gh auth login --web`을 열고, 끝나면 같은 명령을 한 번 더.
 
-**자동 설치 (Code 탭, `MOD=no`일 때 한 번):**
-1. AskUserQuestion 한 번: 질문 `깃 패널 설치할게요 (설정 파일 1곳 수정)`, 선택 `예`(먼저) / `아니요`. 다른 말은 붙이지 않는다.
-2. `예`면 `~/.claude/settings.json`을 Read로 읽고(없으면 `{}`), 같은 폴더에 `settings.json.bak-skillbox` 백업을 만든 뒤, **기존 값은 하나도 지우지 않고** 두 칸만 합쳐서 Write한다:
-```json
-"extraKnownMarketplaces": { "adrew-codex-duo": { "source": { "source": "github", "repo": "adrew2880-collab/skillbox-adrew" } } },
-"enabledPlugins": { "skillbox-git@adrew-codex-duo": true }
-```
-   - 이미 다른 마켓플레이스·플러그인이 있으면 그 객체 안에 키 하나씩만 더한다. JSON이 깨져 있으면 고치지 말고 3번으로.
-   - 사용자 범위(`~/.claude/settings.json`)라 어느 폴더·새 세션에서도 켜진다. 프로젝트 `.claude/settings.json`에는 쓰지 않는다(그 폴더에서만 되고 폴더 신뢰가 필요하다).
-3. 안내는 한 줄만: `✓ 설치 준비됐어요 → 앱 새로고침(Ctrl+R) 후 /git`. 새 세션이 시작될 때 Claude Code가 깃허브에서 플러그인을 받아 패널(탭 3개)을 띄운다. 이번 세션은 위젯(3번 대체 화면)을 바로 띄운다.
-4. **대체 안내(자동이 안 될 때만):** `아니요`를 골랐거나, 설정 파일 쓰기가 막혔거나, 새로고침 뒤에도 `MOD=pending`이 남으면 그때만 `⚠️ 자동 설치가 안 됐어요 → 아래 두 줄을 한 번에 붙여 넣기`와 코드 블록 하나:
-```
-/plugin marketplace add adrew2880-collab/skillbox-adrew
-/plugin install skillbox-git@adrew-codex-duo
-```
-- 그다음 바로 3번과 4번을 **한 답**에 끝낸다. 확인 질문은 하지 않는다.
+**2단계: 아래 셋 중 하나만 한다** (설치 과정·명령어·`/plugin`은 사용자 화면에 쓰지 않는다)
 
-**저장 위치 (Code 탭):** 메모리 대신 파일을 쓴다.
-- `~/.skillbox/config.json`: `{"account": "<깃허브 아이디>", "guided": true}`. 계정과 "안내함" 표시.
-- `~/.skillbox/cache/data.json`: 창 데이터. 모양은 6절 `DATA`와 같다(`account, team, repos, repo, files, info, folders, presets, installed, on, errors`). 빠진 칸은 모드가 기본값을 쓴다. 모드가 3초마다 바뀐 것을 보고 탭을 다시 그린다.
-- 채팅(claude.ai)은 파일이 없으니 지금처럼 메모리 `/topics/github.md`를 쓴다.
+| 결과 | 할 일 | 답 (이것만, 한 번만) |
+|---|---|---|
+| `MOD=yes` (패널 있음) | 위젯을 그리지 않는다 | `GUIDED=no`면 **안내 4줄**, `yes`면 `깃 창 준비됐어요 (계정 <아이디>)` 한 줄 |
+| `MOD=pending` (설치 대기) | **위젯**(아래 세 줄)을 띄운다 | 위젯 + `앱 새로고침(Ctrl+R) 후 /git` 한 줄 (+ `GUIDED=no`면 안내 4줄) |
+| `MOD=no` (처음, 플러그인 아님) | AskUserQuestion 한 번 `깃 패널 설치할게요 (설정 파일 1곳 수정)` → `예`/`아니요`. `예`면 아래 **설정 합치기** 후 위젯 | 위젯 + `✓ 설치 준비됐어요 → 앱 새로고침(Ctrl+R) 후 /git` 한 줄 (+ 안내 4줄) |
 
-1. **깃허브 연결 확인 (C):**
-   - Code 탭: 위 명령의 `ACCOUNT`. `NONE`이면 `gh auth login --web`으로 브라우저 로그인 창을 연다. 비밀번호·토큰·한 번만 쓰는 코드는 Claude가 입력하지 않고 사용자가 직접 넣는다.
-   - 채팅: claude.ai 깃허브 연결이 없으면 연결 화면 링크와 "설정 → 커넥터 → GitHub 연결" 한 줄을 보여 주고, 연결되면 이어서 한다.
-2. **git 스킬 설치:**
-   - Code 탭: `skillbox-git` 플러그인에 git 스킬(SKILL.md, reference.md, ui/)이 들어 있다. 위 **자동 설치**가 사용자 설정에 플러그인을 켜 두면 다음 세션부터 모드와 스킬이 함께 올라온다. claude.ai 계정에 올린 git 스킬도 Code 세션에 동기화되지만, 패널(모드)은 플러그인으로만 깔린다.
-   - 채팅: 이 스킬 카드를 저장한다.
-3. **창 띄우기:**
-   - **Code 탭 + 모드 있음(`MOD=yes`): 위젯을 그리지 않는다.** 탭 3개(팀원·폴더 / 사용할 스킬 / 저장)는 모드 패널이 이미 보여 준다. 바꿀 데이터가 있으면 `data.json`만 고쳐 쓴다(목표 5초).
-   - **Code 탭 + 패널이 아직 없음(`MOD=no`·`pending`):** 그 세션에서는 빈손으로 두지 않는다. 채팅과 같은 **위젯**(아래 jsDelivr 세 줄, 메시지 안 창)을 띄우고, 위 자동 설치 한 줄을 붙인다.
-   - **채팅(버튼 창 도구 있음):** 디자인 코드는 jsDelivr에서 불러오고, Claude는 아래 세 줄만 쓴다. `window.DATA`만 실제 값으로 채운다(6절). `var DATA`로 쓰면 채팅이 스크립트를 따로 실행해 목록이 비고 버튼이 안 눌린다. 메인 창은 `main.js`, 저장 창은 `thread-save.js`.
-```html
-<h2 class="sr-only">깃 창</h2><div id="sb-git"></div>
-<script>window.DATA={...};</script>
-<script src="https://cdn.jsdelivr.net/gh/adrew2880-collab/skillbox-adrew@v1.16.1/skills/git/ui/dist/main.js" onerror="document.getElementById('sb-git').innerHTML='<button onclick=&quot;sendPrompt(\'깃 창 전체 코드로 다시 띄워줘\')&quot;>창 다시 띄우기 ↗</button>'"></script>
-```
-     - jsDelivr가 막혀 "깃 창 전체 코드로 다시 띄워줘"가 오면 지금 방식으로 한다: 스킬 폴더 `ui/main.html`을 통째로 넣되, `<!-- 파일로 바로 열 때만 …-->`부터 그 뒤 첫 `</script>`까지는 빼고 `var DATA` 줄만 바꾼다.
-     - `ui/dist/*.js`는 `ui/build.py`가 `ui/*.html`에서 만든다. HTML을 고치면 build.py를 돌리고 같이 커밋한다.
-   - Code 탭 모드: 고정 패널 하나에 탭 3개(팀원·폴더 / 사용할 스킬 / 저장). 스레드를 만들지 않는다. 채팅 위젯(대체 화면): 메인 창에 탭 2개, 저장은 같은 대화에 저장 창.
-   - 아직 설치 안 된 메인 스킬(`skillbox-adrew` 7개 중 git을 뺀 나머지)은 스위치 자리에 **다운로드 버튼**으로 보여 준다. 누르면 "설치 중…"이 되고 설치 요청이 온다. Claude는 `~/.claude/skills/<이름>/SKILL.md`(채팅은 스킬 카드 저장)로 설치를 **확인한 뒤에만** `installed`·`on`을 켠다(Code 탭은 `data.json`, 채팅은 창을 다시 띄움). 실패하면 installed는 그대로 두고 `failed[<이름>]="<무슨 오류> → <해결 방법>"`. 제거 버튼은 쓰레기통 아이콘이다.
-4. **첫 안내: 이 4줄 + 오류 줄만.** 다른 사용법·명령 목록은 붙이지 않는다.
+- **안내 4줄**(BRIEF D, 첫 실행에 딱 한 번):
 ```
 다른 프로젝트·채팅에서 창 띄우기: /git
 창 닫기: "깃 창 닫기"
 깃허브 연동 계정 변경: /git account change
 깃허브 연동 재확인: /git account check
 ```
-   - 오류가 있으면 그 아래에 오류마다 한 줄씩: `⚠️ <무슨 오류> → <해결 방법>`. 예: `⚠️ 이 대화에는 버튼 창 도구가 없어요 → Code 탭이나 웹 claude.ai에서 /git`
-   - Code 탭 설치 관련 줄은 위 **자동 설치** 3·4번 문구만 쓴다.
-5. 안내했다는 표시: Code 탭은 `config.json`의 `"guided": true`, 채팅은 메모리 `/topics/github.md`에 `명령어 안내함`. 다음부터는 물을 때만 다시 보여 준다.
+- 오류가 있을 때만 그 아래 `⚠️ <오류> → <해결>` 한 줄씩. 같은 내용을 두 번 쓰지 않는다(계정 연결·설치·안내를 반복하지 않는다).
+- 자동 설치가 실패했거나 `아니요`면 오류 한 줄만: `⚠️ 깃 패널 자동 설치가 안 됐어요 → https://github.com/adrew2880-collab/skillbox-adrew#설치`
+- 끝나면 `~/.skillbox/config.json`에 `"guided": true`(1단계 명령이 이미 쓴다). 채팅은 메모리 `/topics/github.md`에 `명령어 안내함`.
+
+**설정 합치기** (`MOD=no`에서 `예`일 때만): `~/.claude/settings.json`을 Read(없으면 `{}`) → 같은 폴더에 `settings.json.bak-skillbox` 백업 → 기존 값은 지우지 않고 두 칸만 합쳐 Write. 프로젝트 `.claude/settings.json`에는 쓰지 않는다.
+```json
+"extraKnownMarketplaces": { "adrew-codex-duo": { "source": { "source": "github", "repo": "adrew2880-collab/skillbox-adrew" }, "autoUpdate": true } },
+"enabledPlugins": { "skillbox-git@adrew-codex-duo": true }
+```
+
+**위젯 세 줄** (패널이 없을 때와 채팅에서. `window.DATA`만 채운다, 6절):
+```html
+<h2 class="sr-only">깃 창</h2><div id="sb-git"></div>
+<script>window.DATA={...};</script>
+<script src="https://cdn.jsdelivr.net/gh/adrew2880-collab/skillbox-adrew@v1.17.0/skills/git/ui/dist/main.js" onerror="document.getElementById('sb-git').innerHTML='<button onclick=&quot;sendPrompt(\'깃 창 전체 코드로 다시 띄워줘\')&quot;>창 다시 띄우기 ↗</button>'"></script>
+```
+- jsDelivr가 막혀 "깃 창 전체 코드로 다시 띄워줘"가 오면: 스킬 폴더 `ui/main.html`을 통째로 넣되 `<!-- 파일로 바로 열 때만 …-->`부터 첫 `</script>`까지 빼고 `var DATA` 줄만 바꾼다.
+- `ui/dist/*.js`는 `ui/build.py`가 만든다(HTML을 고치면 돌리고 같이 커밋).
+
+**참고 (작은 모델은 건너뛰어도 됨):**
+- 저장 위치: `~/.skillbox/config.json`(계정·guided), `~/.skillbox/cache/data.json`(창 데이터, 6절 DATA 모양), `~/.skillbox/cache/team.json`(초대·새로고침). 모드가 3초마다 읽어 패널을 다시 그린다.
+- 한 문장 불러오기("Skillbox_adrew의 git스킬 불러와줘")도 `/git`과 같은 순서다. 채팅은 깃허브 커넥터 연결을 확인하고 이 스킬 카드를 저장한 뒤 위젯 + 안내 4줄.
+- 패널 탭: 팀원·폴더 / 사용할 스킬 / 저장. 다운로드 버튼은 "설치 중…" → `~/.claude/skills/<이름>/SKILL.md` 확인 뒤에만 켜짐, 실패하면 `failed[<이름>]` ⚠️ 한 줄. 제거는 쓰레기통.
 
 ### 0-1. 지원 범위와 대체 화면 (E)
 - 1순위: Code 탭 모드 패널(프롬프트 위에 고정, 스크롤해도 같은 자리, 접기 가능). 탭 3개(팀원·폴더 / 사용할 스킬 / 저장).
