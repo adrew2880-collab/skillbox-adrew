@@ -1,5 +1,5 @@
 import { atom, read, update } from 'claude-code'
-import type { EngineInterface, Register } from 'claude-code'
+import type { EngineInterface, Register, RenderChildren } from 'claude-code'
 
 import type { Tab, Visibility } from '../types'
 
@@ -7,7 +7,7 @@ const PLUGIN = 'skillbox-git'
 const PANE = 'skillbox-git'
 const ACCOUNT = 'adrew2880-collab'
 const REPO = 'skillbox-adrew'
-const VERSION = '0.12.0'
+const VERSION = '0.13.0'
 
 const tab = atom({ plugin: 'skillbox-git', key: 'tab' } as const, 'team' as Tab, {
   shape: 'tab-1',
@@ -440,6 +440,63 @@ const createRepo = async ($: EngineInterface, name: string, vis: Visibility) => 
   return say1($, `✓ ${acct}/${n} (${vis === 'public' ? '퍼블릭' : '프라이빗'}) 만들었어요 ${hhmm(new Date())}`)
 }
 
+// ── 폴더·스킬 받기: 모드가 git으로 직접 (채팅에 프롬프트를 보내지 않는다) ──
+const ok1 = (r: { exitCode: number }) => r.exitCode === 0
+// owner/repo의 path(폴더나 파일)를 작업 폴더의 ./<repo>/ 로 받는다. 받은 절대 경로를 돌려준다.
+const fetchPath = async ($: EngineInterface, full: string, path: string): Promise<string> => {
+  const info = await read($, saveInfo)
+  if (info.origin === full) {
+    // 작업 폴더가 바로 그 저장소: 최신으로 받기만
+    await git($, ['pull', '--ff-only', '--quiet'], 120000)
+    const top = (await git($, ['rev-parse', '--show-toplevel'])).stdout.trim()
+    return `${top}/${path}`
+  }
+  const dest = full.split('/')[1] ?? full
+  // cone 방식: clone --sparse는 맨 위 파일(README 등)을 받고, 폴더는 sparse-checkout add로 더한다
+  if (!(await $.fs.exists(`${dest}/.git`))) {
+    const c = await git($, ['clone', '--depth', '1', '--filter=blob:none', '--sparse', `https://github.com/${full}.git`, dest], 180000)
+    if (!ok1(c)) throw new Error(firstLine(c.stderr) || 'clone 실패')
+  }
+  if (!(await $.fs.exists(`${dest}/${path}`))) {
+    const a = await git($, ['-C', dest, 'sparse-checkout', 'add', path], 120000)
+    if (!ok1(a)) throw new Error(firstLine(a.stderr) || '받기 실패')
+  }
+  const top = (await git($, ['-C', dest, 'rev-parse', '--show-toplevel'])).stdout.trim()
+  if (!(await $.fs.exists(`${top}/${path}`))) throw new Error(`${path}이(가) 저장소에 없어요`)
+  return `${top}/${path}`
+}
+const winPath = (p: string) => p.replace(/\//g, '\\')
+const getEntry = async ($: EngineInterface, full: string, name: string) => {
+  await say1($, `… ${name} 받는 중`)
+  try {
+    const at = await fetchPath($, full, name)
+    return say1($, `✓ ${name} → ${winPath(at)}`)
+  } catch (e) {
+    return say1($, `⚠️ ${name} 받기 실패(${String((e as Error).message ?? e)}) → /git account check 후 다시`)
+  }
+}
+// skillbox-adrew의 skills/<n>을 ~/.claude/skills/<n>으로 복사 (캐시 저장소에서 파일별로)
+const SKILLS_REPO = 'adrew2880-collab/skillbox-adrew'
+const installSkillFiles = async ($: EngineInterface, home: string, n: string): Promise<boolean> => {
+  const cache = `${home}/.skillbox/cache/skillbox-adrew`
+  if (!(await $.fs.exists(`${cache}/.git`))) {
+    const c = await git($, ['clone', '--depth', '1', '--filter=blob:none', '--no-checkout', `https://github.com/${SKILLS_REPO}.git`, cache], 180000)
+    if (!ok1(c)) return false
+  } else {
+    await git($, ['-C', cache, 'fetch', '--depth', '1', '--quiet', 'origin', 'HEAD'], 120000)
+  }
+  const ref = (await $.fs.exists(`${cache}/.git/FETCH_HEAD`)) ? 'FETCH_HEAD' : 'HEAD'
+  const ls = await git($, ['-C', cache, 'ls-tree', '-r', '--name-only', ref, `skills/${n}/`], 60000)
+  const files = ls.stdout.split('\n').map(s => s.trim()).filter(f => f && !/\.(zip|png|jpe?g|gif|webp|ico|pdf)$/i.test(f))
+  if (!ok1(ls) || !files.some(f => f.endsWith('/SKILL.md'))) return false
+  for (const f of files) {
+    const show = await git($, ['-C', cache, 'show', `${ref}:${f}`], 60000)
+    if (!ok1(show)) return false
+    await $.fs.write(`${home}/.claude/skills/${f.slice('skills/'.length)}`, show.stdout)
+  }
+  return true
+}
+
 export const register: Register = on_ => {
   on_('session.start', async ($, e, next) => {
     // /git은 이 플러그인의 git 스킬(/skillbox-git:git)이 이미 쓴다. 같은 이름을 또 등록하면 엔진이 거절하고
@@ -542,8 +599,10 @@ export const register: Register = on_ => {
     const toggleFold = (k: string) => () =>
       update($, folded, f => ({ ...f, [k]: !f[k] }))
     // 슬라이드 스위치 자리: 설치 안 된 스킬은 다운로드, 설치됐으면 켜기·끄기
-    const toggleSkill = (n: string) => () =>
-      update($, on, f => ({ ...f, [n]: !f[n] }))
+    const toggleSkill = (n: string) => async () => {
+      await update($, on, f => ({ ...f, [n]: !f[n] }))
+      await say1($, `✓ ${n} ${flags[n] ? '끔' : '켬'} (적용을 누르면 이 프로젝트에 기록)`)
+    }
     // 다운로드: "설치 중" 표시 → 설치 확인 후에만 설치됨·켜짐으로 바꾼다. 실패하면 원래대로 + ⚠️ 한 줄.
     const download = (n: string) => async () => {
       // 어떤 경우에도 먼저 "설치 중"을 그린다
@@ -558,12 +617,12 @@ export const register: Register = on_ => {
         if (ok) {
           // 이미 있던 스킬도 "설치 중"을 잠깐 보여 준 뒤 켠다
           await $.clock.sleep(1200)
+        } else if (FOLDERS[0]?.items.includes(n)) {
+          // skillbox-adrew 스킬: 모드가 git으로 직접 받아 ~/.claude/skills/<n>에 쓴다
+          ok = (await installSkillFiles($, home, n)) && (await $.fs.exists(file))
         } else {
-          // 슬래시 명령(/git …)은 이 모드의 명령 훅이 가로채므로 글로 요청한다
-          await $.prompt.submit({
-            text: `git 스킬 7절(/git use)대로 ${n} 스킬을 ${ACCOUNT}/${REPO}에서 ~/.claude/skills/${n}/ 에 설치해줘`,
-          })
-          // 설치 턴이 끝날 때까지 최대 3분, 3초마다 확인
+          // 다른 저장소 스킬(ponytail 등)만 채팅에 부탁하고, 생길 때까지 최대 3분 확인
+          await $.prompt.submit({ text: `${n} 스킬을 기본 스킬 저장소에서 ~/.claude/skills/${n}/ 에 설치해줘` })
           for (let i = 0; !ok && i < 60; i++) {
             await $.clock.sleep(3000)
             ok = await $.fs.exists(file)
@@ -572,45 +631,53 @@ export const register: Register = on_ => {
         if (!ok) throw new Error('not installed')
         await update($, installed, f => ({ ...f, [n]: true }))
         await update($, on, f => ({ ...f, [n]: true }))
+        await say1($, `✓ ${n} 설치 → ${winPath(file.replace(/\/SKILL\.md$/, ''))}`)
       } catch (err) {
         update($, failed, f => ({
           ...f,
           [n]: `⚠️ ${n} 설치 확인 안 됨 → 다시 누르거나 "${n} 스킬 설치해줘"라고 보내 주세요`,
         }))
+        await say1($, `⚠️ ${n} 설치 실패 → 다시 누르기`)
       } finally {
         update($, busy, f => ({ ...f, [n]: false }))
       }
     }
     // 제거: 설치 기록과 켜짐을 지운다 (쓰레기통 버튼)
-    const remove = (n: string) => () => {
-      update($, installed, f => ({ ...f, [n]: false }))
-      update($, on, f => ({ ...f, [n]: false }))
+    const remove = (n: string) => async () => {
+      await update($, installed, f => ({ ...f, [n]: false }))
+      await update($, on, f => ({ ...f, [n]: false }))
+      await say1($, `✓ ${n} 목록에서 뺐어요 (파일은 그대로)`)
     }
-    const applyPreset = (k: string) => () =>
-      update($, on, () =>
+    const applyPreset = (k: string) => async () => {
+      await update($, on, () =>
         Object.fromEntries(
           Object.keys(D.INFO).map(n => [n, (D.PRESETS[k] ?? []).includes(n)]),
         ),
       )
+      await say1($, `✓ 프리셋 "${k}" 골랐어요 (적용을 누르면 기록)`)
+    }
 
     const tabButton = (t: Tab, label: string) => (
       <Button key={`tab-${t}`} label={current === t ? `[${label}]` : label} onPress={setTab(t)} />
     )
+    // 한 줄: 왼쪽 내용은 늘어나고 버튼은 오른쪽 끝
+    const row = (key: string, left: RenderChildren, right?: RenderChildren) => (
+      <Box key={key} flexDirection="row" gap={1}>
+        <Box flexDirection="row" gap={1} flexGrow={1}>{left}</Box>
+        {right}
+      </Box>
+    )
 
-    // 메인 대화 탭 2개 + 저장 탭 (BRIEF A-3). 스레드에서는 저장 탭만 보여도 된다.
-    // 탭 3개 + 접기/펼치기: 접으면 이 한 줄만 남는다(높이만 줄어듦)
-    const head = (
-      <Box flexDirection="row" gap={1}>
+    // 탭 버튼 한 줄 + 오른쪽 접기/펼치기. 접으면 이 줄만 남는다.
+    const head = row(
+      'head',
+      <>
         <Text bold>skillbox git</Text>
         {tabButton('team', '팀원·폴더')}
         {tabButton('skills', '사용할 스킬')}
         {tabButton('save', '저장')}
-        <Button
-          key="collapse"
-          label={isCollapsed ? '▼ 펼치기' : '▲ 접기'}
-          onPress={() => update($, collapsed, c => !c)}
-        />
-      </Box>
+      </>,
+      <Button key="collapse" label={isCollapsed ? '▼ 펼치기' : '▲ 접기'} onPress={() => update($, collapsed, c => !c)} />,
     )
 
     const changedTop = new Set(fx.changed.map(p => (p.includes('/') ? (p.split('/')[0] ?? p) : p)))
@@ -618,77 +685,68 @@ export const register: Register = on_ => {
       ? [...D.TEAM, { title: '들어간 팀', members: joinedList.map(j => ({ name: j.from, role: '초대한 사람', path: j.repo })) }]
       : D.TEAM
     const inviteErr = checkInviteId(invDraft)
+    const repoFull = `${D.ACCOUNT}/${D.REPO}`
     const teamView = (
       <Box flexDirection="column">
-        {/* 받은 초대: 탭 맨 위 */}
-        {invList.map(inv => (
-          <Box key={`inv-${inv.id}`} flexDirection="row" gap={1}>
-            <Text>📨 {inv.from}/{inv.repo.split('/')[1] ?? inv.repo} 초대</Text>
-            <Button key={`acc-${inv.id}`} label="수락" onPress={() => answerInvite($, inv, true)} />
-            <Button key={`dec-${inv.id}`} label="거절" onPress={() => answerInvite($, inv, false)} />
-          </Box>
-        ))}
-        <Box flexDirection="row" gap={1}>
-          <Text bold>팀원</Text>
-          <Button key="fold-team" label={fold.team ? '▼' : '▲'} onPress={toggleFold('team')} />
-          <Button key="refresh" label="↻" onPress={() => Promise.all([refreshRepo($), loadInvites($)])} />
-        </Box>
-        {fx.at ? <Text dimColor>마지막 확인 {fx.at}</Text> : null}
-        {fx.n > 0 && (
-          <Box flexDirection="row" gap={1}>
-            <Text>🆕 {fx.n}건 · {fx.by} · {fx.when} · {fx.where}</Text>
-            <Button key="pull" label="받기" onPress={() => pullRepo($)} />
-          </Box>
+        {invList.map(inv =>
+          row(
+            `inv-${inv.id}`,
+            <Text>📨 {inv.from}/{inv.repo.split('/')[1] ?? inv.repo} 초대</Text>,
+            <>
+              <Button key={`acc-${inv.id}`} label="수락" onPress={() => answerInvite($, inv, true)} />
+              <Button key={`dec-${inv.id}`} label="거절" onPress={() => answerInvite($, inv, false)} />
+            </>,
+          ),
         )}
+        {row(
+          'team-h',
+          <Text bold>팀원</Text>,
+          fx.at ? (
+            <>
+              <Text dimColor>마지막 확인 {fx.at}</Text>
+              <Button key="refresh" label="↻" onPress={() => Promise.all([refreshRepo($), loadInvites($)])} />
+            </>
+          ) : (
+            <Button key="refresh" label="↻" onPress={() => Promise.all([refreshRepo($), loadInvites($)])} />
+          ),
+        )}
+        {fx.n > 0 &&
+          row('new', <Text>🆕 {fx.n}건 · {fx.by} · {fx.when} · {fx.where}</Text>, <Button key="pull" label="받기" onPress={() => pullRepo($)} />)}
         {fx.err ? <Text>{fx.err}</Text> : null}
-        {!fold.team &&
-          teamGroups.map(g => (
-            <Box key={g.title} flexDirection="column">
-              <Text dimColor>{g.title}</Text>
-              {g.members.map(m => (
-                <Text key={`${g.title}-${m.name}-${m.path}`}>
-                  {m.name} · {m.role} · {m.path}
-                </Text>
-              ))}
-            </Box>
-          ))}
-        {!fold.team && (
-          <Input
-            key="invite-id"
-            label="팀원 초대"
-            placeholder="친구 깃허브 아이디"
-            value={invDraft}
-            onInput={v => update($, inviteDraft, () => v)}
-            onSubmit={v => {
-              if (checkInviteId(v) || !v.trim()) return
-              void update($, inviteDraft, () => '')
-              return $.prompt.submit({ text: `/git invite ${v.trim()}` })
-            }}
-          />
-        )}
+        {teamGroups.flatMap(g => [
+          ...(teamGroups.length > 1 ? [<Text key={`g-${g.title}`} dimColor>{g.title}</Text>] : []),
+          ...g.members.map(m => (
+            <Text key={`${g.title}-${m.name}-${m.path}`}>
+              {m.name} · {m.role} · {m.path}
+            </Text>
+          )),
+        ])}
+        <Input
+          key="invite-id"
+          label="팀원 초대"
+          placeholder="친구 깃허브 아이디"
+          value={invDraft}
+          onInput={v => update($, inviteDraft, () => v)}
+          onSubmit={v => {
+            if (checkInviteId(v) || !v.trim()) return
+            void update($, inviteDraft, () => '')
+            void say1($, `↗ ${v.trim()} 초대를 채팅으로 보냈어요`)
+            return $.prompt.submit({ text: `/git invite ${v.trim()}` })
+          }}
+        />
         {inviteErr ? <Text>{inviteErr}</Text> : null}
-        <Box flexDirection="row" gap={1}>
-          <Text bold>폴더</Text>
-          <Text dimColor>{D.REPOS[0]?.name}</Text>
-          <Button key="fold-folder" label={fold.folder ? '▼' : '▲'} onPress={toggleFold('folder')} />
-        </Box>
-        {!fold.folder &&
-          D.ENTRIES.map(en => (
-            <Box key={en.name} flexDirection="row" gap={1}>
-              <Text>
-                {en.isDir ? '▸ ' : '  '}
-                {en.name}
-                {changedTop.has(en.name) ? ' •' : ''}
-              </Text>
-              <Button
-                key={`get-${en.name}`}
-                label={en.isDir ? '↓ 폴더' : '↓ 받기'}
-                onPress={say(
-                  `깃허브 ${D.ACCOUNT}/${D.REPO}의 ${en.name}${en.isDir ? ' 폴더 가져와줘' : ' 파일 받아줘'}`,
-                )}
-              />
-            </Box>
-          ))}
+        {row('folder-h', <><Text bold>폴더</Text><Text dimColor>{repoFull}</Text></>)}
+        {D.ENTRIES.map(en =>
+          row(
+            `en-${en.name}`,
+            <Text>
+              {en.isDir ? '▸ ' : '  '}
+              {en.name}
+              {changedTop.has(en.name) ? ' •' : ''}
+            </Text>,
+            <Button key={`get-${en.name}`} label="↓ 받기" onPress={() => getEntry($, repoFull, en.name)} />,
+          ),
+        )}
       </Box>
     )
 
@@ -731,11 +789,8 @@ export const register: Register = on_ => {
 
     const skillsView = (
       <Box flexDirection="column">
-        <Box flexDirection="row" gap={1}>
-          <Text bold>사용할 스킬</Text>
-          <Button key="fold-skills" label={fold.skills ? '▼' : '▲'} onPress={toggleFold('skills')} />
-        </Box>
-        {!fold.skills && (
+        {row('skills-h', <Text bold>사용할 스킬</Text>)}
+        {(
           <Box flexDirection="column">
             <Input
               key="skill-query"
@@ -749,10 +804,10 @@ export const register: Register = on_ => {
               <Box flexDirection="column">
                 {skillRows}
                 <Box flexDirection="row" gap={1}>
-                  <Button key="apply" label="적용 ↗" onPress={() => $.prompt.submit({
+                  <Button key="apply" label="적용 ↗" onPress={() => void say1($, '↗ 스킬 설정을 채팅으로 보냈어요 (이 프로젝트에 기록)').then(() => $.prompt.submit({
                     text: `이 프로젝트 스킬 설정 적용 — 켜기: ${Object.keys(D.INFO).filter(n => flags[n] && inst[n]).join(', ') || '없음'} / 끄기: ${Object.keys(D.INFO).filter(n => !flags[n] && inst[n]).join(', ') || '없음'}`,
-                  })} />
-                  <Button key="more" label="더보기…" onPress={say('스킬 더 찾아줘 (내 계정·깃허브 skillbox·공개 스킬에서 검색)')} />
+                  }))} />
+                  <Button key="more" label="더보기 ↗" onPress={() => void say1($, '↗ 스킬 찾기를 채팅으로 보냈어요').then(say('스킬 더 찾아줘 (내 계정·깃허브 skillbox·공개 스킬에서 검색)'))} />
                 </Box>
               </Box>
             </Box>
@@ -766,17 +821,19 @@ export const register: Register = on_ => {
     const targetFull = target ? `${D.ACCOUNT}/${target}` : si.origin
     const saveView = (
       <Box flexDirection="column">
-        <Box flexDirection="row" gap={1}>
-          <Button
-            key="commit"
-            label="커밋"
-            onPress={() => (cOpen ? doCommit($, cMsg) : update($, commitOpen, () => true))}
-          />
-          <Button key="push" label="푸시" onPress={() => doPush($, targetFull)} />
-          <Text dimColor>
-            마지막 커밋 {si.lastCommit || '없음'} · 마지막 푸시 {si.lastPush || '없음'}
-          </Text>
-        </Box>
+        {row(
+          'save-h',
+          <>
+            <Text bold>저장</Text>
+            <Text dimColor>
+              마지막 커밋 {si.lastCommit || '없음'} · 마지막 푸시 {si.lastPush || '없음'}
+            </Text>
+          </>,
+          <>
+            <Button key="commit" label="커밋" onPress={() => (cOpen ? doCommit($, cMsg) : update($, commitOpen, () => true))} />
+            <Button key="push" label="푸시" onPress={() => doPush($, targetFull)} />
+          </>,
+        )}
         {cOpen && (
           <Box flexDirection="row" gap={1}>
             <Input
@@ -791,15 +848,18 @@ export const register: Register = on_ => {
             <Button key="commit-cancel" label="취소" onPress={() => update($, commitOpen, () => false)} />
           </Box>
         )}
-        <Box flexDirection="row" gap={1}>
-          <Text>저장소</Text>
-          <Text bold>{targetFull || '없음'}</Text>
+        {row(
+          'repo-h',
+          <>
+            <Text bold>저장소</Text>
+            <Text>{targetFull || '없음'}</Text>
+          </>,
           <Button
             key="vis-toggle"
             label={vis === 'public' ? '○ 프라이빗 · ● 퍼블릭' : '● 프라이빗 · ○ 퍼블릭'}
             onPress={() => update($, visibility, v => (v === 'public' ? 'private' : 'public') as Visibility)}
-          />
-        </Box>
+          />,
+        )}
         <Box flexDirection="row" gap={1}>
           {repoList.filter(r => r.visibility === vis).map(r => (
             <Button
@@ -828,10 +888,14 @@ export const register: Register = on_ => {
             <Button key="id-cancel" label="취소" onPress={() => update($, idEdit, () => false)} />
           </Box>
         ) : (
-          <Box flexDirection="row" gap={1}>
-            <Text dimColor>
-              커밋 이름 {si.name || '없음'} · 이메일 {si.email || '없음'}
-            </Text>
+          row(
+            'id-h',
+            <>
+              <Text bold>커밋 이름</Text>
+              <Text dimColor>
+                {si.name || '없음'} · {si.email || '없음'}
+              </Text>
+            </>,
             <Button
               key="id-edit"
               label="수정"
@@ -840,21 +904,9 @@ export const register: Register = on_ => {
                 await update($, emailDraft, () => si.email)
                 await update($, idEdit, () => true)
               }}
-            />
-          </Box>
+            />,
+          )
         )}
-      </Box>
-    )
-
-    // 안내 4줄 (BRIEF D) — 메인 대화에서만 보인다
-    const guide = (
-      <Box flexDirection="column">
-        {GUIDE.map(line => (
-          <Text key={line} dimColor>{line}</Text>
-        ))}
-        {D.errors.map(line => (
-          <Text key={`err-${line}`}>{line}</Text>
-        ))}
       </Box>
     )
 
@@ -866,7 +918,13 @@ export const register: Register = on_ => {
           : saveView
 
     // 결과 한 줄: "✓ 푸시 완료 23:50" / "⚠️ 오류 → 해결"
-    const resultLine = res || msg ? <Text>{res || msg}</Text> : null
+    const resultLine =
+      res || msg || D.errors.length ? (
+        <Box flexDirection="column">
+          {res || msg ? <Text>{res || msg}</Text> : null}
+          {D.errors.map(line => <Text key={`err-${line}`}>{line}</Text>)}
+        </Box>
+      ) : null
 
     if (isCollapsed) {
       return (
@@ -881,7 +939,6 @@ export const register: Register = on_ => {
       <Box flexDirection="column" borderStyle="round" paddingX={1}>
         {head}
         {body}
-        {current === 'team' && guide}
         {resultLine}
       </Box>
     )
