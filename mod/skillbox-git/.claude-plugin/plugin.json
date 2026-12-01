@@ -1,6 +1,6 @@
 {
   "name": "skillbox-git",
-  "version": "0.13.0",
+  "version": "0.14.0",
   "description": "skillbox git 모드 + git 스킬: 팀원·폴더·사용할 스킬 패널과 작업 저장(커밋·푸시) 탭",
   "types": "./types/index.d.ts"
 }

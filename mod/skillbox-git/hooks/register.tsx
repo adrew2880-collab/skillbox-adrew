@@ -7,7 +7,7 @@ const PLUGIN = 'skillbox-git'
 const PANE = 'skillbox-git'
 const ACCOUNT = 'adrew2880-collab'
 const REPO = 'skillbox-adrew'
-const VERSION = '0.13.0'
+const VERSION = '0.14.0'
 
 const tab = atom({ plugin: 'skillbox-git', key: 'tab' } as const, 'team' as Tab, {
   shape: 'tab-1',
@@ -657,13 +657,15 @@ export const register: Register = on_ => {
       await say1($, `✓ 프리셋 "${k}" 골랐어요 (적용을 누르면 기록)`)
     }
 
+    // 좁으면(글자 칸 70 미만) 탭 이름을 줄인다
+    const narrow = (e.props.bodyColumns ?? 80) < 70
     const tabButton = (t: Tab, label: string) => (
       <Button key={`tab-${t}`} label={current === t ? `[${label}]` : label} onPress={setTab(t)} />
     )
     // 한 줄: 왼쪽 내용은 늘어나고 버튼은 오른쪽 끝
     const row = (key: string, left: RenderChildren, right?: RenderChildren) => (
-      <Box key={key} flexDirection="row" gap={1}>
-        <Box flexDirection="row" gap={1} flexGrow={1}>{left}</Box>
+      <Box key={key} flexDirection="row" gap={1} alignItems="center">
+        <Box flexDirection="row" gap={1} flexGrow={1} flexShrink={1} alignItems="center">{left}</Box>
         {right}
       </Box>
     )
@@ -671,12 +673,12 @@ export const register: Register = on_ => {
     // 탭 버튼 한 줄 + 오른쪽 접기/펼치기. 접으면 이 줄만 남는다.
     const head = row(
       'head',
-      <>
-        <Text bold>skillbox git</Text>
-        {tabButton('team', '팀원·폴더')}
-        {tabButton('skills', '사용할 스킬')}
+      <Box flexDirection="row" gap={1} alignItems="center">
+        {narrow ? null : <Text bold>skillbox git</Text>}
+        {tabButton('team', narrow ? '팀원' : '팀원·폴더')}
+        {tabButton('skills', narrow ? '스킬' : '사용할 스킬')}
         {tabButton('save', '저장')}
-      </>,
+      </Box>,
       <Button key="collapse" label={isCollapsed ? '▼ 펼치기' : '▲ 접기'} onPress={() => update($, collapsed, c => !c)} />,
     )
 
@@ -686,26 +688,37 @@ export const register: Register = on_ => {
       : D.TEAM
     const inviteErr = checkInviteId(invDraft)
     const repoFull = `${D.ACCOUNT}/${D.REPO}`
+    const sendInvite = async (v: string) => {
+      const err = checkInviteId(v)
+      if (err || !v.trim()) return say1($, err || '⚠️ 깃허브 아이디를 넣어 주세요 → 친구 깃허브 아이디')
+      await update($, inviteDraft, () => '')
+      await say1($, `↗ ${v.trim()} 초대를 채팅으로 보냈어요`)
+      return $.prompt.submit({ text: `/git invite ${v.trim()}` })
+    }
+    // 폴더 목록은 기본 5줄, 나머지는 "+N개 더"로 펼침
+    const allEntries = D.ENTRIES
+    const showAll = !!fold.entriesAll
+    const shownEntries = showAll ? allEntries : allEntries.slice(0, 5)
     const teamView = (
       <Box flexDirection="column">
         {invList.map(inv =>
           row(
             `inv-${inv.id}`,
             <Text>📨 {inv.from}/{inv.repo.split('/')[1] ?? inv.repo} 초대</Text>,
-            <>
+            <Box flexDirection="row" gap={1} alignItems="center">
               <Button key={`acc-${inv.id}`} label="수락" onPress={() => answerInvite($, inv, true)} />
               <Button key={`dec-${inv.id}`} label="거절" onPress={() => answerInvite($, inv, false)} />
-            </>,
+            </Box>,
           ),
         )}
         {row(
           'team-h',
           <Text bold>팀원</Text>,
           fx.at ? (
-            <>
+            <Box flexDirection="row" gap={1} alignItems="center">
               <Text dimColor>마지막 확인 {fx.at}</Text>
               <Button key="refresh" label="↻" onPress={() => Promise.all([refreshRepo($), loadInvites($)])} />
-            </>
+            </Box>
           ) : (
             <Button key="refresh" label="↻" onPress={() => Promise.all([refreshRepo($), loadInvites($)])} />
           ),
@@ -721,22 +734,21 @@ export const register: Register = on_ => {
             </Text>
           )),
         ])}
-        <Input
-          key="invite-id"
-          label="팀원 초대"
-          placeholder="친구 깃허브 아이디"
-          value={invDraft}
-          onInput={v => update($, inviteDraft, () => v)}
-          onSubmit={v => {
-            if (checkInviteId(v) || !v.trim()) return
-            void update($, inviteDraft, () => '')
-            void say1($, `↗ ${v.trim()} 초대를 채팅으로 보냈어요`)
-            return $.prompt.submit({ text: `/git invite ${v.trim()}` })
-          }}
-        />
+        {row(
+          'invite',
+          <Input
+            key="invite-id"
+            label="팀원 초대"
+            placeholder="친구 깃허브 아이디"
+            value={invDraft}
+            onInput={v => update($, inviteDraft, () => v)}
+            onSubmit={v => sendInvite(v)}
+          />,
+          <Button key="invite-go" label="초대" onPress={() => sendInvite(invDraft)} />,
+        )}
         {inviteErr ? <Text>{inviteErr}</Text> : null}
-        {row('folder-h', <><Text bold>폴더</Text><Text dimColor>{repoFull}</Text></>)}
-        {D.ENTRIES.map(en =>
+        {row('folder-h', <Box flexDirection="row" gap={1} alignItems="center"><Text bold>폴더</Text><Text dimColor>{repoFull}</Text></Box>)}
+        {shownEntries.map(en =>
           row(
             `en-${en.name}`,
             <Text>
@@ -744,8 +756,15 @@ export const register: Register = on_ => {
               {en.name}
               {changedTop.has(en.name) ? ' •' : ''}
             </Text>,
-            <Button key={`get-${en.name}`} label="↓ 받기" onPress={() => getEntry($, repoFull, en.name)} />,
+            <Button key={`get-${en.name}`} label="↓" onPress={() => getEntry($, repoFull, en.name)} />,
           ),
+        )}
+        {allEntries.length > 5 && (
+          <Button
+            key="entries-more"
+            label={showAll ? '접기' : `+${allEntries.length - 5}개 더`}
+            onPress={() => update($, folded, f => ({ ...f, entriesAll: !f.entriesAll }))}
+          />
         )}
       </Box>
     )
@@ -764,7 +783,7 @@ export const register: Register = on_ => {
       .filter(n => !q || n.includes(q.toLowerCase()) || (D.INFO[n] ?? "").includes(q))
       .map(n => (
         <Box key={`sk-${n}`} flexDirection="column">
-          <Box flexDirection="row" gap={1}>
+          <Box flexDirection="row" gap={1} alignItems="center">
             {inst[n] ? (
               <Button
                 key={`sw-${n}`}
@@ -799,11 +818,11 @@ export const register: Register = on_ => {
               onInput={v => update($, query, () => v)}
               onSubmit={() => undefined}
             />
-            <Box flexDirection="row" gap={1}>
+            <Box flexDirection="row" gap={1} alignItems="center">
               {presetList}
               <Box flexDirection="column">
                 {skillRows}
-                <Box flexDirection="row" gap={1}>
+                <Box flexDirection="row" gap={1} alignItems="center">
                   <Button key="apply" label="적용 ↗" onPress={() => void say1($, '↗ 스킬 설정을 채팅으로 보냈어요 (이 프로젝트에 기록)').then(() => $.prompt.submit({
                     text: `이 프로젝트 스킬 설정 적용 — 켜기: ${Object.keys(D.INFO).filter(n => flags[n] && inst[n]).join(', ') || '없음'} / 끄기: ${Object.keys(D.INFO).filter(n => !flags[n] && inst[n]).join(', ') || '없음'}`,
                   }))} />
@@ -823,19 +842,19 @@ export const register: Register = on_ => {
       <Box flexDirection="column">
         {row(
           'save-h',
-          <>
+          <Box flexDirection="row" gap={1} alignItems="center">
             <Text bold>저장</Text>
             <Text dimColor>
               마지막 커밋 {si.lastCommit || '없음'} · 마지막 푸시 {si.lastPush || '없음'}
             </Text>
-          </>,
-          <>
+          </Box>,
+          <Box flexDirection="row" gap={1} alignItems="center">
             <Button key="commit" label="커밋" onPress={() => (cOpen ? doCommit($, cMsg) : update($, commitOpen, () => true))} />
             <Button key="push" label="푸시" onPress={() => doPush($, targetFull)} />
-          </>,
+          </Box>,
         )}
         {cOpen && (
-          <Box flexDirection="row" gap={1}>
+          <Box flexDirection="row" gap={1} alignItems="center">
             <Input
               key="commit-msg"
               label="커밋 메시지"
@@ -850,17 +869,17 @@ export const register: Register = on_ => {
         )}
         {row(
           'repo-h',
-          <>
+          <Box flexDirection="row" gap={1} alignItems="center">
             <Text bold>저장소</Text>
             <Text>{targetFull || '없음'}</Text>
-          </>,
+          </Box>,
           <Button
             key="vis-toggle"
             label={vis === 'public' ? '○ 프라이빗 · ● 퍼블릭' : '● 프라이빗 · ○ 퍼블릭'}
             onPress={() => update($, visibility, v => (v === 'public' ? 'private' : 'public') as Visibility)}
           />,
         )}
-        <Box flexDirection="row" gap={1}>
+        <Box flexDirection="row" gap={1} alignItems="center">
           {repoList.filter(r => r.visibility === vis).map(r => (
             <Button
               key={`repo-${r.name}`}
@@ -881,7 +900,7 @@ export const register: Register = on_ => {
           onSubmit={v => createRepo($, v, vis)}
         />
         {editing ? (
-          <Box flexDirection="row" gap={1}>
+          <Box flexDirection="row" gap={1} alignItems="center">
             <Input key="id-name" label="이름" value={nDraft} onInput={v => update($, nameDraft, () => v)} onSubmit={() => setIdentity($, nDraft, eDraft)} />
             <Input key="id-email" label="이메일" value={eDraft} onInput={v => update($, emailDraft, () => v)} onSubmit={() => setIdentity($, nDraft, eDraft)} />
             <Button key="id-save" label="저장" onPress={() => setIdentity($, nDraft, eDraft)} />
@@ -890,12 +909,12 @@ export const register: Register = on_ => {
         ) : (
           row(
             'id-h',
-            <>
+            <Box flexDirection="row" gap={1} alignItems="center">
               <Text bold>커밋 이름</Text>
               <Text dimColor>
                 {si.name || '없음'} · {si.email || '없음'}
               </Text>
-            </>,
+            </Box>,
             <Button
               key="id-edit"
               label="수정"
