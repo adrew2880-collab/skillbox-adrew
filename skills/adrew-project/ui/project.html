@@ -51,6 +51,7 @@ html.noti .ti-message::before{content:"💬"}html.noti .ti-x::before{content:"�
 .sbp .mi:hover{background:var(--fill-ghost-hover)}
 .sbp .mi .ago{margin-left:auto;color:var(--text-muted)}
 .sbp .mi.hint{color:var(--text-muted);cursor:default;white-space:normal;padding:3px 6px}
+.sbp .mi.ctx{color:var(--text-danger);margin-left:14px;border:0.5px solid var(--border-strong);background:var(--bg-tint-red)}
 .sbp .mi.hint:hover{background:none}
 .sbp .delrow{justify-content:flex-end}
 .sbp .allck{display:flex;align-items:center;gap:5px;cursor:pointer;margin-right:auto;animation:sbpin .25s ease}
@@ -208,7 +209,7 @@ function build(){
 function newId(){return 'n'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
 var recent=(DATA.recent||[]).slice();
 // 화면 상태는 다시 그려도 유지 (창은 저장할 때마다 새로 그린다)
-var S={sel:null,del:false,chk:{},col:{},fold:false,newp:false,vis:'private',mates:{},take:null};
+var S={ctx:null,sel:null,del:false,chk:{},col:{},fold:false,newp:false,vis:'private',mates:{},take:null};
 try{var ss=JSON.parse(sessionStorage.getItem('sbp:'+DATA.cur+(DATA.big?':big':''))||'{}');S.sel=ss.sel||null;S.col=ss.col||{};S.fold=!!ss.fold;S.scroll=ss.scroll}catch(e){}
 function keep(){try{var b=$('board');sessionStorage.setItem('sbp:'+DATA.cur+(DATA.big?':big':''),JSON.stringify({sel:N[S.sel]&&!N[S.sel].pending?S.sel:null,col:S.col,fold:S.fold,scroll:b?[b.scrollLeft,b.scrollTop,b.dataset.x0,b.dataset.y0]:null}))}catch(e){}}
 build();
@@ -322,7 +323,9 @@ function renderHeader(){
   var pb=$('projbtn');
   pb.innerHTML=DATA.cur?'<i class="ti ti-chevron-down" aria-hidden="true"></i>📁 <span class="nm">'+esc(DATA.cur)+'</span><span class="vis '+esc(DATA.vis)+'">'+VIS[DATA.vis]+'</span>':'<i class="ti ti-chevron-down" aria-hidden="true"></i><span class="nm">프로젝트 고르기</span>';
   var ps=DATA.projects||[];
-  $('projmenu').innerHTML=ps.map(function(x){return '<div class="mi" data-proj="'+esc(x.owner+'/'+x.name)+'">📁 '+esc(x.name)+(x.owner!==ME?' <span class="mt">· '+esc(x.owner)+'</span>':'')+'<span class="ago"><span class="vis '+esc(x.vis)+'">'+VIS[x.vis]+'</span></span></div>'}).join('')+
+  $('projmenu').innerHTML=ps.map(function(x){var f=x.owner+'/'+x.name;return '<div class="mi" data-proj="'+esc(f)+'">📁 '+esc(x.name)+(x.owner!==ME?' <span class="mt">· '+esc(x.owner)+'</span>':'')+'<span class="ago"><span class="vis '+esc(x.vis)+'">'+VIS[x.vis]+'</span></span></div>'+
+    (S.ctx===f?'<div class="mi ctx" data-hide="'+esc(f)+'"><i class="ti ti-trash" aria-hidden="true"></i>목록에서 삭제 <span class="mt">(폴더·저장소는 그대로)</span></div>':'')}).join('')+
+    '<div class="mi hint">우클릭하면 목록에서 뺄 수 있어요</div>'+
     '<div class="mi hint" style="display:flex;gap:4px"><input type="text" id="sbp-other" placeholder="다른 사람 저장소: 아이디/이름"><button data-a="openother">열기</button></div>';
   $('path').textContent=DATA.cur?(DATA.path||''):'';
   $('path').title=DATA.path||'';
@@ -482,6 +485,11 @@ ROOT.addEventListener('click',function(e){
   var a=t.closest('[data-a]');a=a&&a.dataset.a;
   if(a==='projmenu'){$('addmenu').classList.remove('open');$('projmenu').classList.toggle('open');return}
   if(a==='addmenu'){$('projmenu').classList.remove('open');$('addmenu').classList.toggle('open');return}
+  var hd=t.closest('[data-hide]');
+  if(hd){var hf=hd.dataset.hide;S.ctx=null;closeMenus();
+    if(!send('/project hide '+hf)){DATA.projects=(DATA.projects||[]).filter(function(x){return x.owner+'/'+x.name!==hf});
+      if(DATA.owner+'/'+DATA.cur===hf){DATA.cur='';N={}}render();say(hf.split('/')[1]+'을(를) 프로젝트 목록에서 뺐어요','ok')}
+    return}
   var pj=t.closest('[data-proj]');
   if(pj){closeMenus();openProject(pj.dataset.proj);return}
   if(a==='openother'){var v=($('other').value||'').trim();if(!/^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/.test(v))return warn('형식이 달라요','아이디/저장소이름 으로 넣어 주세요');closeMenus();openProject(v);return}
@@ -536,6 +544,12 @@ ROOT.addEventListener('click',function(e){
       (DATA.projects=DATA.projects||[]).push({name:v2,owner:ME,vis:S.vis});DATA.cur=v2;DATA.vis=S.vis;DATA.tree={};DATA.pending=[];S.newp=false;build();render();say('깃허브에 '+v2+' ('+VIS[S.vis]+') 저장소를 만들었어요','ok');
     }
     return}
+});
+// 프로젝트 목록 우클릭 → ‘목록에서 삭제’
+ROOT.addEventListener('contextmenu',function(e){
+  var pj=e.target.closest('[data-proj]');
+  if(!pj)return;
+  e.preventDefault();S.ctx=S.ctx===pj.dataset.proj?null:pj.dataset.proj;renderHeader();$('projmenu').classList.add('open');
 });
 ROOT.addEventListener('keydown',function(e){if(e.key==='Enter'&&e.target.id==='sbp-nn'){e.preventDefault();ROOT.querySelector('[data-a=newgo]').click()}});
 function openProject(full){

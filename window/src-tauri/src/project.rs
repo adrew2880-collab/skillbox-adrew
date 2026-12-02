@@ -43,7 +43,7 @@ fn tree_file(root: &Path) -> PathBuf {
 }
 /// 창 도장(stamp)에 넣을 파일들
 pub fn stamp_files() -> Vec<PathBuf> {
-    let mut v = vec![reg_path(), local_path(), sessions_path()];
+    let mut v = vec![reg_path(), local_path(), sessions_path(), ext_dir().join("ui").join("project.html")];
     if let Some((_, root, _)) = cur_entry() {
         v.push(tree_file(&root));
     }
@@ -270,9 +270,14 @@ pub fn load_project(big: bool) -> Value {
     let d = read_json(&data_path());
     // 프로젝트 목록: 여기서 열었던 것 + 내 저장소
     let mut projects: Vec<Value> = Vec::new();
-    let mut seen: HashSet<String> = HashSet::new();
+    // 목록에서 지운 프로젝트는 빼고 보여 준다 (폴더·저장소는 그대로)
+    let mut seen: HashSet<String> = reg["hidden"].as_array().cloned().unwrap_or_default().iter()
+        .filter_map(|x| x.as_str().map(|s| s.to_lowercase())).collect();
     if let Some(m) = reg["list"].as_object() {
         for (full, e) in m {
+            if seen.contains(&full.to_lowercase()) {
+                continue;
+            }
             let (o, n) = split_full(full);
             seen.insert(full.to_lowercase());
             projects.push(json!({"name": n, "owner": o, "vis": e["vis"].as_str().unwrap_or("private")}));
@@ -413,6 +418,9 @@ pub fn do_open(full: &str) -> R {
     }
     reg["list"][full] = json!({"path": root.to_string_lossy(), "vis": vis});
     reg["cur"] = json!(full);
+    if let Some(h) = reg["hidden"].as_array_mut() {
+        h.retain(|x| !x.as_str().map(|s| s.eq_ignore_ascii_case(full)).unwrap_or(false));
+    }
     write_json(&reg_path(), &reg);
     // 프로젝트가 바뀌면 대기 칸은 비운다 (세션은 ‘새 세션으로 추가’ 목록으로 돌아감)
     set_pending(full, &[]);
@@ -589,6 +597,55 @@ pub fn do_save(base: &str, msg: &str, payload: &str) -> R {
         (true, format!("{label} · 깃허브 반영 {}", now()), true)
     } else {
         (false, format!("커밋은 했는데 푸시 실패: {} → ↻ 후 다시", first_line(&ps.err)), true)
+    }
+}
+
+/// 프로젝트 목록에서 빼기 (PC 폴더와 깃허브 저장소는 지우지 않는다)
+pub fn do_hide(full: &str) -> R {
+    let (_, name) = split_full(full);
+    let mut reg = read_json(&reg_path());
+    if !reg.is_object() {
+        reg = json!({});
+    }
+    let mut path = String::new();
+    if let Some(m) = reg["list"].as_object_mut() {
+        if let Some(k) = m.keys().find(|k| k.eq_ignore_ascii_case(full)).cloned() {
+            path = m[k.as_str()]["path"].as_str().unwrap_or("").to_string();
+            m.remove(&k);
+        }
+    }
+    if reg["cur"].as_str().map(|c| c.eq_ignore_ascii_case(full)).unwrap_or(false) {
+        reg.as_object_mut().unwrap().remove("cur");
+        set_pending("", &[]);
+    }
+    if !reg["hidden"].is_array() {
+        reg["hidden"] = json!([]);
+    }
+    let h = reg["hidden"].as_array_mut().unwrap();
+    if !h.iter().any(|x| x.as_str().map(|s| s.eq_ignore_ascii_case(full)).unwrap_or(false)) {
+        h.push(json!(full));
+    }
+    write_json(&reg_path(), &reg);
+    let keep = if path.is_empty() { String::new() } else { format!(" · 폴더는 그대로 ({path})") };
+    (true, format!("{name}을(를) 프로젝트 목록에서 뺐어요{keep}"), true)
+}
+
+/// 창이 켜질 때 한 번: 깃허브의 adrew-project 스킬이 바뀌었으면 받아서 바꾼다
+pub fn auto_update_ext() {
+    if !ext_installed() {
+        return;
+    }
+    let api = format!("repos/{SKILL_REPO}/contents/skills/adrew-project");
+    let o = run(&home(), "gh", &["api", &api, "-q", "[.[].sha]|join(\",\")"]);
+    if !o.ok || o.out.is_empty() {
+        return;
+    }
+    let mark = ext_dir().join(".sha");
+    if fs::read_to_string(&mark).map(|s| s.trim() == o.out.trim()).unwrap_or(false) {
+        return;
+    }
+    if sparse_copy(SKILL_REPO, "skills/adrew-project", &ext_dir()).is_ok() {
+        let _ = fs::write(mark, o.out.trim());
     }
 }
 

@@ -183,6 +183,13 @@ fn load_data(view: String) -> Value {
     if view.starts_with("project") {
         return project::load_project(view == "project-big");
     }
+    if view == "main" {
+        // adrew-project 스킬 자동 업데이트 (창이 켜질 때 한 번, 뒤에서)
+        static ONCE: std::sync::Once = std::sync::Once::new();
+        ONCE.call_once(|| {
+            std::thread::spawn(project::auto_update_ext);
+        });
+    }
     let d = read_json(&data_path());
     let acct = account();
     let proj = project();
@@ -903,6 +910,8 @@ fn handle_sync(text: String) -> Value {
         project::do_new(&m[1], &m[2], m.get(3).map(|x| x.as_str()).unwrap_or(""))
     } else if let Some(m) = c(r"^/project note (\S+)$") {
         project::do_note(&m[1])
+    } else if let Some(m) = c(r"^/project hide ([A-Za-z0-9-]+/[A-Za-z0-9._-]+)$") {
+        project::do_hide(&m[1])
     } else if t.starts_with("/project pull") {
         project::do_pull()
     } else if t.starts_with("/git refresh") {
