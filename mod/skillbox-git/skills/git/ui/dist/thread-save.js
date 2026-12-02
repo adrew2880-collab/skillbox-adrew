@@ -24,6 +24,12 @@ function mk(){var n=document.getElementById('nn').value.trim(),e=document.getEle
 // \uc9c0\uae08 \ud3f4\ub354\uc758 \uc800\uc7a5\uc18c\uac00 \ud37c\ube14\ub9ad\uc774\uba74 \uc2a4\uc704\uce58\ub3c4 \ud37c\ube14\ub9ad\uc5d0\uc11c \uc2dc\uc791
 if(vis==='public'){var s0=document.getElementById('sw');s0.classList.remove('on');s0.setAttribute('aria-checked','false');document.getElementById('lp').classList.add('act');document.getElementById('lr').classList.remove('act');}
 draw();drawChat();
+// \ud504\ub85c\uc81d\ud2b8 \uce78 \uc5f4\uae30\u00b7\ub2eb\uae30: adrew-project \uc2a4\ud0ac\uc774 \uc788\uace0 \ucc3d(\uc571)\uc5d0\uc11c \uc5f4\uc5c8\uc744 \ub54c\ub9cc \ubcf4\uc778\ub2e4
+if(DATA.projectExt){(function(){var host=document.getElementById('chatbox').parentNode,row=document.createElement('div'),b=document.createElement('button');row.style.cssText='display:flex;justify-content:flex-end;margin-top:8px;';
+function par(){try{return window.parent!==window?window.parent:null}catch(e){return null}}
+function lab(){var p=par(),on=p&&p.sbProjectOn&&p.sbProjectOn();b.innerHTML='<i class="ti ti-sitemap" aria-hidden="true"></i>\ud504\ub85c\uc81d\ud2b8 '+(on?'\u25c2':'\u25b8');b.style.borderColor=on?'var(--text-accent)':'';}
+b.onclick=function(){var p=par();if(p&&p.sbProject){p.sbProject();lab();}else sendPrompt('/project big');};
+lab();row.appendChild(b);host.appendChild(row);})();}
 
-typeof act==='function'&&(window.act=act);typeof draw==='function'&&(window.draw=draw);typeof drawChat==='function'&&(window.drawChat=drawChat);typeof esc==='function'&&(window.esc=esc);typeof flip==='function'&&(window.flip=flip);typeof mk==='function'&&(window.mk=mk);typeof pick==='function'&&(window.pick=pick);typeof pickChat==='function'&&(window.pickChat=pickChat);typeof toggle==='function'&&(window.toggle=toggle);typeof toggleChat==='function'&&(window.toggleChat=toggleChat);typeof toggleNew==='function'&&(window.toggleNew=toggleNew);
+typeof act==='function'&&(window.act=act);typeof draw==='function'&&(window.draw=draw);typeof drawChat==='function'&&(window.drawChat=drawChat);typeof esc==='function'&&(window.esc=esc);typeof flip==='function'&&(window.flip=flip);typeof lab==='function'&&(window.lab=lab);typeof mk==='function'&&(window.mk=mk);typeof par==='function'&&(window.par=par);typeof pick==='function'&&(window.pick=pick);typeof pickChat==='function'&&(window.pickChat=pickChat);typeof toggle==='function'&&(window.toggle=toggle);typeof toggleChat==='function'&&(window.toggleChat=toggleChat);typeof toggleNew==='function'&&(window.toggleNew=toggleNew);
 

@@ -1,0 +1,787 @@
+// 프로젝트 칸 (adrew-project 스킬): 세션 가계도와 세션별 md
+//
+// 저장소 안 구조
+//   .sessions/tree.json        가계도 (노드 id → 이름·부모·주인·세션 id·순서·카드 위치)
+//   .sessions/PROJECT.md       프로젝트 요약 (모든 세션이 읽음)
+//   .sessions/<헤드>.md         각 세션의 md는 "한 단계 위" 폴더에 저장된다
+//   .sessions/<헤드>/<작업>.md
+//   .sessions/<헤드>/<작업>/<세부 작업>.md
+// 세션은 내 폴더 + 위쪽 폴더들 안의 md만 읽는다 (훅이 대화에 넣어 줌).
+use super::*;
+use std::collections::{HashMap, HashSet};
+use std::hash::{Hash, Hasher};
+
+type R = (bool, String, bool);
+
+// ---------- 경로 ----------
+pub fn ext_dir() -> PathBuf {
+    home().join(".claude").join("skills").join("adrew-project")
+}
+pub fn ext_installed() -> bool {
+    ext_dir().join("SKILL.md").exists()
+}
+pub fn ext_html() -> String {
+    fs::read_to_string(ext_dir().join("ui").join("project.html")).unwrap_or_default()
+}
+fn reg_path() -> PathBuf {
+    sb().join("projects.json")
+}
+fn local_path() -> PathBuf {
+    sb().join("cache").join("project.json")
+}
+fn sessions_path() -> PathBuf {
+    sb().join("sessions.json")
+}
+fn injected_path() -> PathBuf {
+    sb().join("cache").join("injected.json")
+}
+fn stash_path(sid: &str) -> PathBuf {
+    sb().join("cache").join("unlinked").join(format!("{}.md", fname(sid)))
+}
+fn tree_file(root: &Path) -> PathBuf {
+    root.join(".sessions").join("tree.json")
+}
+/// 창 도장(stamp)에 넣을 파일들
+pub fn stamp_files() -> Vec<PathBuf> {
+    let mut v = vec![reg_path(), local_path(), sessions_path()];
+    if let Some((_, root, _)) = cur_entry() {
+        v.push(tree_file(&root));
+    }
+    v
+}
+
+fn hash_str(s: &str) -> String {
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    s.hash(&mut h);
+    format!("{:016x}", h.finish())
+}
+
+/// 지금 고른 프로젝트: (아이디/이름, 로컬 폴더, 공개 범위)
+fn cur_entry() -> Option<(String, PathBuf, String)> {
+    let reg = read_json(&reg_path());
+    let full = reg["cur"].as_str()?.to_string();
+    let e = reg["list"].get(full.as_str())?;
+    let p = PathBuf::from(e["path"].as_str()?);
+    Some((full.clone(), p, e["vis"].as_str().unwrap_or("private").to_string()))
+}
+fn split_full(full: &str) -> (String, String) {
+    let mut it = full.splitn(2, '/');
+    (it.next().unwrap_or("").to_string(), it.next().unwrap_or("").to_string())
+}
+
+// ---------- 가계도 ----------
+type Nodes = Map<String, Value>;
+
+fn read_tree(root: &Path) -> (Nodes, String) {
+    let raw = fs::read_to_string(tree_file(root)).unwrap_or_default();
+    let v: Value = serde_json::from_str(raw.trim_start_matches('\u{feff}')).unwrap_or_else(|_| json!({}));
+    (v["nodes"].as_object().cloned().unwrap_or_default(), hash_str(&raw))
+}
+/// 파일·폴더 이름으로 쓸 수 있게
+fn fname(name: &str) -> String {
+    let s: String = name
+        .chars()
+        .map(|c| if "\\/:*?\"<>|".contains(c) || c.is_control() { '_' } else { c })
+        .collect();
+    let s = s.trim().trim_end_matches('.').trim().to_string();
+    if s.is_empty() { "세션".into() } else { s }
+}
+fn parent_of(nodes: &Nodes, id: &str) -> String {
+    let p = nodes.get(id).and_then(|n| n["parent"].as_str()).unwrap_or("p");
+    if p == "p" || nodes.contains_key(p) { p.to_string() } else { "p".to_string() }
+}
+fn name_of(nodes: &Nodes, id: &str) -> String {
+    nodes.get(id).and_then(|n| n["name"].as_str()).unwrap_or("").to_string()
+}
+/// 노드의 폴더 (자식들의 md가 들어가는 곳)
+fn dir_of(nodes: &Nodes, id: &str, root: &Path) -> PathBuf {
+    let mut chain = Vec::new();
+    let mut cur = id.to_string();
+    while cur != "p" && chain.len() < 64 {
+        chain.push(fname(&name_of(nodes, &cur)));
+        cur = parent_of(nodes, &cur);
+    }
+    let mut p = root.join(".sessions");
+    for c in chain.iter().rev() {
+        p = p.join(c);
+    }
+    p
+}
+/// 노드의 md: 부모 폴더 안의 <이름>.md
+fn md_of(nodes: &Nodes, id: &str, root: &Path) -> PathBuf {
+    dir_of(nodes, &parent_of(nodes, id), root).join(format!("{}.md", fname(&name_of(nodes, id))))
+}
+fn kids(nodes: &Nodes, id: &str) -> Vec<String> {
+    let mut k: Vec<(i64, String)> = nodes
+        .iter()
+        .filter(|(cid, _)| parent_of(nodes, cid) == id)
+        .map(|(cid, n)| (n["ord"].as_i64().unwrap_or(0), cid.clone()))
+        .collect();
+    k.sort();
+    k.into_iter().map(|x| x.1).collect()
+}
+/// 위쪽 세션들 (헤드부터, 프로젝트 제외)
+fn ancestors(nodes: &Nodes, id: &str) -> Vec<String> {
+    let mut a = Vec::new();
+    let mut cur = parent_of(nodes, id);
+    while cur != "p" && a.len() < 64 {
+        a.push(cur.clone());
+        cur = parent_of(nodes, &cur);
+    }
+    a.reverse();
+    a
+}
+/// 형제끼리 이름이 겹치면 파일이 겹치므로 " (2)"를 붙인다
+fn uniq_names(nodes: &mut Nodes) {
+    let mut ids: Vec<String> = nodes.keys().cloned().collect();
+    ids.sort_by_key(|i| nodes[i.as_str()]["ord"].as_i64().unwrap_or(0));
+    let mut seen: HashSet<(String, String)> = HashSet::new();
+    for id in ids {
+        let par = parent_of(nodes, &id);
+        let base = name_of(nodes, &id);
+        let base = if base.trim().is_empty() { "세션".to_string() } else { base };
+        let mut nm = base.clone();
+        let mut k = 1;
+        while seen.contains(&(par.clone(), fname(&nm).to_lowercase())) {
+            k += 1;
+            nm = format!("{base} ({k})");
+        }
+        seen.insert((par.clone(), fname(&nm).to_lowercase()));
+        if let Some(n) = nodes.get_mut(&id) {
+            n["name"] = json!(nm);
+            n["parent"] = json!(par);
+        }
+    }
+}
+
+fn md_template(name: &str) -> String {
+    format!("# {name}\n\n## 요약\n- 아직 없음\n\n## 진행\n")
+}
+fn project_template(name: &str) -> String {
+    format!("# {name}\n\n## 요약\n- 프로젝트 목표를 여기에 적어요 (모든 세션이 이 칸을 읽어요)\n\n## 로드맵\n")
+}
+/// md의 "## 요약" 칸 (최대 5줄)
+fn summary(text: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut on = false;
+    for l in text.lines() {
+        let t = l.trim();
+        if t.starts_with("## ") {
+            if on {
+                break;
+            }
+            on = t.trim_start_matches("## ").trim().starts_with("요약");
+            continue;
+        }
+        if on && !t.is_empty() {
+            out.push(t.trim_start_matches(['-', '*', ' ']).to_string());
+            if out.len() >= 5 {
+                break;
+            }
+        }
+    }
+    out
+}
+fn read_summary(p: &Path) -> Vec<String> {
+    summary(&fs::read_to_string(p).unwrap_or_default())
+}
+fn ensure_sessions(root: &Path, name: &str) {
+    let s = root.join(".sessions");
+    let _ = fs::create_dir_all(&s);
+    if !s.join("PROJECT.md").exists() {
+        let _ = fs::write(s.join("PROJECT.md"), project_template(name));
+    }
+    if !tree_file(root).exists() {
+        write_json(&tree_file(root), &json!({"version": 1, "nodes": {}}));
+    }
+}
+fn remove_empty_dirs(dir: &Path, keep_root: bool) {
+    if let Ok(rd) = fs::read_dir(dir) {
+        for e in rd.flatten() {
+            if e.file_type().map(|t| t.is_dir()).unwrap_or(false) {
+                remove_empty_dirs(&e.path(), false);
+            }
+        }
+    }
+    if !keep_root {
+        let _ = fs::remove_dir(dir); // 비어 있을 때만 지워진다
+    }
+}
+
+// ---------- Claude Code 세션 기록 ----------
+fn short_when(at: &str) -> String {
+    let today = chrono::Local::now().format("%Y-%m-%d").to_string();
+    if at.starts_with(&today) {
+        format!("오늘 {}", at.get(11..16).unwrap_or(""))
+    } else {
+        at.get(5..10).unwrap_or("").to_string()
+    }
+}
+fn session_title(sid: &str, cwd: &str) -> String {
+    let enc = encode_path(Path::new(cwd)).to_lowercase();
+    if let Ok(rd) = fs::read_dir(home().join(".claude").join("projects")) {
+        for d in rd.flatten() {
+            if d.file_name().to_string_lossy().to_lowercase() == enc {
+                let p = d.path().join(format!("{sid}.jsonl"));
+                if p.exists() {
+                    return chat_title(&p);
+                }
+            }
+        }
+    }
+    String::new()
+}
+fn sessions() -> Vec<Value> {
+    read_json(&sessions_path())["list"].as_array().cloned().unwrap_or_default()
+}
+fn session_view(s: &Value) -> Value {
+    let sid = s["sid"].as_str().unwrap_or("");
+    let at = s["at"].as_str().unwrap_or("");
+    let mut t = session_title(sid, s["cwd"].as_str().unwrap_or(""));
+    if t.is_empty() {
+        t = format!("새 세션 {}", at.get(11..16).unwrap_or(""));
+    }
+    json!({"sid": sid, "name": t, "d": short_when(at)})
+}
+fn record_session(sid: &str, cwd: &str) {
+    edit_json(&sessions_path(), |m| {
+        let mut list = m.get("list").and_then(|v| v.as_array()).cloned().unwrap_or_default();
+        list.retain(|x| x["sid"] != sid);
+        list.insert(0, json!({"sid": sid, "cwd": cwd, "at": chrono::Local::now().format("%Y-%m-%dT%H:%M:%S").to_string()}));
+        list.truncate(40);
+        m.insert("list".into(), json!(list));
+    });
+}
+fn local_pending(full: &str) -> Vec<String> {
+    let l = read_json(&local_path());
+    if l["for"].as_str() != Some(full) {
+        return vec![];
+    }
+    l["pending"].as_array().cloned().unwrap_or_default().iter().filter_map(|x| x.as_str().map(String::from)).collect()
+}
+fn set_pending(full: &str, list: &[String]) {
+    write_json(&local_path(), &json!({"for": full, "pending": list}));
+}
+
+// ---------- 화면 데이터 ----------
+pub fn load_project(big: bool) -> Value {
+    let acct = account();
+    let reg = read_json(&reg_path());
+    let d = read_json(&data_path());
+    // 프로젝트 목록: 여기서 열었던 것 + 내 저장소
+    let mut projects: Vec<Value> = Vec::new();
+    let mut seen: HashSet<String> = HashSet::new();
+    if let Some(m) = reg["list"].as_object() {
+        for (full, e) in m {
+            let (o, n) = split_full(full);
+            seen.insert(full.to_lowercase());
+            projects.push(json!({"name": n, "owner": o, "vis": e["vis"].as_str().unwrap_or("private")}));
+        }
+    }
+    for r in d["repos"].as_array().cloned().unwrap_or_default() {
+        let n = r["n"].as_str().or_else(|| r.as_str()).unwrap_or("").to_string();
+        if n.is_empty() || acct.is_empty() || seen.contains(&format!("{acct}/{n}").to_lowercase()) {
+            continue;
+        }
+        projects.push(json!({"name": n, "owner": acct, "vis": r["v"].as_str().unwrap_or("private")}));
+    }
+    // 초대할 팀원 후보: 팀원 목록에서 나를 뺀 아이디
+    let mut mates: Vec<String> = Vec::new();
+    for g in d["team"].as_array().cloned().unwrap_or_default() {
+        for m in g["m"].as_array().cloned().unwrap_or_default() {
+            if let Some(n) = m["n"].as_str() {
+                if n != acct && !n.is_empty() && !mates.iter().any(|x| x == n) {
+                    mates.push(n.to_string());
+                }
+            }
+        }
+    }
+    let empty = json!({"account": acct, "big": big, "projects": projects.clone(), "cur": "", "mates": mates.clone(), "err": ""});
+    let Some((full, root, vis)) = cur_entry() else { return empty };
+    let (owner, name) = split_full(&full);
+    if !root.join(".git").exists() {
+        let mut e = empty;
+        e["err"] = json!(format!("{name} 폴더를 찾지 못했어요 → 프로젝트를 다시 고르면 받아요"));
+        return e;
+    }
+    let (nodes, base) = read_tree(&root);
+    let mut notes = Map::new();
+    notes.insert("p".into(), json!(read_summary(&root.join(".sessions").join("PROJECT.md"))));
+    for id in nodes.keys() {
+        notes.insert(id.clone(), json!(read_summary(&md_of(&nodes, id, &root))));
+    }
+    let in_tree: HashSet<String> = nodes.values().filter_map(|n| n["sid"].as_str().map(String::from)).collect();
+    let pend_ids = local_pending(&full);
+    let all = sessions();
+    let by_sid: HashMap<String, Value> = all.iter().map(|s| (s["sid"].as_str().unwrap_or("").to_string(), s.clone())).collect();
+    let pending: Vec<Value> = pend_ids
+        .iter()
+        .filter(|s| !in_tree.contains(*s))
+        .map(|s| by_sid.get(s).map(session_view).unwrap_or_else(|| json!({"sid": s, "name": "세션", "d": ""})))
+        .collect();
+    let recent: Vec<Value> = all
+        .iter()
+        .filter(|s| {
+            let sid = s["sid"].as_str().unwrap_or("");
+            !sid.is_empty() && !in_tree.contains(sid) && !pend_ids.iter().any(|p| p == sid)
+        })
+        .take(8)
+        .map(session_view)
+        .collect();
+    json!({
+        "account": acct, "big": big, "projects": projects, "mates": mates, "err": "",
+        "cur": name, "owner": owner, "vis": vis, "path": root.to_string_lossy(),
+        "base": base, "tree": nodes, "notes": notes, "pending": pending, "recent": recent
+    })
+}
+
+// ---------- 버튼 ----------
+fn git_in(root: &Path, args: &[&str]) -> Out {
+    run(root, "git", args)
+}
+fn has_upstream(root: &Path) -> bool {
+    git_in(root, &["rev-parse", "--abbrev-ref", "@{u}"]).ok
+}
+
+/// 프로젝트 열기: 이 PC에 없으면 받는다(~/skillbox-projects/<이름>)
+pub fn do_open(full: &str) -> R {
+    let (owner, name) = split_full(full);
+    let mut reg = read_json(&reg_path());
+    if !reg.is_object() {
+        reg = json!({});
+    }
+    if !reg["list"].is_object() {
+        reg["list"] = json!({});
+    }
+    // 이미 연 적이 있으면 그 폴더
+    let key = reg["list"].as_object().unwrap().keys().find(|k| k.eq_ignore_ascii_case(full)).cloned();
+    let mut path: Option<PathBuf> = key
+        .as_ref()
+        .and_then(|k| reg["list"][k.as_str()]["path"].as_str().map(PathBuf::from))
+        .filter(|p| p.join(".git").exists());
+    // 지금 Claude Code 폴더가 그 저장소면 그 폴더
+    if path.is_none() {
+        if let Some((o, r)) = origin() {
+            if o.eq_ignore_ascii_case(&owner) && r.eq_ignore_ascii_case(&name) {
+                path = Some(project());
+            }
+        }
+    }
+    let mut msg_extra = String::new();
+    if path.is_none() {
+        let base = home().join("skillbox-projects");
+        let _ = fs::create_dir_all(&base);
+        let mut dest = base.join(&name);
+        if dest.exists() && fs::read_dir(&dest).map(|mut r| r.next().is_some()).unwrap_or(false) {
+            let same = run(&dest, "git", &["remote", "get-url", "origin"]).out.to_lowercase().contains(&full.to_lowercase());
+            if !same {
+                dest = base.join(format!("{name}-{owner}"));
+            }
+        }
+        if !dest.join(".git").exists() {
+            let ds = dest.to_string_lossy().to_string();
+            let x = run(&base, "gh", &["repo", "clone", full, &ds]);
+            if !x.ok {
+                return (false, format!("{full} 받기 실패: {} → 아이디/이름과 초대 수락을 확인", first_line(&x.err)), false);
+            }
+            msg_extra = " · 이 PC에 받았어요".into();
+        }
+        path = Some(dest);
+    }
+    let root = path.unwrap();
+    if has_upstream(&root) {
+        let _ = git_in(&root, &["pull", "--ff-only", "--quiet"]);
+    }
+    ensure_sessions(&root, &name);
+    // 공개 범위: 전에 적어 둔 것 → 저장소 목록 → 깃허브에 물어보기
+    let mut vis = key.as_ref().and_then(|k| reg["list"][k.as_str()]["vis"].as_str().map(String::from)).unwrap_or_default();
+    if vis.is_empty() {
+        let d = read_json(&data_path());
+        vis = d["repos"].as_array().cloned().unwrap_or_default().iter()
+            .find(|r| r["n"].as_str().map(|n| n.eq_ignore_ascii_case(&name)).unwrap_or(false))
+            .and_then(|r| r["v"].as_str().map(String::from))
+            .unwrap_or_default();
+    }
+    if vis.is_empty() {
+        let v = run(&root, "gh", &["repo", "view", full, "--json", "visibility", "-q", ".visibility"]);
+        vis = if v.out.to_lowercase().contains("public") { "public".into() } else { "private".into() };
+    }
+    if let Some(k) = &key {
+        if k != full {
+            reg["list"].as_object_mut().unwrap().remove(k);
+        }
+    }
+    reg["list"][full] = json!({"path": root.to_string_lossy(), "vis": vis});
+    reg["cur"] = json!(full);
+    write_json(&reg_path(), &reg);
+    // 프로젝트가 바뀌면 대기 칸은 비운다 (세션은 ‘새 세션으로 추가’ 목록으로 돌아감)
+    set_pending(full, &[]);
+    (true, format!("{name} 프로젝트를 열었어요{msg_extra} · Code 탭 세션은 {} 에서 여세요", root.display()), true)
+}
+
+/// 새 프로젝트: 폴더 만들기 → 첫 커밋 → 깃허브 저장소 만들고 푸시 (친구 전용 = 프라이빗 + 초대)
+pub fn do_new(name: &str, vis: &str, mates: &str) -> R {
+    let acct = account();
+    if acct.is_empty() {
+        return (false, "깃허브 로그인이 필요해요 → PowerShell에서 gh auth login".into(), false);
+    }
+    let base = home().join("skillbox-projects");
+    let dest = base.join(name);
+    if dest.exists() && fs::read_dir(&dest).map(|mut r| r.next().is_some()).unwrap_or(false) {
+        return (false, format!("{} 폴더가 이미 있어요 → 다른 이름으로", dest.display()), false);
+    }
+    let _ = fs::create_dir_all(&dest);
+    ensure_sessions(&dest, name);
+    let _ = fs::write(dest.join("README.md"), format!("# {name}\n\n세션 가계도와 세션별 md는 `.sessions/`에 있어요 (adrew-project).\n"));
+    if !git_in(&dest, &["init", "-b", "main"]).ok && !git_in(&dest, &["init"]).ok {
+        return (false, "git 시작 실패 → Git 설치 확인".into(), false);
+    }
+    git_in(&dest, &["add", "-A"]);
+    let c = git_in(&dest, &["commit", "-m", &format!("프로젝트 시작: {name}")]);
+    if !c.ok {
+        return (false, format!("첫 커밋 실패: {} → 커밋 이름·이메일을 확인", first_line(&c.err)), false);
+    }
+    let flag = if vis == "public" { "--public" } else { "--private" };
+    let ds = dest.to_string_lossy().to_string();
+    let x = run(&dest, "gh", &["repo", "create", name, flag, "--source", &ds, "--remote", "origin", "--push"]);
+    if !x.ok {
+        return (false, format!("깃허브 저장소 만들기 실패: {}", first_line(&x.err)), false);
+    }
+    let mut invited = Vec::new();
+    let mut failed = Vec::new();
+    if vis == "friends" {
+        for m in mates.split(',').map(str::trim).filter(|m| !m.is_empty()) {
+            let p = format!("repos/{acct}/{name}/collaborators/{m}");
+            if run(&dest, "gh", &["api", "-X", "PUT", &p, "-f", "permission=push"]).ok {
+                invited.push(m.to_string());
+            } else {
+                failed.push(m.to_string());
+            }
+        }
+    }
+    let full = format!("{acct}/{name}");
+    let mut reg = read_json(&reg_path());
+    if !reg.is_object() {
+        reg = json!({});
+    }
+    if !reg["list"].is_object() {
+        reg["list"] = json!({});
+    }
+    reg["list"][full.as_str()] = json!({"path": ds, "vis": vis});
+    reg["cur"] = json!(full);
+    write_json(&reg_path(), &reg);
+    set_pending(&full, &[]);
+    refresh_repos();
+    let ko = match vis { "public" => "퍼블릭", "friends" => "친구 전용", _ => "프라이빗" };
+    let mut msg = format!("깃허브에 {name} ({ko}) 만들었어요");
+    if !invited.is_empty() {
+        msg += &format!(" · {} 초대", invited.join(", "));
+    }
+    if !failed.is_empty() {
+        msg += &format!(" · ⚠ {} 초대 실패 → 아이디 확인", failed.join(", "));
+    }
+    (failed.is_empty(), msg, true)
+}
+
+/// 가계도 저장: 받기 → 팀원이 먼저 바꿨는지 확인 → md 파일 옮기기 → 커밋·푸시
+pub fn do_save(base: &str, msg: &str, payload: &str) -> R {
+    let Some((full, root, _)) = cur_entry() else {
+        return (false, "프로젝트를 먼저 고르세요".into(), true);
+    };
+    if !root.join(".git").exists() {
+        return (false, format!("{} 폴더가 없어요 → 프로젝트를 다시 고르세요", root.display()), true);
+    }
+    let v: Value = match serde_json::from_str(payload) {
+        Ok(v) => v,
+        Err(e) => return (false, format!("저장 실패: {e}"), true),
+    };
+    let mut new_nodes: Nodes = v["nodes"].as_object().cloned().unwrap_or_default();
+    new_nodes.remove("p");
+    uniq_names(&mut new_nodes);
+    let in_tree: HashSet<String> = new_nodes.values().filter_map(|n| n["sid"].as_str().map(String::from)).collect();
+    let mut pending: Vec<String> = Vec::new();
+    for s in v["pending"].as_array().cloned().unwrap_or_default() {
+        if let Some(s) = s.as_str() {
+            if !in_tree.contains(s) && !pending.iter().any(|p| p == s) {
+                pending.push(s.to_string());
+            }
+        }
+    }
+    set_pending(&full, &pending);
+    let label = msg.trim_start_matches("가계도: ").to_string();
+
+    let (old_nodes, _) = read_tree(&root);
+    if Value::Object(old_nodes.clone()) == Value::Object(new_nodes.clone()) {
+        return (true, label, true); // 대기 칸만 바뀜: 깃허브는 그대로
+    }
+    let up = has_upstream(&root);
+    if up {
+        let p = git_in(&root, &["pull", "--ff-only", "--quiet"]);
+        if !p.ok {
+            return (false, format!("받기 실패: {} → 이 폴더의 변경을 커밋한 뒤 ↻", first_line(&p.err)), true);
+        }
+    }
+    let (old_nodes, h) = read_tree(&root);
+    if h != base {
+        return (false, "팀원이 가계도를 바꿨어요 → 새로 그렸어요, 한 번 더 해 주세요".into(), true);
+    }
+    let (_, pname) = split_full(&full);
+    ensure_sessions(&root, &pname);
+
+    // 지금 md 내용을 모두 읽어 둔다
+    let mut content: HashMap<String, String> = HashMap::new();
+    for id in old_nodes.keys() {
+        if let Ok(t) = fs::read_to_string(md_of(&old_nodes, id, &root)) {
+            content.insert(id.clone(), t);
+        }
+    }
+    // 대기 칸으로 간 세션의 md는 이 PC에 보관 (다시 연결하면 이어서 씀)
+    for (id, n) in &old_nodes {
+        if new_nodes.contains_key(id) {
+            continue;
+        }
+        if let (Some(sid), Some(t)) = (n["sid"].as_str(), content.get(id)) {
+            if pending.iter().any(|p| p == sid) {
+                let sp = stash_path(sid);
+                let _ = fs::create_dir_all(sp.parent().unwrap());
+                let _ = fs::write(sp, t);
+            }
+        }
+    }
+    let old_paths: HashMap<String, PathBuf> = old_nodes.keys().map(|id| (id.clone(), md_of(&old_nodes, id, &root))).collect();
+    let new_paths: HashMap<String, PathBuf> = new_nodes.keys().map(|id| (id.clone(), md_of(&new_nodes, id, &root))).collect();
+    if old_paths != new_paths {
+        for p in old_paths.values() {
+            let _ = fs::remove_file(p);
+        }
+        remove_empty_dirs(&root.join(".sessions"), true);
+        for (id, p) in &new_paths {
+            let sid = new_nodes[id.as_str()]["sid"].as_str().unwrap_or("").to_string();
+            let text = content.get(id).cloned().or_else(|| {
+                if sid.is_empty() {
+                    return None;
+                }
+                let sp = stash_path(&sid);
+                let t = fs::read_to_string(&sp).ok();
+                let _ = fs::remove_file(&sp);
+                t
+            });
+            let text = text.unwrap_or_else(|| md_template(&name_of(&new_nodes, id)));
+            if let Some(d) = p.parent() {
+                let _ = fs::create_dir_all(d);
+            }
+            if let Err(e) = fs::write(p, text) {
+                return (false, format!("md 쓰기 실패: {e}"), true);
+            }
+        }
+    }
+    write_json(&tree_file(&root), &json!({"version": 1, "nodes": new_nodes}));
+    git_in(&root, &["add", "-A", "--", ".sessions"]);
+    if git_in(&root, &["diff", "--cached", "--quiet"]).ok {
+        return (true, label, true);
+    }
+    let c = git_in(&root, &["commit", "-m", msg]);
+    if !c.ok {
+        return (false, format!("커밋 실패: {} → 커밋 이름·이메일을 확인", first_line(&c.err)), true);
+    }
+    let ps = if up { git_in(&root, &["push", "--quiet"]) } else { git_in(&root, &["push", "-u", "origin", "HEAD"]) };
+    if ps.ok {
+        (true, format!("{label} · 깃허브 반영 {}", now()), true)
+    } else {
+        (false, format!("커밋은 했는데 푸시 실패: {} → ↻ 후 다시", first_line(&ps.err)), true)
+    }
+}
+
+pub fn do_pull() -> R {
+    let Some((_, root, _)) = cur_entry() else {
+        return (false, "프로젝트를 먼저 고르세요".into(), false);
+    };
+    if !has_upstream(&root) {
+        return (true, "아직 깃허브에 올린 적이 없어요".into(), true);
+    }
+    let p = git_in(&root, &["pull", "--ff-only", "--quiet"]);
+    if p.ok {
+        (true, format!("받기 완료 {}", now()), true)
+    } else {
+        (false, format!("받기 실패: {} → 이 폴더의 변경을 커밋한 뒤 다시", first_line(&p.err)), true)
+    }
+}
+
+/// md 열기 (기본 앱으로)
+pub fn do_note(id: &str) -> R {
+    let Some((full, root, _)) = cur_entry() else {
+        return (false, "프로젝트를 먼저 고르세요".into(), false);
+    };
+    let (nodes, _) = read_tree(&root);
+    let p = if id == "p" {
+        root.join(".sessions").join("PROJECT.md")
+    } else if nodes.contains_key(id) {
+        md_of(&nodes, id, &root)
+    } else {
+        return (false, "그 세션을 찾지 못했어요 → ↻".into(), true);
+    };
+    if !p.exists() {
+        let (_, n) = split_full(&full);
+        if let Some(d) = p.parent() {
+            let _ = fs::create_dir_all(d);
+        }
+        let _ = fs::write(&p, if id == "p" { project_template(&n) } else { md_template(&name_of(&nodes, id)) });
+    }
+    let ps = p.to_string_lossy().to_string();
+    let o = if cfg!(windows) { run(&root, "explorer.exe", &[&ps]) } else { run(&root, "xdg-open", &[&ps]) };
+    // explorer.exe는 성공해도 1을 돌려줄 때가 있다
+    let _ = o;
+    (true, format!("열었어요 · {}", p.strip_prefix(&root).unwrap_or(&p).display()), false)
+}
+
+// ---------- 훅: 세션에 직계 md 넣기 ----------
+/// 이 세션이 연결된 노드를 찾아 넣을 글을 만든다: (글, 다시 넣을지 판단할 열쇠)
+fn context_for(sid: &str) -> Option<(String, String)> {
+    let reg = read_json(&reg_path());
+    for (full, e) in reg["list"].as_object()? {
+        let Some(path) = e["path"].as_str() else { continue };
+        let root = PathBuf::from(path);
+        let (nodes, _) = read_tree(&root);
+        let Some(id) = nodes.iter().find(|(_, n)| n["sid"].as_str() == Some(sid)).map(|(k, _)| k.clone()) else { continue };
+        let (_, pname) = split_full(full);
+        let name = name_of(&nodes, &id);
+        let anc = ancestors(&nodes, &id);
+        let mine = md_of(&nodes, &id, &root);
+        let mut loc: Vec<String> = vec![pname.clone()];
+        loc.extend(anc.iter().map(|a| name_of(&nodes, a)));
+        loc.push(name.clone());
+        let mut t = format!(
+            "[adrew-project] 이 대화는 프로젝트 '{pname}'의 '{name}' 세션이에요.\n위치: {}\n내 md: {}\n코드 폴더: {}\n\
+             규칙: 작업을 끝내거나 중요한 걸 정하면 내 md의 '## 요약'(5줄 이내)과 '## 진행'만 고쳐요. \
+             다른 세션의 md는 고치지 않고, 아래에 없는 .sessions 안의 md는 읽지 않아요.\n",
+            loc.join(" › "),
+            mine.display(),
+            root.display()
+        );
+        let one = |i: &str| read_summary(&md_of(&nodes, i, &root)).into_iter().next().unwrap_or_else(|| "(요약 없음)".into());
+        let ps = read_summary(&root.join(".sessions").join("PROJECT.md"));
+        if !ps.is_empty() {
+            t += "\n## 프로젝트 요약\n";
+            for l in ps {
+                t += &format!("- {l}\n");
+            }
+        }
+        if !anc.is_empty() {
+            t += "\n## 위 세션 요약\n";
+            for a in &anc {
+                t += &format!("### {}\n", name_of(&nodes, a));
+                for l in read_summary(&md_of(&nodes, a, &root)) {
+                    t += &format!("- {l}\n");
+                }
+            }
+        }
+        // 같은 층: 내 폴더 위쪽 폴더들 안에 있는, 조상이 아닌 세션 (형제·조상의 형제)
+        let anc_set: HashSet<&String> = anc.iter().collect();
+        let mut folders: Vec<String> = vec!["p".into()];
+        folders.extend(anc.iter().cloned());
+        let mut side = String::new();
+        for f in &folders {
+            for k in kids(&nodes, f) {
+                if k != id && !anc_set.contains(&k) {
+                    side += &format!("- {}: {}\n", name_of(&nodes, &k), one(&k));
+                }
+            }
+        }
+        if !side.is_empty() {
+            t += "\n## 같은 층 세션 (한 줄)\n";
+            t += &side;
+        }
+        let ch = kids(&nodes, &id);
+        if !ch.is_empty() {
+            t += "\n## 아래 세션 (한 줄)\n";
+            for k in ch {
+                t += &format!("- {}: {}\n", name_of(&nodes, &k), one(&k));
+            }
+        }
+        let key = hash_str(&t); // 내 md는 열쇠에서 뺀다: 내가 고친 걸 다시 넣지 않게
+        let own = fs::read_to_string(&mine).unwrap_or_else(|_| md_template(&name));
+        t += "\n## 내 md 전체\n";
+        t += &own;
+        return Some((t, key));
+    }
+    None
+}
+/// 한글을 \uXXXX로 바꿔 ASCII만 남긴다 (PowerShell 출력 인코딩과 상관없이 안전)
+fn ascii_json(s: &str) -> String {
+    let mut o = String::with_capacity(s.len());
+    for c in s.chars() {
+        if (c as u32) < 128 {
+            o.push(c);
+        } else {
+            let mut b = [0u16; 2];
+            for u in c.encode_utf16(&mut b) {
+                o += &format!("\\u{:04x}", u);
+            }
+        }
+    }
+    o
+}
+/// skillbox-git-window --hook start <세션> <폴더> <source> / --hook prompt <세션>
+pub fn hook(kind: &str, sid: &str, cwd: Option<&str>) {
+    if sid.is_empty() {
+        return;
+    }
+    if kind == "start" {
+        if let Some(c) = cwd {
+            record_session(sid, c);
+        }
+        edit_json(&injected_path(), |m| {
+            m.remove(sid);
+        });
+    }
+    if !ext_installed() {
+        return;
+    }
+    let Some((text, key)) = context_for(sid) else { return };
+    if read_json(&injected_path())[sid].as_str() == Some(key.as_str()) {
+        return; // 바뀐 게 없으면 넣지 않는다 (토큰 절약)
+    }
+    edit_json(&injected_path(), |m| {
+        m.insert(sid.to_string(), json!(key));
+    });
+    let ev = if kind == "start" { "SessionStart" } else { "UserPromptSubmit" };
+    let out = json!({"hookSpecificOutput": {"hookEventName": ev, "additionalContext": text}});
+    println!("{}", ascii_json(&serde_json::to_string(&out).unwrap_or_default()));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn sample() -> Nodes {
+        serde_json::from_str::<Value>(
+            r#"{"h":{"name":"메인","parent":"p","ord":1,"head":true},"c":{"name":"전투","parent":"h","ord":2},
+                "c1":{"name":"보스 AI","parent":"c","ord":3},"c2":{"name":"타격감","parent":"c","ord":4},
+                "u":{"name":"UI","parent":"h","ord":5},"u1":{"name":"인벤토리","parent":"u","ord":6}}"#,
+        )
+        .unwrap()
+        .as_object()
+        .unwrap()
+        .clone()
+    }
+    #[test]
+    fn paths() {
+        let n = sample();
+        let r = Path::new("/x");
+        assert_eq!(md_of(&n, "h", r), Path::new("/x/.sessions/메인.md"));
+        assert_eq!(md_of(&n, "c1", r), Path::new("/x/.sessions/메인/전투/보스 AI.md"));
+        assert_eq!(ancestors(&n, "c1"), vec!["h".to_string(), "c".to_string()]);
+        assert_eq!(kids(&n, "c"), vec!["c1".to_string(), "c2".to_string()]);
+    }
+    #[test]
+    fn uniq() {
+        let mut n = sample();
+        n["c2"]["name"] = json!("보스 AI");
+        uniq_names(&mut n);
+        assert_eq!(name_of(&n, "c2"), "보스 AI (2)");
+    }
+    #[test]
+    fn sum() {
+        assert_eq!(summary("# a\n\n## 요약\n- 하나\n- 둘\n\n## 진행\n- x"), vec!["하나", "둘"]);
+        assert_eq!(ascii_json("가a"), "\\uac00a");
+    }
+}

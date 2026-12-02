@@ -25,9 +25,10 @@ if ($need.Count) { Write-Output ("skillbox git: " + ($need -join ", ") + " 가 �
 
 # 훅이 stdin으로 주는 JSON에서 cwd를 읽는다 (없으면 지금 폴더)
 $cwd = (Get-Location).Path
+$sid = ""
 if ([Console]::IsInputRedirected) {
   $raw = [Console]::In.ReadToEnd()
-  if ($raw) { $j = $raw | ConvertFrom-Json; if ($j.cwd) { $cwd = $j.cwd } }
+  if ($raw) { $j = $raw | ConvertFrom-Json; if ($j.cwd) { $cwd = $j.cwd }; if ($j.session_id) { $sid = [string]$j.session_id } }
 }
 @{ cwd = $cwd; at = (Get-Date -Format s) } | ConvertTo-Json | Set-Content (Join-Path $sb "current.json") -Encoding UTF8
 
@@ -56,5 +57,17 @@ try {
 if (-not $started) {
   $args2 = @(); if ($Save) { $args2 += "--save" }
   Start-Process -FilePath $exe -ArgumentList $args2 -WindowStyle Normal
+}
+
+# adrew-project: 이 세션을 기록하고(‘새 세션으로 추가’ 목록), 가계도에 연결된 세션이면 직계 md를 대화에 넣는다.
+# skillbox-git 플러그인 훅(scripts\launch.ps1)에서만, 창 0.2.0 이상일 때만 (옛 창은 --hook을 모른다)
+$ver = if (Test-Path $verFile) { (Get-Content $verFile -Raw).Trim() -replace '^window-v', '' } else { "" }
+$newExe = $false; try { $newExe = ([version]$ver -ge [version]'0.2.0') } catch {}
+if ($sid -and $newExe -and ($self -like '*\scripts\launch.ps1') -and -not $need.Count) {
+  $out = Join-Path $sb ("cache\hook-" + $PID + ".txt")
+  New-Item -ItemType Directory -Force (Join-Path $sb "cache") | Out-Null
+  $c = $cwd.TrimEnd('\'); if ($c -match ':$') { $c += '\.' }
+  Start-Process -FilePath $exe -ArgumentList @('--hook', 'start', $sid, ('"' + $c + '"')) -NoNewWindow -Wait -RedirectStandardOutput $out
+  if (Test-Path $out) { $o = Get-Content $out -Raw; Remove-Item $out -Force; if ($o) { [Console]::Out.Write($o) } }
 }
 exit 0

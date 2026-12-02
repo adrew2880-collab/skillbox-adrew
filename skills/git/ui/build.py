@@ -72,6 +72,8 @@ def sync_mod() -> None:
     scripts = dst.parents[1] / "scripts"
     scripts.mkdir(exist_ok=True)
     shutil.copyfile(UI.parents[2] / "window" / "launch.ps1", scripts / "launch.ps1")
+    # adrew-project: 메시지마다 직계 md를 넣는 훅 (스킬이 없으면 바로 끝남)
+    shutil.copyfile(UI.parents[2] / "window" / "hook.ps1", scripts / "hook.ps1")
     print("synced", dst)
 
 

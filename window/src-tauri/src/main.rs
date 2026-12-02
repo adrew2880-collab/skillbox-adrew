@@ -15,6 +15,8 @@ use tauri::{
     AppHandle, Manager, WindowEvent,
 };
 
+mod project;
+
 const SKILL_REPO: &str = "adrew2880-collab/skillbox-adrew";
 
 // ---------- 경로·파일 ----------
@@ -178,6 +180,9 @@ fn refresh_repos() {
 
 #[tauri::command]
 fn load_data(view: String) -> Value {
+    if view.starts_with("project") {
+        return project::load_project(view == "project-big");
+    }
     let d = read_json(&data_path());
     let acct = account();
     let proj = project();
@@ -205,7 +210,7 @@ fn load_data(view: String) -> Value {
         let name = proj.file_name().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
         // 지금 폴더의 저장소 공개 범위에서 시작 (없으면 프라이빗)
         let vis = repos.iter().find(|r| r["n"] == o_repo.as_str()).and_then(|r| r["v"].as_str()).unwrap_or("private").to_string();
-        return json!({"skill": "skillbox git", "project": name, "account": acct, "repos": repos, "sel": sel, "vis": vis, "chats": list_chats(&proj)});
+        return json!({"skill": "skillbox git", "project": name, "account": acct, "repos": repos, "sel": sel, "vis": vis, "chats": list_chats(&proj), "projectExt": project::ext_installed()});
     }
 
     // 메인 창
@@ -232,16 +237,29 @@ fn load_data(view: String) -> Value {
     };
 
     let inst = installed();
-    let mut info = json!({"git":"/git 명령·창","codex-duo":"코덱스 모드","codex-duo-code":"코덱스 코딩","codex-duo-art":"코덱스 그림","github-hub":"깃허브 연동·팀","codex-gpt-game-team":"예전 게임팀 방식","dtn-walkframe-making":"걷기 프레임","ponytail":"최소 코드 모드","ponytail-review":"단순화 리뷰"});
+    let mut info = json!({"adrew-project":"프로젝트 가계도","git":"/git 명령·창","codex-duo":"코덱스 모드","codex-duo-code":"코덱스 코딩","codex-duo-art":"코덱스 그림","github-hub":"깃허브 연동·팀","codex-gpt-game-team":"예전 게임팀 방식","dtn-walkframe-making":"걷기 프레임","ponytail":"최소 코드 모드","ponytail-review":"단순화 리뷰"});
     if let Some(m) = d["info"].as_object() {
         for (k, v) in m {
             info[k] = v.clone();
         }
     }
-    let sb_list = ["codex-duo", "codex-duo-code", "codex-duo-art", "github-hub", "codex-gpt-game-team", "dtn-walkframe-making", "git"];
+    let sb_list = ["codex-duo", "codex-duo-code", "codex-duo-art", "github-hub", "codex-gpt-game-team", "dtn-walkframe-making", "git", "adrew-project"];
     let mine_own: Vec<String> = inst.keys().filter(|k| !sb_list.contains(&k.as_str())).cloned().collect();
     let folders = if d["folders"].is_array() {
-        d["folders"].clone()
+        // 예전에 저장된 목록에도 새 스킬(adrew-project)을 보이게
+        let mut f = d["folders"].clone();
+        if let Some(a) = f.as_array_mut() {
+            for g in a.iter_mut() {
+                if g["id"] == "sb" {
+                    if let Some(items) = g["items"].as_array_mut() {
+                        if !items.iter().any(|x| x == "adrew-project") {
+                            items.push(json!("adrew-project"));
+                        }
+                    }
+                }
+            }
+        }
+        f
     } else {
         json!([
             {"id": "acc", "name": "내 계정 스킬", "items": mine_own},
@@ -264,14 +282,16 @@ fn load_data(view: String) -> Value {
         "installed": inst, "mine": mine, "on": on,
         "invites": t["invites"].as_array().cloned().unwrap_or_default(),
         "fetch": t["fetch"].clone(),
-        "failed": d["failed"].clone()
+        "failed": d["failed"].clone(),
+        "projectExt": project::ext_installed()
     })
 }
 
 /// 프로젝트나 데이터 파일이 바뀌었는지 알아보는 도장
 #[tauri::command]
 fn stamp() -> String {
-    let files = [sb().join("current.json"), data_path(), team_path(), sb().join("presets.json")];
+    let mut files = vec![sb().join("current.json"), data_path(), team_path(), sb().join("presets.json")];
+    files.extend(project::stamp_files());
     let mut s = String::new();
     for f in files {
         let t = fs::metadata(&f)
@@ -858,14 +878,34 @@ fn to_clipboard(text: &str) -> R {
     }
 }
 
+/// 프로젝트 칸 디자인(adrew-project 스킬 안의 ui/project.html). 스킬이 없으면 빈 글
 #[tauri::command]
-async fn handle(text: String) -> Value {
+fn ext_html() -> String {
+    project::ext_html()
+}
+
+#[tauri::command]
+async fn handle(app: AppHandle, text: String) -> Value {
+    if text.trim().starts_with("/project big") {
+        show(&app, "project");
+        return json!({"ok": true, "msg": "프로젝트 창을 열었어요", "reload": false});
+    }
     handle_sync(text)
 }
 fn handle_sync(text: String) -> Value {
     let t = text.trim();
     let c = |re: &str| Regex::new(re).unwrap().captures(t);
-    let (ok, msg, reload) = if t.starts_with("/git refresh") {
+    let (ok, msg, reload) = if let Some(m) = c(r"(?s)^/project save (\S+) ([^\n]*)\n(.+)$") {
+        project::do_save(&m[1], m[2].trim(), &m[3])
+    } else if let Some(m) = c(r"^/project open ([A-Za-z0-9-]+/[A-Za-z0-9._-]+)$") {
+        project::do_open(&m[1])
+    } else if let Some(m) = c(r"^/project new ([A-Za-z0-9._-]+) (private|friends|public)(?: ([A-Za-z0-9,-]+))?$") {
+        project::do_new(&m[1], &m[2], m.get(3).map(|x| x.as_str()).unwrap_or(""))
+    } else if let Some(m) = c(r"^/project note (\S+)$") {
+        project::do_note(&m[1])
+    } else if t.starts_with("/project pull") {
+        project::do_pull()
+    } else if t.starts_with("/git refresh") {
         do_refresh()
     } else if t.starts_with("/git pull") {
         do_pull()
@@ -912,6 +952,11 @@ fn show(app: &AppHandle, label: &str) {
 fn main() {
     // 점검용: skillbox-git-window --data main|save  /  --do "<명령>"  (창 없이 결과만 출력)
     let args: Vec<String> = std::env::args().collect();
+    // 훅용: --hook start <세션> <폴더> / --hook prompt <세션>  (창 없이 결과만, ASCII JSON)
+    if args.len() > 3 && args[1] == "--hook" {
+        project::hook(&args[2], &args[3], args.get(4).map(|s| s.as_str()));
+        return;
+    }
     if args.len() > 2 && (args[1] == "--data" || args[1] == "--do") {
         let v = if args[1] == "--data" { load_data(args[2].clone()) } else { handle_sync(args[2].clone()) };
         println!("{}", serde_json::to_string_pretty(&v).unwrap_or_default());
@@ -922,12 +967,13 @@ fn main() {
         .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
             show(app, if argv.iter().any(|a| a == "--save") { "save" } else { "main" });
         }))
-        .invoke_handler(tauri::generate_handler![load_data, handle, stamp])
+        .invoke_handler(tauri::generate_handler![load_data, handle, stamp, ext_html])
         .setup(|app| {
             let main_i = MenuItem::with_id(app, "main", "메인 창", true, None::<&str>)?;
             let save_i = MenuItem::with_id(app, "save", "저장 창", true, None::<&str>)?;
+            let proj_i = MenuItem::with_id(app, "project", "프로젝트 창", true, None::<&str>)?;
             let quit_i = MenuItem::with_id(app, "quit", "끝내기", true, None::<&str>)?;
-            let menu = Menu::with_items(app, &[&main_i, &save_i, &quit_i])?;
+            let menu = Menu::with_items(app, &[&main_i, &save_i, &proj_i, &quit_i])?;
             let mut tray = TrayIconBuilder::new().menu(&menu).tooltip("skillbox git");
             if let Some(icon) = app.default_window_icon() {
                 tray = tray.icon(icon.clone());

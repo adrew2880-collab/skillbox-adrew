@@ -10,6 +10,8 @@ html.emb,html.emb body{background:transparent}
 body{font-family:system-ui,"Malgun Gothic",sans-serif;font-size:13px;padding:10px 10px 0}
 #sb{position:relative}
 #sb.main{width:956px}
+#sb.main.proj{width:1306px}
+html.pbig,html.pbig body{overflow:auto}
 #res{font-size:11px;min-height:26px;display:flex;align-items:center;gap:6px;padding:0 2px;color:var(--text-secondary,#5f5e5a)}
 #res b{font-weight:700}
 #res.ok b{color:var(--fill-success,#2f8a4c)}
@@ -23,10 +25,13 @@ body{font-family:system-ui,"Malgun Gothic",sans-serif;font-size:13px;padding:10p
 <script>
 // 창 틀: 확정 HTML을 그대로 넣고, sendPrompt(채팅으로 보내기)를 창이 직접 실행하는 것으로 바꾼다.
 
-// #save: 저장 창만 / #save-embed: 메인 창 아래에 붙는 저장 카드(iframe) / 그 외: 메인(팀원·폴더·스킬) + 저장 카드
-const embed = location.hash === '#save-embed';
+// #save: 저장 창만 / #save-embed: 메인 창 안의 깃(저장) 카드(iframe)
+// #project-embed: 메인 창 오른쪽 프로젝트 칸(iframe) / #project-big: 크게 보기 창 / 그 외: 메인(팀원·폴더·스킬)
+const hash = location.hash;
+const embed = /-embed$/.test(hash);
 if (embed) document.documentElement.classList.add('emb');
-const view = (location.hash === '#save' || embed) ? 'save' : 'main';
+const view = hash.startsWith('#save') ? 'save' : hash === '#project-big' ? 'project-big' : hash.startsWith('#project') ? 'project' : 'main';
+if (view === 'project-big') document.documentElement.classList.add('pbig');
 const T = window.__TAURI__ || (window.parent && window.parent.__TAURI__);
 const invoke = (...a) => T.core.invoke(...a);
 const resEl = document.getElementById('res');
@@ -62,7 +67,14 @@ window.sendPrompt = async (text) => {
   if (saved) { sessionStorage.removeItem('res'); const [m, k] = JSON.parse(saved); res(m, k); }
 
   window.DATA = await invoke('load_data', { view });
-  let html = await (await fetch(view === 'save' ? 'thread-save.html' : 'main.html')).text();
+  let html;
+  if (view.startsWith('project')) {
+    // 프로젝트 칸은 adrew-project 스킬 안의 디자인을 그대로 쓴다 (스킬을 받으면 생김)
+    html = await invoke('ext_html');
+    if (!html) html = '<p style="font-size:11px;color:var(--text-muted,#8a8984);margin:8px">adrew-project 스킬을 설치하면 프로젝트 칸이 생겨요 → 사용할 스킬 칸의 + 추가에서 받기</p>';
+  } else {
+    html = await (await fetch(view === 'save' ? 'thread-save.html' : 'main.html')).text();
+  }
   html = html.replace(/var DATA=\{[\s\S]*?\};\r?\n/, '');   // 예시 DATA 대신 실제 DATA
   html = html.replace(/ ↗/g, '');                          // 창이 직접 실행하므로 ↗ 표시는 뺀다
 
@@ -84,9 +96,19 @@ window.sendPrompt = async (text) => {
     // 부모 창 안의 저장 카드: 내 높이를 부모에게 알려 준다
     document.body.style.padding = '0';
     resEl.style.display = 'none';
-    const fit = () => { const f = window.parent.document.getElementById('savefr'); if (f) f.style.height = Math.ceil(document.body.getBoundingClientRect().height) + 'px'; };
+    const frId = view === 'save' ? 'savefr' : 'projfr';
+    const fit = () => { const f = window.parent.document.getElementById(frId); if (f) f.style.height = Math.ceil(document.body.getBoundingClientRect().height) + 'px'; };
     new ResizeObserver(fit).observe(document.body); fit();
   } else {
+    var last = 0;
+    function fitWin() {
+      const win = T.window && T.window.getCurrentWindow ? T.window.getCurrentWindow() : null;
+      const h = Math.ceil(document.body.getBoundingClientRect().height);
+      if (!win || Math.abs(h - last) < 2) return;
+      last = h;
+      const w = view === 'main' ? (root.classList.contains('proj') ? 1326 : 976) : 540;
+      win.setSize(new T.dpi.LogicalSize(w, Math.min(h, 1200))).catch(() => {});
+    }
     if (view === 'main') {
       // 팀원·폴더 | 깃(저장) | 사용할 스킬 — 가로 한 줄
       const fr = document.createElement('iframe');
@@ -97,17 +119,23 @@ window.sendPrompt = async (text) => {
       const first = row && [...row.children].find((el) => el.classList.contains('card'));
       if (first) { row.style.justifyContent = 'flex-start'; first.after(fr); }
       else { fr.style.width = '680px'; fr.style.marginTop = '8px'; root.after(fr); }
+      // 프로젝트 칸: adrew-project 스킬이 있을 때만, 깃 칸의 ‘프로젝트’ 버튼으로 열고 닫는다 (맨 오른쪽)
+      if (DATA.projectExt) {
+        const pf = document.createElement('iframe');
+        pf.id = 'projfr'; pf.src = 'index.html#project-embed'; pf.title = '프로젝트';
+        pf.setAttribute('scrolling', 'no');
+        pf.style.cssText = 'display:block;width:340px;height:200px;border:0;flex:none;background:transparent;color-scheme:light dark';
+        if (row) row.appendChild(pf); else root.after(pf);
+        const on = () => localStorage.getItem('sbProj') === '1';
+        const apply = () => { pf.style.display = on() ? 'block' : 'none'; root.classList.toggle('proj', on()); last = 0; fitWin(); };
+        window.sbProjectOn = on;
+        window.sbProject = () => { localStorage.setItem('sbProj', on() ? '0' : '1'); apply(); };
+        setTimeout(apply, 0);
+      }
     }
     // 섹션을 접거나 펴면 창 높이도 내용에 맞춘다
-    const win = T.window && T.window.getCurrentWindow ? T.window.getCurrentWindow() : null;
-    let last = 0;
-    const fitWin = () => {
-      const h = Math.ceil(document.body.getBoundingClientRect().height);
-      if (!win || Math.abs(h - last) < 2) return;
-      last = h;
-      win.setSize(new T.dpi.LogicalSize(view === 'main' ? 976 : 540, Math.min(h, 1200))).catch(() => {});
-    };
-    new ResizeObserver(fitWin).observe(document.body); fitWin();
+    // (크게 보기 창은 사용자가 크기를 정한다)
+    if (view !== 'project-big') { new ResizeObserver(fitWin).observe(document.body); fitWin(); }
   }
 
   // 3초마다 프로젝트·데이터가 바뀌었는지 보고, 바뀌면 다시 그린다(입력 중이면 기다림).

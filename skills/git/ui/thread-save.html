@@ -16,7 +16,7 @@ html.noti .ti-adjustments::before{content:"⚙"}html.noti .ti-brand-github::befo
 html.noti .ti-chevron-down::before{content:"▾"}html.noti .ti-chevron-up::before{content:"▴"}html.noti .ti-chevron-left::before{content:"‹"}html.noti .ti-chevron-right::before{content:"›"}
 html.noti .ti-device-floppy::before{content:"💾"}html.noti .ti-dots::before{content:"…"}html.noti .ti-download::before{content:"⬇"}html.noti .ti-upload::before{content:"⬆"}
 html.noti .ti-file::before{content:"📄"}html.noti .ti-file-zip::before{content:"🗜"}html.noti .ti-markdown::before{content:"Ⓜ"}html.noti .ti-folder::before{content:"📁"}html.noti .ti-folder-open::before{content:"📂"}
-html.noti .ti-plus::before{content:"+"}html.noti .ti-puzzle::before{content:"🧩"}html.noti .ti-search::before{content:"🔍"}html.noti .ti-stack-2::before{content:"☰"}html.noti .ti-trash::before{content:"🗑"}html.noti .ti-users::before{content:"👥"}html.noti .ti-x::before{content:"✕"}html.noti .ti-git-branch::before{content:"⑂"}
+html.noti .ti-plus::before{content:"+"}html.noti .ti-puzzle::before{content:"🧩"}html.noti .ti-search::before{content:"🔍"}html.noti .ti-stack-2::before{content:"☰"}html.noti .ti-trash::before{content:"🗑"}html.noti .ti-users::before{content:"👥"}html.noti .ti-x::before{content:"✕"}html.noti .ti-git-branch::before{content:"⑂"}html.noti .ti-sitemap::before{content:"🗂"}
 </style>
 <script>
 // 아이콘 글꼴(tabler-icons)을 주는 스타일이 없으면(파일로 바로 연 경우) 글자 아이콘으로 대체
@@ -102,4 +102,10 @@ function mk(){var n=document.getElementById('nn').value.trim(),e=document.getEle
 // 지금 폴더의 저장소가 퍼블릭이면 스위치도 퍼블릭에서 시작
 if(vis==='public'){var s0=document.getElementById('sw');s0.classList.remove('on');s0.setAttribute('aria-checked','false');document.getElementById('lp').classList.add('act');document.getElementById('lr').classList.remove('act');}
 draw();drawChat();
+// 프로젝트 칸 열기·닫기: adrew-project 스킬이 있고 창(앱)에서 열었을 때만 보인다
+if(DATA.projectExt){(function(){var host=document.getElementById('chatbox').parentNode,row=document.createElement('div'),b=document.createElement('button');row.style.cssText='display:flex;justify-content:flex-end;margin-top:8px;';
+function par(){try{return window.parent!==window?window.parent:null}catch(e){return null}}
+function lab(){var p=par(),on=p&&p.sbProjectOn&&p.sbProjectOn();b.innerHTML='<i class="ti ti-sitemap" aria-hidden="true"></i>프로젝트 '+(on?'◂':'▸');b.style.borderColor=on?'var(--text-accent)':'';}
+b.onclick=function(){var p=par();if(p&&p.sbProject){p.sbProject();lab();}else sendPrompt('/project big');};
+lab();row.appendChild(b);host.appendChild(row);})();}
 </script>

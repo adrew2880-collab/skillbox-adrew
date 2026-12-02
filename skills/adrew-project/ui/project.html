@@ -1,0 +1,551 @@
+<h2 class="sr-only">프로젝트 칸: 세션 가계도(로드맵)로 세션마다 읽을 md를 정한다</h2>
+<!-- 파일로 바로 열 때만 쓰이는 기본값: 창은 자기 변수·아이콘 글꼴을 주므로 그대로 보인다 (@layer는 창 변수보다 약함) -->
+<style>
+@layer sbdefaults{
+:root{--text-primary:#1f1f1e;--text-secondary:#5f5e5a;--text-muted:#8a8984;--text-danger:#b3261e;--text-accent:#2f6fd6;--border:rgba(0,0,0,.12);--border-strong:rgba(0,0,0,.2);--border-stronger:rgba(0,0,0,.32);--surface-2:#f4f3ef;--fill-secondary:#eceae4;--fill-ghost-hover:rgba(0,0,0,.05);--fill-success:#2f8a4c;--bg-accent:#e7effc;--radius:8px;--text-tint-violet:#6b4fd8;--bg-tint-violet:#efebfc;--text-tint-blue:#2f6fd6;--bg-tint-blue:#e7effc;--text-tint-red:#b3261e;--bg-tint-red:#fbe9e7;--text-tint-gray:#5f5e5a;--bg-tint-gray:#eceae4;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--text-primary:#ecebe6;--text-secondary:#b5b3ac;--text-muted:#8c8a84;--text-danger:#f2928a;--text-accent:#8ab4f8;--border:rgba(255,255,255,.12);--border-strong:rgba(255,255,255,.2);--border-stronger:rgba(255,255,255,.32);--surface-2:#2a2a28;--fill-secondary:#34332f;--fill-ghost-hover:rgba(255,255,255,.06);--fill-success:#4caf6e;--bg-accent:#1f2f4a;--text-tint-violet:#b6a6f7;--bg-tint-violet:#2e2747;--text-tint-blue:#8ab4f8;--bg-tint-blue:#1f2f4a;--text-tint-red:#f2928a;--bg-tint-red:#3d2321;--text-tint-gray:#b5b3ac;--bg-tint-gray:#34332f}}
+html.noti{background:Canvas;color:var(--text-primary);font-family:system-ui,"Malgun Gothic",sans-serif;font-size:13px}
+html.noti body{margin:0;padding:12px}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+}
+html.noti .ti{font-style:normal;display:inline-block;min-width:1em;text-align:center}
+html.noti .ti::before{font-family:system-ui,"Segoe UI Symbol",sans-serif}
+html.noti .ti-sitemap::before{content:"🗂"}html.noti .ti-maximize::before{content:"⛶"}html.noti .ti-chevron-up::before{content:"▴"}html.noti .ti-chevron-down::before{content:"▾"}
+html.noti .ti-folder::before{content:"📁"}html.noti .ti-plus::before{content:"+"}html.noti .ti-trash::before{content:"🗑"}html.noti .ti-refresh::before{content:"↻"}
+html.noti .ti-message::before{content:"💬"}html.noti .ti-x::before{content:"✕"}html.noti .ti-lock::before{content:"🔒"}html.noti .ti-users::before{content:"👥"}html.noti .ti-world::before{content:"🌐"}
+</style>
+<script>
+// 아이콘 글꼴(tabler-icons)이 없으면(파일로 바로 연 경우) 글자 아이콘으로 대체
+(function(){function chk(){var p=document.createElement('i');p.className='ti';p.style.position='absolute';p.style.visibility='hidden';document.documentElement.appendChild(p);var f=getComputedStyle(p).fontFamily||'';p.remove();if(!/tabler/i.test(f))document.documentElement.classList.add('noti');}if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',chk);else chk();})();
+</script>
+<style>
+.sbp{color:var(--text-primary);font-size:11px;line-height:1.45;width:320px}
+.sbp.big{width:auto}
+.sbp *{box-sizing:border-box}
+.sbp button{height:24px;min-height:24px;font:inherit;font-size:11px;padding:0 7px;line-height:1;white-space:nowrap;display:inline-flex;align-items:center;gap:3px;letter-spacing:-0.2px;background:transparent;border:0.5px solid var(--border-strong);border-radius:6px;color:var(--text-primary);cursor:pointer}
+.sbp button:hover{background:var(--fill-ghost-hover)}
+.sbp button:disabled{color:var(--text-secondary);cursor:default}
+.sbp button .ti{font-size:12px}
+.sbp .ib{width:24px;padding:0;justify-content:center}
+.sbp .on{border-color:var(--text-accent);color:var(--text-accent);background:var(--bg-accent)}
+.sbp .red{border-color:var(--text-danger);color:var(--text-danger)}
+.sbp input[type=text]{height:24px;font:inherit;font-size:11px;color:inherit;background:transparent;border:0.5px solid var(--border-strong);border-radius:6px;padding:0 7px;outline:none;width:100%}
+.sbp input[type=text]:focus{border-color:var(--text-accent)}
+.sbp .card{background:var(--surface-2);border:0.5px solid var(--border);border-radius:12px;padding:10px 12px}
+.sbp .hd{display:flex;align-items:center;gap:5px;margin-bottom:8px}
+.sbp .hd .t{flex:1;font-weight:500;font-size:13px;display:flex;align-items:center;gap:5px}
+.sbp .row{display:flex;align-items:center;gap:5px;margin-bottom:6px}
+.sbp .mt{color:var(--text-muted)}
+.sbp .lbl{color:var(--text-secondary);margin:8px 0 4px}
+.sbp .path{color:var(--text-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin:-4px 0 6px}
+.sbp .vis{font-size:10px;padding:0 5px;border-radius:4px;line-height:16px;flex:none}
+.sbp .vis.private{color:var(--text-tint-violet);background:var(--bg-tint-violet)}
+.sbp .vis.friends{color:var(--text-tint-blue);background:var(--bg-tint-blue)}
+.sbp .vis.public{color:var(--text-tint-gray);background:var(--bg-tint-gray)}
+.sbp .mw{position:relative;flex:1;display:flex;min-width:0}
+.sbp .sel{flex:1;min-width:0;justify-content:flex-start}
+.sbp .sel .nm{overflow:hidden;text-overflow:ellipsis;flex:1;text-align:left}
+.sbp .menu{position:absolute;z-index:20;top:27px;left:0;min-width:100%;background:var(--surface-2);border:0.5px solid var(--border-strong);border-radius:8px;padding:3px;box-shadow:0 6px 20px rgba(0,0,0,.16);display:none;max-height:260px;overflow:auto}
+.sbp .menu.open{display:block}
+.sbp .mi{display:flex;align-items:center;gap:6px;min-height:24px;padding:0 6px;border-radius:5px;cursor:pointer;white-space:nowrap}
+.sbp .mi:hover{background:var(--fill-ghost-hover)}
+.sbp .mi .ago{margin-left:auto;color:var(--text-muted)}
+.sbp .mi.hint{color:var(--text-muted);cursor:default;white-space:normal;padding:3px 6px}
+.sbp .mi.hint:hover{background:none}
+.sbp .delrow{justify-content:flex-end}
+.sbp .allck{display:flex;align-items:center;gap:5px;cursor:pointer;margin-right:auto;animation:sbpin .25s ease}
+@keyframes sbpin{from{transform:translateX(-14px);opacity:0}to{transform:none;opacity:1}}
+.sbp .rc{width:12px;height:12px;border-radius:50%;border:1.5px solid var(--text-danger);display:inline-block;flex:none}
+.sbp .rc.on{background:var(--text-danger)}
+/* 칠판 */
+.sbp .board{position:relative;overflow:auto;border:0.5px solid var(--border);border-radius:10px;cursor:grab;scrollbar-width:thin;height:240px;
+  background-image:radial-gradient(var(--border) 1px,transparent 1px);background-size:14px 14px}
+.sbp.big .board{height:480px}
+.sbp .board.panning{cursor:grabbing}
+.sbp .board.panning .node{pointer-events:none}
+.sbp .inner{position:relative}
+.sbp svg.edges{position:absolute;left:0;top:0;pointer-events:none;overflow:visible}
+.sbp .edges path{fill:none;stroke:var(--border-stronger);stroke-width:1.2}
+.sbp .edges path.lin{stroke:var(--text-accent);stroke-width:1.6}
+.sbp .node{position:absolute;display:flex;align-items:center;gap:3px;padding:0 7px;background:var(--surface-2);border:0.5px solid var(--border-strong);border-radius:10px;cursor:grab;user-select:none;transition:opacity .2s,box-shadow .2s}
+.sbp .node:hover{border-color:var(--border-stronger)}
+.sbp .node .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sbp .node .tg{font-size:10px;color:var(--text-muted);flex:none;max-width:56px;overflow:hidden;text-overflow:ellipsis}
+.sbp .node.project{border:1px solid var(--text-primary);font-weight:500}
+.sbp .node.head{border-color:var(--text-accent);background:var(--bg-accent)}
+.sbp .node.head .tg{color:var(--text-accent)}
+.sbp .node.lin{box-shadow:0 0 0 1.5px var(--text-accent)}
+.sbp .node.cur{box-shadow:0 0 0 2.5px var(--text-accent)}
+.sbp .node.dim{opacity:.35}
+.sbp .node.pend{position:relative;border-style:dashed;height:28px;max-width:150px}
+.sbp .node.moving{opacity:.3}
+.sbp .node.over{box-shadow:0 0 0 2px var(--fill-success)!important}
+.sbp .node .ck{display:none}
+.sbp.deling .node .ck{display:inline-block}
+.sbp.deling .node.nodel .ck{visibility:hidden}
+.sbp .node.ckd{border-color:var(--text-danger);background:var(--bg-tint-red)}
+.sbp .fold{flex:none;width:15px;height:15px;border-radius:4px;display:inline-flex;align-items:center;justify-content:center;color:var(--text-muted);font-size:10px;cursor:pointer}
+.sbp .fold:hover{background:var(--fill-ghost-hover);color:var(--text-primary)}
+.sbp .more{font-size:10px;color:var(--text-muted)}
+.sbp .dot{position:absolute;left:50%;width:9px;height:9px;margin-left:-4.5px;border-radius:50%;background:var(--surface-2);border:1.5px solid var(--text-muted);cursor:crosshair;z-index:3;transition:transform .12s}
+.sbp .dot::after{content:"";position:absolute;inset:-7px;border-radius:50%}
+.sbp .dot.top{top:-5px}.sbp .dot.bot{bottom:-5px}
+.sbp .dot:hover{transform:scale(1.3);border-color:var(--text-accent)}
+.sbp.dragging .dot{border-color:var(--text-accent)}
+.sbp.dragging .dot.src{background:var(--text-accent)}
+.sbp .dot.hot{transform:scale(1.5);background:var(--text-accent);border-color:var(--text-accent)}
+.sbp .tray{display:flex;flex-wrap:wrap;gap:12px 8px;padding:10px 6px 8px;min-height:44px;border:0.5px dashed var(--border-strong);border-radius:10px}
+.sbp .tray .empty{color:var(--text-muted);align-self:center;padding:0 4px}
+.sbp.carding .tray{border-color:var(--text-muted)}
+.sbp.carding .tray::before{content:"여기에 놓으면 연결이 끊겨요";width:100%;color:var(--text-muted);font-size:10px}
+.sbp .tray.over{border-color:var(--text-danger)!important;background:var(--bg-tint-red)}
+.sbp .tray.over::before{color:var(--text-danger)!important}
+.sbp-ghost{position:fixed;z-index:9999;pointer-events:none;opacity:.92;box-shadow:0 8px 20px rgba(0,0,0,.2)}
+.sbp-ghost .dot{display:none}
+#sbp-drag{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:9998}
+#sbp-drag path{fill:none;stroke:var(--text-accent);stroke-width:1.6;stroke-dasharray:4 3}
+/* 정보 */
+.sbp .info{border:0.5px solid var(--border);border-radius:10px;padding:8px;margin-top:8px}
+.sbp .info .empty{color:var(--text-muted)}
+.sbp .ih{display:flex;align-items:center;gap:6px}
+.sbp .ih b{font-size:12px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sbp .role{font-size:10px;padding:0 5px;border-radius:4px;line-height:16px;background:var(--fill-secondary);color:var(--text-secondary);flex:none}
+.sbp .role.h{background:var(--bg-accent);color:var(--text-accent)}
+.sbp .meta{color:var(--text-muted);margin:2px 0 4px;word-break:break-all}
+.sbp .note{margin:0 0 4px;padding-left:14px}
+.sbp .chips{display:flex;flex-wrap:wrap;gap:4px}
+.sbp .chip{font-size:10px;line-height:18px;padding:0 6px;border-radius:9px;border:0.5px solid var(--border-strong)}
+.sbp .chip.me{border-color:var(--text-accent);color:var(--text-accent);background:var(--bg-accent)}
+.sbp .tok{margin-top:5px;color:var(--text-muted)}
+.sbp .tok b{color:var(--text-primary);font-weight:500}
+.sbp .acts{display:flex;gap:5px;margin-top:8px;flex-wrap:wrap}
+.sbp .bigwrap{display:block}
+.sbp.big .bigwrap{display:flex;gap:10px;align-items:flex-start}
+.sbp.big .bigmain{flex:1;min-width:0}
+.sbp.big .bigside{width:230px;flex:none}
+.sbp.big .bigside .info{margin-top:0}
+.sbp .legend{display:none;gap:12px;color:var(--text-muted);margin-top:6px;flex-wrap:wrap}
+.sbp.big .legend{display:flex}
+/* 새 프로젝트 */
+.sbp .newp{border:0.5px solid var(--border);border-radius:10px;padding:8px;margin-bottom:6px}
+.sbp .seg{display:flex;border:0.5px solid var(--border-strong);border-radius:7px;padding:2px;gap:2px}
+.sbp .seg button{flex:1;height:22px;min-height:22px;border:0;border-radius:5px;color:var(--text-muted);justify-content:center;transition:background-color .28s,color .28s}
+.sbp .seg button.on[data-v=private]{background:var(--bg-tint-violet);color:var(--text-tint-violet)}
+.sbp .seg button.on[data-v=friends]{background:var(--bg-tint-blue);color:var(--text-tint-blue)}
+.sbp .seg button.on[data-v=public]{background:var(--bg-tint-gray);color:var(--text-primary)}
+.sbp .mate{display:flex;align-items:center;gap:6px;height:22px;cursor:pointer}
+.sbp .sq{width:12px;height:12px;border-radius:3px;border:1.5px solid var(--text-tint-blue)}
+.sbp .sq.on{background:var(--text-tint-blue)}
+.sbp .err{color:var(--text-danger);min-height:15px;margin-top:4px}
+.sbp .pres{margin-top:8px;min-height:18px;color:var(--text-muted)}
+.sbp .pres.ok{color:var(--fill-success)}.sbp .pres.bad{color:var(--text-danger)}
+.sbp .hidden{display:none!important}
+</style>
+<div class="sbp" id="sbp">
+  <div class="card">
+    <div class="hd">
+      <span class="t"><i class="ti ti-sitemap" aria-hidden="true"></i>프로젝트</span>
+      <button class="ib" data-a="pull" title="깃허브에서 받기"><i class="ti ti-refresh" aria-hidden="true"></i></button>
+      <button class="ib" data-a="big" id="sbp-bigbtn" title="크게 보기"><i class="ti ti-maximize" aria-hidden="true"></i></button>
+      <button class="ib" data-a="fold" title="접기"><i class="ti ti-chevron-up" id="sbp-foldic" aria-hidden="true"></i></button>
+    </div>
+    <div class="row">
+      <div class="mw">
+        <button class="sel" data-a="projmenu" id="sbp-projbtn"></button>
+        <div class="menu" id="sbp-projmenu"></div>
+      </div>
+      <button data-a="newp"><i class="ti ti-plus" aria-hidden="true"></i>새 프로젝트</button>
+    </div>
+    <div class="path" id="sbp-path"></div>
+    <div id="sbp-newp"></div>
+    <div class="row delrow" id="sbp-delrow"></div>
+    <div id="sbp-body">
+      <div class="bigwrap">
+        <div class="bigmain">
+          <div class="lbl" style="margin-top:0">로드맵</div>
+          <div class="board" id="sbp-board"></div>
+          <div class="lbl">대기 · 연결 안 된 세션</div>
+          <div class="tray" id="sbp-tray"></div>
+          <div class="row" style="margin:6px 0 0">
+            <div class="mw">
+              <button data-a="addmenu" style="flex:1;justify-content:center"><i class="ti ti-plus" aria-hidden="true"></i>새 세션으로 추가<i class="ti ti-chevron-down" aria-hidden="true"></i></button>
+              <div class="menu" id="sbp-addmenu"></div>
+            </div>
+          </div>
+          <div class="legend">
+            <span>위 점에 놓기 → 내가 그 세션의 부모</span><span>아래 점에 놓기 → 내가 그 세션의 자식</span><span>파란 테두리 = 읽을 수 있는 md</span>
+          </div>
+        </div>
+        <div class="bigside"><div class="info" id="sbp-info"></div></div>
+      </div>
+    </div>
+    <div class="pres" id="sbp-res"></div>
+  </div>
+</div>
+<svg id="sbp-drag"><path id="sbp-dragpath" d=""/></svg>
+<script>
+var DATA={account:'adrew',big:false,cur:'my-game',owner:'adrew',vis:'private',path:'C:\\Users\\adrew\\skillbox-projects\\my-game',base:'demo',projects:[{name:'my-game',owner:'adrew',vis:'private'},{name:'coin-tycoon',owner:'adrew',vis:'friends'}],tree:{h:{name:'메인 · 전체 설계',parent:'p',owner:'adrew',sid:'a3f9c1d2',ord:1,head:true},c:{name:'전투 시스템',parent:'h',owner:'adrew',sid:'7b20e4aa',ord:2},c1:{name:'보스 AI',parent:'c',owner:'adrew',sid:'c91d02bb',ord:3},c2:{name:'타격감 이펙트',parent:'c',owner:'jiho-dev',sid:'f4a1c0cc',ord:4},u:{name:'UI',parent:'h',owner:'adrew',sid:'5e3a77dd',ord:5},u1:{name:'인벤토리',parent:'u',owner:'adrew',sid:'e0b4a9ee',ord:6},m:{name:'맵 생성',parent:'h',owner:'jiho-dev',sid:'2c7e19ff',ord:7}},notes:{p:['보스 1종이 있는 2D 액션 데모'],h:['게임 방향과 폴더 구조 정함','다음 목표: 보스 1종 완성'],c:['피격 판정·넉백 완료'],c1:['패턴 2개 중 1개 완료'],c2:['히트스톱 0.06초'],u:['HUD 배치 끝'],u1:['슬롯 24칸'],m:['방 단위 절차 생성 시작']},pending:[{sid:'91ac3e11',name:'사운드 정리',d:'오늘 21:40'}],recent:[{sid:'d4e8f222',name:'세이브 버그 수정',d:'방금'},{sid:'0a9b3c33',name:'보스 2페이즈',d:'4분 전'}],mates:['jiho-dev','minsu-k']};
+(function(){
+// ---------- 데이터 ----------
+var ME=DATA.account||'';
+var ROOT=document.getElementById('sbp');
+if(DATA.big)ROOT.classList.add('big');
+var $=function(id){return document.getElementById('sbp-'+id)};
+var esc=function(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})};
+var VIS={private:'프라이빗',friends:'친구 전용',public:'퍼블릭'};
+var VIC={private:'ti-lock',friends:'ti-users',public:'ti-world'};
+var VHINT={private:'나만 볼 수 있어요.',friends:'프라이빗으로 만들고, 고른 팀원을 자동으로 초대해요.',public:'누구나 볼 수 있어요.'};
+var ord=1000;
+var N={};
+function build(){
+  N={};
+  if(!DATA.cur)return;
+  N.p={id:'p',name:DATA.cur,type:'project',parent:null,ord:0};
+  var t=DATA.tree||{};
+  Object.keys(t).forEach(function(id){var n=t[id];N[id]={id:id,name:n.name,parent:n.parent,owner:n.owner||'',sid:n.sid||'',ord:n.ord||0,ox:n.ox||0,oy:n.oy||0,head:!!n.head};ord=Math.max(ord,(n.ord||0)+1)});
+  (DATA.pending||[]).forEach(function(p){var id=newId();N[id]={id:id,name:p.name,parent:null,owner:ME,sid:p.sid,ord:++ord,pending:true,d:p.d}});
+}
+function newId(){return 'n'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
+var recent=(DATA.recent||[]).slice();
+// 화면 상태는 다시 그려도 유지 (창은 저장할 때마다 새로 그린다)
+var S={sel:null,del:false,chk:{},col:{},fold:false,newp:false,vis:'private',mates:{},take:null};
+try{var ss=JSON.parse(sessionStorage.getItem('sbp:'+DATA.cur+(DATA.big?':big':''))||'{}');S.sel=ss.sel||null;S.col=ss.col||{};S.fold=!!ss.fold;S.scroll=ss.scroll}catch(e){}
+function keep(){try{var b=$('board');sessionStorage.setItem('sbp:'+DATA.cur+(DATA.big?':big':''),JSON.stringify({sel:N[S.sel]&&!N[S.sel].pending?S.sel:null,col:S.col,fold:S.fold,scroll:b?[b.scrollLeft,b.scrollTop,b.dataset.x0,b.dataset.y0]:null}))}catch(e){}}
+build();
+
+// ---------- 가계도 계산 ----------
+function kids(id){return Object.keys(N).map(function(k){return N[k]}).filter(function(n){return n.parent===id&&!n.pending}).sort(function(a,b){return a.ord-b.ord})}
+function pend(){return Object.keys(N).map(function(k){return N[k]}).filter(function(n){return n.pending}).sort(function(a,b){return a.ord-b.ord})}
+function hasHead(){return Object.keys(N).some(function(k){return N[k].head})}
+function isAnc(x,y){var n=N[y];while(n&&n.parent){if(n.parent===x)return true;n=N[n.parent]}return false}
+function ancestors(id){var a=[];var n=N[id];while(n&&n.parent){n=N[n.parent];if(n)a.unshift(n)}return a}
+function desc(id){var o=[];kids(id).forEach(function(k){o.push(k.id);o=o.concat(desc(k.id))});return o}
+function roleOf(n){if(n.type==='project')return'프로젝트';if(n.pending)return'대기';var d=ancestors(n.id).length;return d===1?'헤드':d===2?'작업':'세부 작업'}
+// 읽기 규칙: 내 md는 한 단계 위 폴더에 저장. 내 폴더 + 위쪽 폴더들 안의 md만 읽는다
+function linSet(){
+  var id=S.sel;if(!id||!N[id]||N[id].pending||N[id].type==='project')return null;
+  var s={p:1};[id].concat(ancestors(id).map(function(a){return a.id})).forEach(function(f){kids(f).forEach(function(k){s[k.id]=1})});return s;
+}
+function pathOf(id){var a=ancestors(id).filter(function(x){return x.type!=='project'}).map(function(x){return x.name});a.push(N[id].name);return a.join('/')}
+function mdPath(id){var n=N[id];return '.sessions/'+(n.parent&&n.parent!=='p'?pathOf(n.parent)+'/':'')+n.name+'.md'}
+var DIM=DATA.big?{w:132,h:34,gx:16,gy:34,pad:22}:{w:100,h:28,gx:8,gy:24,pad:14};
+var BIGW=132;
+function layout(){
+  var pos={},wc={};
+  function vk(id){return S.col[id]?[]:kids(id)}
+  function w(id){if(wc[id]!=null)return wc[id];var k=vk(id);var v=k.length?Math.max(DIM.w,k.reduce(function(s,c){return s+w(c.id)},0)+DIM.gx*(k.length-1)):DIM.w;return wc[id]=v}
+  function place(id,left,d){var W=w(id),k=vk(id);pos[id]={x:left+W/2-DIM.w/2,y:DIM.pad+d*(DIM.h+DIM.gy)};
+    var kw=k.reduce(function(s,c){return s+w(c.id)},0)+DIM.gx*Math.max(k.length-1,0);var l=left+(W-kw)/2;k.forEach(function(c){place(c.id,l,d+1);l+=w(c.id)+DIM.gx})}
+  place('p',DIM.pad,0);return pos;
+}
+function delSet(){var s={};Object.keys(S.chk).forEach(function(id){if(N[id]){s[id]=1;desc(id).forEach(function(d){s[d]=1})}});return s}
+function cnt(o){return Object.keys(o).length}
+
+// ---------- 그리기 ----------
+function nodeHTML(n,style){
+  var lin=linSet(),ds=S.del?delSet():null,cls=['node'];
+  if(n.type==='project')cls.push('project');
+  if(n.head)cls.push('head');
+  if(n.pending)cls.push('pend');
+  if(lin){if(n.id===S.sel)cls.push('cur');else if(lin[n.id])cls.push('lin');else cls.push('dim')}else if(S.sel===n.id)cls.push('cur');
+  if(n.type==='project'||n.head)cls.push('nodel');
+  if(ds&&ds[n.id])cls.push('ckd');
+  var k=kids(n.id);
+  var fold=k.length?(S.col[n.id]?'<span class="fold" data-fold="'+n.id+'" title="펼치기">▸</span><span class="more">+'+desc(n.id).length+'</span>':'<span class="fold" data-fold="'+n.id+'" title="접기">▾</span>'):'';
+  var tg=n.type==='project'?'':n.head?'<span class="tg">헤드</span>':(n.owner&&n.owner!==ME?'<span class="tg" title="'+esc(n.owner)+'">👤'+esc(n.owner)+'</span>':'');
+  var top=n.type==='project'?'':'<i class="dot top" data-id="'+n.id+'" data-side="top"></i>';
+  return '<div class="'+cls.join(' ')+'" data-id="'+n.id+'" style="'+style+'" title="'+esc(n.name)+'">'+top+'<span class="ck rc'+(S.chk[n.id]?' on':'')+'"></span><span class="nm">'+(n.type==='project'?'📁 ':'')+esc(n.name)+'</span>'+tg+fold+'<i class="dot bot" data-id="'+n.id+'" data-side="bot"></i></div>';
+}
+function renderBoard(){
+  var el=$('board');var sl=el.scrollLeft,st=el.scrollTop;
+  var L=layout(),SX=120,SY=80,k=DIM.w/BIGW,raw={};
+  Object.keys(L).forEach(function(id){var ox=0,oy=0,m=N[id];while(m){ox+=m.ox||0;oy+=m.oy||0;m=N[m.parent]}raw[id]={x:L[id].x+ox*k,y:L[id].y+oy*k}});
+  var x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
+  Object.keys(raw).forEach(function(id){var r=raw[id];x0=Math.min(x0,r.x);y0=Math.min(y0,r.y);x1=Math.max(x1,r.x+DIM.w);y1=Math.max(y1,r.y+DIM.h)});
+  var pos={};Object.keys(raw).forEach(function(id){pos[id]={x:raw[id].x-x0+SX,y:raw[id].y-y0+SY}});
+  var W=Math.max(x1-x0+SX*2,el.clientWidth),H=Math.max(y1-y0+SY*2,el.clientHeight);
+  if(el.dataset.x0!=null){sl+=(+el.dataset.x0)-x0;st+=(+el.dataset.y0)-y0}
+  el.dataset.x0=x0;el.dataset.y0=y0;
+  var lin=linSet(),paths='',cards='';
+  Object.keys(pos).forEach(function(id){var n=N[id];if(!n.parent||!pos[n.parent])return;
+    var a=pos[n.parent],b=pos[id];var xa=a.x+DIM.w/2,ya=a.y+DIM.h,xb=b.x+DIM.w/2,yb=b.y,m=(yb-ya)/2;
+    paths+='<path class="'+(lin&&lin[id]&&lin[n.parent]?'lin':'')+'" d="M'+xa+','+ya+' C'+xa+','+(ya+m)+' '+xb+','+(yb-m)+' '+xb+','+yb+'"/>'});
+  Object.keys(pos).forEach(function(id){var p=pos[id];cards+=nodeHTML(N[id],'left:'+p.x+'px;top:'+p.y+'px;width:'+DIM.w+'px;height:'+DIM.h+'px')});
+  el.innerHTML='<div class="inner" style="width:'+W+'px;height:'+H+'px"><svg class="edges" width="'+W+'" height="'+H+'">'+paths+'</svg>'+cards+'</div>';
+  if(!el.dataset.init&&el.clientWidth){
+    el.dataset.init=1;
+    if(S.scroll&&S.scroll[2]!=null){el.scrollLeft=S.scroll[0]+(+S.scroll[2])-x0;el.scrollTop=S.scroll[1]+(+S.scroll[3])-y0}
+    else{el.scrollLeft=pos.p.x+DIM.w/2-el.clientWidth/2;el.scrollTop=SY-DIM.pad-8}
+  }else{el.scrollLeft=sl;el.scrollTop=st}
+}
+function renderTray(){
+  var p=pend();
+  $('tray').innerHTML=p.length?p.map(function(n){return nodeHTML(n,'')}).join(''):'<span class="empty">대기 중인 세션이 없어요. Claude 데스크톱에서 새 세션을 열고 ‘새 세션으로 추가’를 누르세요.</span>';
+}
+function infoHTML(){
+  var n=N[S.sel];
+  if(!n){
+    if(!hasHead())return '<div class="empty">아직 헤드 세션이 없어요. 대기 칸의 세션 점을 끌어서 📁 프로젝트 카드의 <b>아래 점</b>에 놓으면 헤드가 돼요.</div>';
+    return '<div class="empty">카드를 누르면 그 세션이 읽는 md와 예상 토큰이 보여요.</div>';
+  }
+  var notes=(DATA.notes||{})[n.id]||[];
+  if(n.type==='project'){
+    var c=Object.keys(N).filter(function(k){return N[k].type!=='project'&&!N[k].pending}).length;
+    return '<div class="ih"><b>📁 '+esc(n.name)+'</b><span class="vis '+esc(DATA.vis)+'">'+VIS[DATA.vis]+'</span></div><div class="meta">세션 '+c+'개 · 대기 '+pend().length+'개 · '+esc(DATA.owner)+'/'+esc(n.name)+'</div>'+
+      '<div class="lbl" style="margin-top:4px">PROJECT.md 요약 (모든 세션이 읽어요)</div><ul class="note">'+(notes.length?notes.map(function(l){return '<li>'+esc(l)+'</li>'}).join(''):'<li class="mt">아직 없음</li>')+'</ul>'+
+      '<div class="acts"><button data-act="open">PROJECT.md 열기</button></div>';
+  }
+  var anc=ancestors(n.id),ch=kids(n.id),r=roleOf(n),ancIds={};anc.forEach(function(a){ancIds[a.id]=1});
+  var rs=n.pending?{}:linSet();
+  var side=Object.keys(rs).filter(function(x){return x!==n.id&&!ancIds[x]&&N[x].parent!==n.id}).map(function(x){return N[x]});
+  var tok=n.pending?0:600+anc.length*120+(side.length+ch.length)*25;
+  var chips=n.pending?'<span class="chip">연결하면 여기에 나타나요</span>':
+    anc.map(function(a){return '<span class="chip">'+esc(a.type==='project'?'📁 '+a.name:a.name)+' · 요약</span>'}).join('')+
+    side.map(function(x){return '<span class="chip">'+esc(x.name)+' · 한 줄</span>'}).join('')+
+    '<span class="chip me">'+esc(n.name)+' · 전부</span>'+
+    ch.map(function(c){return '<span class="chip">'+esc(c.name)+' · 한 줄</span>'}).join('');
+  var mine=n.owner===ME;
+  var h='<div class="ih"><b>'+esc(n.name)+'</b><span class="role'+(r==='헤드'?' h':'')+'">'+r+'</span></div>'+
+    '<div class="meta">'+(mine?'내 세션':'👤 '+esc(n.owner)+'의 세션')+' · '+esc((n.sid||'-').slice(0,8))+(n.pending?'':' · md는 깃허브에 있어서 누구나 읽고 이어 써요')+'</div>'+
+    (n.pending?'':'<div class="meta">내 md: '+esc(mdPath(n.id))+'</div>')+
+    (notes.length?'<ul class="note">'+notes.map(function(l){return '<li>'+esc(l)+'</li>'}).join('')+'</ul>':'')+
+    '<div class="lbl" style="margin-top:4px">이 세션이 읽는 md</div><div class="chips">'+chips+'</div>'+
+    '<div class="tok">'+(n.pending?'아직 넣는 md 없음':'예상 주입 ≈ <b>'+tok.toLocaleString()+'</b> 토큰')+'</div>'+
+    '<div class="acts">'+(!n.pending&&!n.head?'<button data-act="head">헤드로 지정</button>':'')+
+    (!n.pending?'<button data-act="open">md 열기</button><button data-act="take">내 세션으로 이어받기 ▾</button>':'')+
+    (!n.pending&&!n.head?'<button data-act="unlink">연결 끊기</button>':'')+'</div>';
+  if(S.take===n.id)h+='<div class="lbl">이어받을 내 세션 (Code 탭에서 새로 연 것)</div>'+(recent.length?recent.map(function(x,i){return '<div class="mi" data-takeby="'+i+'">💬 '+esc(x.name)+'<span class="ago">'+esc(x.d)+'</span></div>'}).join(''):'<div class="mi hint">연결 안 된 세션이 없어요</div>');
+  return h;
+}
+function deletable(){return Object.keys(N).filter(function(k){return N[k].type!=='project'&&!N[k].head})}
+function renderHeader(){
+  var pb=$('projbtn');
+  pb.innerHTML=DATA.cur?'<i class="ti ti-chevron-down" aria-hidden="true"></i>📁 <span class="nm">'+esc(DATA.cur)+'</span><span class="vis '+esc(DATA.vis)+'">'+VIS[DATA.vis]+'</span>':'<i class="ti ti-chevron-down" aria-hidden="true"></i><span class="nm">프로젝트 고르기</span>';
+  var ps=DATA.projects||[];
+  $('projmenu').innerHTML=ps.map(function(x){return '<div class="mi" data-proj="'+esc(x.owner+'/'+x.name)+'">📁 '+esc(x.name)+(x.owner!==ME?' <span class="mt">· '+esc(x.owner)+'</span>':'')+'<span class="ago"><span class="vis '+esc(x.vis)+'">'+VIS[x.vis]+'</span></span></div>'}).join('')+
+    '<div class="mi hint" style="display:flex;gap:4px"><input type="text" id="sbp-other" placeholder="다른 사람 저장소: 아이디/이름"><button data-a="openother">열기</button></div>';
+  $('path').textContent=DATA.cur?(DATA.path||''):'';
+  $('path').title=DATA.path||'';
+  var dr=$('delrow');
+  if(!DATA.cur){dr.innerHTML='';}
+  else if(S.del){var all=deletable(),on=all.length&&all.every(function(id){return S.chk[id]});
+    dr.innerHTML='<span class="allck" data-a="allck"><span class="rc'+(on?' on':'')+'"></span>전체 선택</span><button data-a="delcancel">취소</button><button class="red" data-a="delgo">삭제 '+cnt(delSet())+'</button>';}
+  else dr.innerHTML='<button class="ib" data-a="del" title="세션 폴더 삭제"><i class="ti ti-trash" aria-hidden="true"></i></button>';
+  $('addmenu').innerHTML=(recent.length?recent.map(function(r,i){return '<div class="mi" data-add="'+i+'">💬 '+esc(r.name)+'<span class="ago">'+esc(r.d)+'</span></div>'}).join(''):'<div class="mi hint">연결 안 된 Code 탭 세션이 없어요</div>')+'<div class="mi hint">Code 탭에서 연 최근 세션 중 아직 연결 안 된 것</div>';
+  $('bigbtn').style.display=DATA.big?'none':'';
+}
+function renderNew(){
+  var b=$('newp');if(!S.newp){b.innerHTML='';return}
+  var mates=(DATA.mates||[]).concat(Object.keys(S.mates).filter(function(m){return (DATA.mates||[]).indexOf(m)<0}));
+  b.innerHTML='<div class="newp"><div class="lbl" style="margin-top:0">새 프로젝트 이름</div><input type="text" id="sbp-nn" placeholder="영문·숫자·- _ . (예: my-game)" autocomplete="off">'+
+    '<div class="lbl">공개 범위</div><div class="seg">'+['private','friends','public'].map(function(v){return '<button data-vis="'+v+'" data-v="'+v+'" class="'+(S.vis===v?'on':'')+'"><i class="ti '+VIC[v]+'" aria-hidden="true"></i>'+VIS[v]+'</button>'}).join('')+'</div>'+
+    '<div class="mt" style="margin-top:4px">'+VHINT[S.vis]+'</div>'+
+    (S.vis==='friends'?'<div class="lbl">초대할 팀원</div>'+mates.map(function(x){return '<div class="mate" data-mate="'+esc(x)+'"><span class="sq'+(S.mates[x]?' on':'')+'"></span>'+esc(x)+'</div>'}).join('')+'<div style="display:flex;gap:4px;margin-top:4px"><input type="text" id="sbp-mate" placeholder="깃허브 아이디 추가"><button data-a="mateadd">추가</button></div>':'')+
+    '<div class="err" id="sbp-nerr"></div><div style="display:flex;gap:4px;justify-content:flex-end"><button data-a="newcancel">취소</button><button data-a="newgo">만들기</button></div></div>';
+}
+function render(){
+  ROOT.classList.toggle('deling',S.del);
+  renderHeader();renderNew();
+  var has=!!DATA.cur;
+  $('body').classList.toggle('hidden',S.fold||!has);
+  $('foldic').className='ti '+(S.fold?'ti-chevron-down':'ti-chevron-up');
+  if(!has){if(!S.newp)say(DATA.err||'프로젝트를 고르거나 + 새 프로젝트로 만드세요',DATA.err?'bad':'');return}
+  if(!S.fold){renderBoard();renderTray();$('info').innerHTML=infoHTML()}
+}
+
+// ---------- 결과 한 줄 ----------
+var winRes=(typeof res==='function'&&typeof invoke==='function')?res:null;
+function hhmm(){var d=new Date();return ('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2)}
+function say(msg,kind){
+  if(winRes&&kind){winRes(msg,kind==='bad'?'bad':'ok');$('res').style.display='none';return}
+  var e=$('res');e.className='pres '+(kind||'');e.textContent=msg?(kind==='bad'?'⚠ ':kind==='ok'?'✓ ':'')+msg+(kind==='ok'?' '+hhmm():''):'';
+}
+function warn(a,b){say(a+' → '+b,'bad')}
+
+// ---------- 저장: 창이면 깃허브까지, 파일로 열었으면 화면만 ----------
+function send(text){keep();if(typeof sendPrompt==='function'&&DATA.base!=='demo'){sendPrompt(text);return true}return false}
+function save(msg){
+  var nodes={};
+  Object.keys(N).forEach(function(id){var n=N[id];if(n.type==='project'||n.pending)return;
+    var o={name:n.name,parent:n.parent,owner:n.owner,sid:n.sid,ord:n.ord};if(n.head)o.head=true;if(n.ox)o.ox=Math.round(n.ox);if(n.oy)o.oy=Math.round(n.oy);nodes[id]=o});
+  var payload={nodes:nodes,pending:pend().map(function(p){return p.sid})};
+  if(!send('/project save '+DATA.base+' '+msg.replace(/\n/g,' ')+'\n'+JSON.stringify(payload))){render();say(msg,'ok')}
+  else render();
+}
+
+// ---------- 연결 규칙 ----------
+function apply(a,b,side){
+  if(a===b)return;
+  var A=N[a],B=N[b];if(!A||!B)return;
+  if(B.pending)return warn('대기 중인 세션에는 붙일 수 없어요','가계도 안의 카드에 놓으세요');
+  if(A.type==='project')return warn('프로젝트 카드는 옮길 수 없어요','세션 카드의 점을 끌어 주세요');
+  if(A.head)return warn('헤드 세션은 옮길 수 없어요','다른 카드를 누르고 ‘헤드로 지정’을 쓰세요');
+  var wasPend=A.pending,msg;
+  if(side==='bot'){
+    if(B.type==='project'){if(hasHead())return warn('헤드는 하나만 둘 수 있어요','헤드 카드의 아래 점에 놓으세요');A.head=true}
+    if(isAnc(a,b))return warn('자기 아래 세션에는 붙일 수 없어요','다른 세션을 고르세요');
+    A.parent=b;A.ord=++ord;A.pending=false;delete S.col[b];
+    msg=A.head?'가계도: '+A.name+' → 헤드 세션':'가계도: '+A.name+' → '+B.name+' 아래';
+  }else{
+    if(B.type==='project'||B.head)return warn('헤드 위에는 붙일 수 없어요','헤드의 아래 점에 놓으세요');
+    if(isAnc(b,a))return warn('자기 위 세션의 부모가 될 수는 없어요','다른 세션을 고르세요');
+    if(isAnc(a,b)){B.parent=a;B.ord=++ord;msg='가계도: '+B.name+' → '+A.name+' 바로 아래'}
+    else{A.parent=B.parent;A.ord=B.ord;A.pending=false;B.parent=a;B.ord=++ord;msg='가계도: '+A.name+' → '+B.name+' 위에 끼움'}
+  }
+  A.ox=A.oy=0;B.ox=B.oy=0;
+  if(wasPend&&!A.pending&&!A.owner)A.owner=ME;
+  S.sel=a;save(msg);
+}
+function unlink(id){
+  var n=N[id];
+  if(n.type==='project')return warn('프로젝트 카드는 대기 칸에 넣을 수 없어요','세션 카드를 끌어 주세요');
+  if(n.head)return warn('헤드 세션은 연결을 끊을 수 없어요','다른 카드를 누르고 ‘헤드로 지정’을 먼저 쓰세요');
+  kids(id).forEach(function(k){k.parent=n.parent;k.ord=++ord});
+  n.parent=null;n.pending=true;n.ord=++ord;n.ox=n.oy=0;S.sel=null;
+  save('가계도: '+n.name+' 연결 끊음 (대기)');
+}
+
+// ---------- 점 잇기 ----------
+var drag=null,dp=document.getElementById('sbp-dragpath');
+function center(el){var r=el.getBoundingClientRect();return{x:r.left+r.width/2,y:r.top+r.height/2}}
+// ---------- 카드 끌기 / 칠판 이동 ----------
+var cd=null,pan=null,noClick=false;
+function clearOver(){[].forEach.call(ROOT.querySelectorAll('.over'),function(x){x.classList.remove('over')})}
+ROOT.addEventListener('pointerdown',function(e){
+  noClick=false;
+  var d=e.target.closest('.dot');
+  if(d){if(S.del)return;e.preventDefault();var c=center(d);drag={from:d.dataset.id,x:c.x,y:c.y,src:d,hot:null};d.classList.add('src');ROOT.classList.add('dragging');return}
+  var n=e.target.closest('.node');
+  if(n&&!e.target.closest('[data-fold]')&&!S.del){cd={id:n.dataset.id,el:n,x:e.clientX,y:e.clientY,on:false,board:n.closest('.board')};e.preventDefault();return}
+  var b=e.target.closest('.board');
+  if(b&&!n){pan={b:b,x:e.clientX,y:e.clientY,l:b.scrollLeft,t:b.scrollTop};b.classList.add('panning');e.preventDefault()}
+});
+document.addEventListener('pointermove',function(e){
+  if(drag){
+    var t=document.elementFromPoint(e.clientX,e.clientY),d=t&&t.closest('.sbp .dot');
+    if(drag.hot&&drag.hot!==d)drag.hot.classList.remove('hot');
+    var ex=e.clientX,ey=e.clientY;
+    if(d&&d.dataset.id!==drag.from){d.classList.add('hot');drag.hot=d;var c=center(d);ex=c.x;ey=c.y}else drag.hot=null;
+    var m=(ey-drag.y)/2;dp.setAttribute('d','M'+drag.x+','+drag.y+' C'+drag.x+','+(drag.y+m)+' '+ex+','+(ey-m)+' '+ex+','+ey);return;
+  }
+  if(pan){pan.b.scrollLeft=pan.l-(e.clientX-pan.x);pan.b.scrollTop=pan.t-(e.clientY-pan.y);return}
+  if(!cd)return;
+  var dx=e.clientX-cd.x,dy=e.clientY-cd.y;
+  if(!cd.on){
+    if(Math.sqrt(dx*dx+dy*dy)<5)return;
+    cd.on=true;var r=cd.el.getBoundingClientRect();var g=cd.el.cloneNode(true);
+    var wrap=document.createElement('div');wrap.className='sbp'+(DATA.big?' big':'');wrap.style.cssText='position:fixed;left:0;top:0;width:0;height:0;z-index:9999;pointer-events:none';
+    g.classList.add('sbp-ghost');g.style.left=r.left+'px';g.style.top=r.top+'px';g.style.width=r.width+'px';g.style.height=r.height+'px';
+    wrap.appendChild(g);document.body.appendChild(wrap);cd.ghost=g;cd.wrap=wrap;cd.gx=r.left;cd.gy=r.top;
+    cd.el.classList.add('moving');ROOT.classList.add('carding');
+  }
+  cd.ghost.style.left=(cd.gx+dx)+'px';cd.ghost.style.top=(cd.gy+dy)+'px';
+  clearOver();
+  var t2=document.elementFromPoint(e.clientX,e.clientY);if(!t2)return;
+  var n=N[cd.id],tr=t2.closest('.sbp .tray'),tn=t2.closest('.sbp .node');
+  if(tr&&!n.pending)tr.classList.add('over');
+  else if(n.pending&&tn&&tn.dataset.id!==cd.id&&!N[tn.dataset.id].pending)tn.classList.add('over');
+});
+document.addEventListener('pointerup',function(e){
+  if(drag){
+    var t=document.elementFromPoint(e.clientX,e.clientY),d=t&&t.closest('.sbp .dot'),from=drag.from;
+    drag.src.classList.remove('src');if(drag.hot)drag.hot.classList.remove('hot');
+    ROOT.classList.remove('dragging');dp.setAttribute('d','');drag=null;
+    if(d&&d.dataset.id!==from)apply(from,d.dataset.id,d.dataset.side);
+    return;
+  }
+  if(pan){pan.b.classList.remove('panning');pan=null;keep();return}
+  if(!cd)return;var c=cd;cd=null;if(!c.on)return;
+  noClick=true;c.wrap.remove();c.el.classList.remove('moving');ROOT.classList.remove('carding');clearOver();
+  var t3=document.elementFromPoint(e.clientX,e.clientY);if(!t3)return;
+  var n=N[c.id],tr=t3.closest('.sbp .tray'),tn=t3.closest('.sbp .node'),tb=t3.closest('.sbp .board');
+  if(tr){if(!n.pending)unlink(c.id);return}
+  if(n.pending){
+    if(tn&&tn.dataset.id!==c.id&&!N[tn.dataset.id].pending)return apply(c.id,tn.dataset.id,'bot');
+    if(tb)warn('대기 세션은 카드 위에 놓아야 연결돼요','붙일 세션 카드 위에 놓거나 점을 이으세요');
+    return;
+  }
+  if(tb&&tb===c.board){
+    var sc=BIGW/DIM.w;n.ox=(n.ox||0)+(e.clientX-c.x)*sc;n.oy=(n.oy||0)+(e.clientY-c.y)*sc;
+    save('가계도: '+n.name+' 카드 위치');
+  }
+});
+
+// ---------- 누르기 ----------
+function closeMenus(){[].forEach.call(ROOT.querySelectorAll('.menu'),function(m){m.classList.remove('open')})}
+ROOT.addEventListener('click',function(e){
+  if(noClick){noClick=false;return}
+  var t=e.target;
+  var fold=t.closest('[data-fold]');
+  if(fold){var id=fold.dataset.fold;if(S.col[id])delete S.col[id];else S.col[id]=1;keep();render();return}
+  if(t.closest('.dot'))return;
+  var a=t.closest('[data-a]');a=a&&a.dataset.a;
+  if(a==='projmenu'){$('addmenu').classList.remove('open');$('projmenu').classList.toggle('open');return}
+  if(a==='addmenu'){$('projmenu').classList.remove('open');$('addmenu').classList.toggle('open');return}
+  var pj=t.closest('[data-proj]');
+  if(pj){closeMenus();openProject(pj.dataset.proj);return}
+  if(a==='openother'){var v=($('other').value||'').trim();if(!/^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/.test(v))return warn('형식이 달라요','아이디/저장소이름 으로 넣어 주세요');closeMenus();openProject(v);return}
+  if(t.closest('.menu .hint'))return;
+  var ad=t.closest('[data-add]');
+  if(ad){var r=recent.splice(+ad.dataset.add,1)[0],id=newId();
+    N[id]={id:id,name:r.name,parent:null,owner:ME,sid:r.sid,ord:++ord,pending:true,d:r.d};S.sel=id;closeMenus();
+    save('대기 칸에 '+r.name+' 추가');
+    if(!hasHead())say('‘'+r.name+'’을(를) 대기 칸에 넣었어요 → 📁 프로젝트 카드 아래 점에 놓으면 헤드가 돼요','ok');
+    return}
+  var tk=t.closest('[data-takeby]');
+  if(tk){var nn=N[S.take],rr=recent.splice(+tk.dataset.takeby,1)[0],prev=nn.owner;nn.sid=rr.sid;nn.owner=ME;S.take=null;
+    save('가계도: '+nn.name+' 이어받음 ('+(prev===ME?'내 새 세션':prev+' → '+ME)+')');return}
+  if(!t.closest('.mw'))closeMenus();
+  var node=t.closest('.node');
+  if(node){var nid=node.dataset.id,n=N[nid];
+    if(S.del){if(n.type==='project'||n.head)return warn('프로젝트와 헤드는 여기서 못 지워요','헤드는 ‘헤드로 지정’으로 바꾼 뒤 지우세요');
+      if(S.chk[nid])delete S.chk[nid];else S.chk[nid]=1;render();return}
+    S.sel=S.sel===nid?null:nid;S.take=null;keep();render();return}
+  var act=t.closest('[data-act]');
+  if(act){var m=N[S.sel];if(!m)return;var k=act.dataset.act;
+    if(k==='open'){if(!send('/project note '+(m.type==='project'?'p':m.id)))say('md를 열었어요 · '+(m.type==='project'?'.sessions/PROJECT.md':mdPath(m.id)),'ok');return}
+    if(k==='unlink')return unlink(m.id);
+    if(k==='take'){S.take=S.take===m.id?null:m.id;render();return}
+    if(k==='head'){var old=Object.keys(N).map(function(x){return N[x]}).filter(function(x){return x.head})[0];if(!old)return;
+      m.parent='p';old.parent=m.id;old.head=false;m.head=true;m.ox=m.oy=0;old.ox=old.oy=0;m.ord=++ord;
+      save('가계도: '+m.name+' → 새 헤드 ('+old.name+'은 그 아래로)');return}
+  }
+  if(a==='del'){S.del=true;S.sel=null;S.chk={};render();return}
+  if(a==='delcancel'){S.del=false;S.chk={};render();return}
+  if(a==='allck'){var all=deletable(),on=all.every(function(id){return S.chk[id]});S.chk={};if(!on)all.forEach(function(id){S.chk[id]=1});render();return}
+  if(a==='delgo'){var ds=delSet(),c=cnt(ds);if(!c)return warn('고른 세션이 없어요','지울 카드를 누르세요');
+    Object.keys(ds).forEach(function(id){delete N[id]});S.del=false;S.chk={};S.sel=null;save('가계도: 세션 '+c+'개 삭제');return}
+  if(a==='fold'){S.fold=!S.fold;keep();render();return}
+  if(a==='big'){if(!send('/project big'))say('크게 보기 창은 skillbox 창에서 열려요','ok');return}
+  if(a==='pull'){if(!send('/project pull'))say('받기는 skillbox 창에서 돼요','ok');return}
+  if(a==='newp'){S.newp=!S.newp;S.vis='private';S.mates={};render();if(S.newp)setTimeout(function(){var x=$('nn');x&&x.focus()},20);return}
+  if(a==='newcancel'){S.newp=false;render();return}
+  var vb=t.closest('[data-vis]');
+  if(vb){var keepName=$('nn').value;S.vis=vb.dataset.vis;renderNew();$('nn').value=keepName;return}
+  var mt=t.closest('[data-mate]');
+  if(mt){var x=mt.dataset.mate,nm2=$('nn').value;if(S.mates[x])delete S.mates[x];else S.mates[x]=1;renderNew();$('nn').value=nm2;return}
+  if(a==='mateadd'){var mv=($('mate').value||'').trim(),nm3=$('nn').value;if(!/^[A-Za-z0-9-]+$/.test(mv)){$('nerr').textContent='깃허브 아이디만 넣어 주세요 (이메일 안 돼요)';return}S.mates[mv]=1;renderNew();$('nn').value=nm3;return}
+  if(a==='newgo'){
+    var v2=($('nn').value||'').trim(),er=$('nerr');
+    if(!v2){er.textContent='이름을 넣어 주세요';return}
+    if(!/^[A-Za-z0-9._-]+$/.test(v2)){er.textContent='영문·숫자·- _ . 만 쓸 수 있어요';return}
+    if((DATA.projects||[]).some(function(p){return p.name===v2&&p.owner===ME})){er.textContent='같은 이름의 프로젝트가 이미 있어요';return}
+    var ms=Object.keys(S.mates);
+    if(S.vis==='friends'&&!ms.length){er.textContent='친구 전용은 팀원을 한 명 이상 골라 주세요';return}
+    if(!send('/project new '+v2+' '+S.vis+(S.vis==='friends'?' '+ms.join(','):''))){
+      (DATA.projects=DATA.projects||[]).push({name:v2,owner:ME,vis:S.vis});DATA.cur=v2;DATA.vis=S.vis;DATA.tree={};DATA.pending=[];S.newp=false;build();render();say('깃허브에 '+v2+' ('+VIS[S.vis]+') 저장소를 만들었어요','ok');
+    }
+    return}
+});
+ROOT.addEventListener('keydown',function(e){if(e.key==='Enter'&&e.target.id==='sbp-nn'){e.preventDefault();ROOT.querySelector('[data-a=newgo]').click()}});
+function openProject(full){
+  // 프로젝트를 바꾸면 대기 칸은 비워지고, 그 세션들은 ‘새 세션으로 추가’ 목록으로 돌아가요
+  if(send('/project open '+full))return;
+  var nm=full.split('/')[1];pend().forEach(function(p){recent.unshift({sid:p.sid,name:p.name,d:'대기에서'})});
+  var pr=(DATA.projects||[]).filter(function(x){return x.owner+'/'+x.name===full})[0]||{vis:'private',owner:full.split('/')[0]};
+  DATA.cur=nm;DATA.owner=pr.owner;DATA.vis=pr.vis;DATA.tree={};DATA.pending=[];S.sel=null;S.del=false;S.col={};build();
+  var b=$('board');delete b.dataset.init;delete b.dataset.x0;render();say('‘'+nm+'’ 프로젝트를 열었어요','ok');
+}
+render();
+})();
+</script>

@@ -3,7 +3,8 @@
   "identifier": "default",
   "windows": [
     "main",
-    "save"
+    "save",
+    "project"
   ],
   "permissions": [
     "core:default",
