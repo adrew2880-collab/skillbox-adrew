@@ -12,9 +12,9 @@ description: '"/git" 명령어 모음. "/git command"로 목록을 보고, /git 
 ## 창 앱 (Windows · Claude Code 옆에 뜨는 작은 창)
 
 Windows에서는 패널·위젯보다 **창 앱**을 먼저 쓴다. 창은 버튼을 채팅 없이 바로 실행한다.
-- `/git` 또는 "깃 창 열어줘" → 아래 한 줄을 실행하고 `깃 창을 띄웠어요` 한 줄만 답한다.
-  `powershell -NoProfile -ExecutionPolicy Bypass -File "$HOME/.skillbox/bin/launch.ps1"` (없으면 이 스킬 폴더 기준 `../../scripts/launch.ps1` 또는 `../../window/launch.ps1`)
-- "진행 상황 커밋해줘", "저장 창", `/git save` → 같은 명령에 ` -Save`를 붙여 저장 창을 띄우고 `저장 창에서 대화를 고르고 커밋을 누르면 돼요` 한 줄.
+- `/git` 또는 "깃 창 열어줘" → **0절 1단계 명령이 창까지 띄운다**(끝에 `WINDOW=yes`). 고정 패널은 없어졌으니 "패널"이라고 말하지 않는다.
+- "진행 상황 커밋해줘", "저장 창", `/git save` (Code 탭) → 아래 한 줄로 저장 창을 띄우고 `저장 창에서 대화를 고르고 커밋을 누르면 돼요` 한 줄.
+  `powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$(cygpath -w ~/.skillbox/bin/launch.ps1)" -Save </dev/null`
 - 창이 하는 일: 저장 창의 **저장할 대화**에서 고른 Claude Code 대화를 요약해 `PROGRESS.md`에 적고 그 요약을 커밋 메시지로 커밋한다(요약은 `claude -p --model haiku`, 없으면 요청 목록).
 - **일반 채팅**(claude.ai·데스크톱 Chat, Code 탭이 아닌 곳)에서 "진행 상황 커밋해줘" / `/git save`:
   1. 이 대화에서 실제로 한 일을 **제목 1줄(50자 이내) + `- `로 시작하는 3~6줄**(한 일 → 정한 것 → 남은 일)로 정리한다.
@@ -26,7 +26,7 @@ Windows에서는 패널·위젯보다 **창 앱**을 먼저 쓴다. 창은 버�
 
 **1단계: 명령 한 번** (Code 탭. 다른 것을 먼저 읽지 않는다)
 ```bash
-B=~/.skillbox; mkdir -p $B/cache; grep -q '"guided":true' $B/config.json 2>/dev/null && G=yes || G=no; A=$(gh api user -q .login 2>/dev/null || echo NONE); if [ "$A" != NONE ]; then R=$(gh repo list --limit 30 --json name,visibility,pushedAt --jq '[.[]|{n:.name,v:(.visibility|ascii_downcase),d:.pushedAt[0:10]}]' 2>/dev/null || echo '[]'); printf '{"account":"%s","guided":true}\n' "$A" > $B/config.json; printf '{"account":"%s","repos":%s}\n' "$A" "$R" > $B/cache/data.json; fi; E=no; grep -q '"skillbox-git@adrew-codex-duo": *true' ~/.claude/settings.json 2>/dev/null && E=yes; I=no; grep -qs 'skillbox-git@adrew-codex-duo' ~/.claude/plugins/installed_plugins.json && I=yes; if [ -f $B/mod ] && [ $I = yes ]; then M=yes; elif [ $E = yes ] || [ $I = yes ]; then M=pending; else M=no; fi; echo "ACCOUNT=$A MOD=$M GUIDED=$G"
+B=~/.skillbox; mkdir -p $B/cache; grep -q '"guided":true' $B/config.json 2>/dev/null && G=yes || G=no; A=$(gh api user -q .login 2>/dev/null || echo NONE); if [ "$A" != NONE ]; then R=$(gh repo list --limit 30 --json name,visibility,pushedAt --jq '[.[]|{n:.name,v:(.visibility|ascii_downcase),d:.pushedAt[0:10]}]' 2>/dev/null || echo '[]'); printf '{"account":"%s","guided":true}\n' "$A" > $B/config.json; [ -s $B/cache/data.json ] || printf '{"account":"%s","repos":%s}\n' "$A" "$R" > $B/cache/data.json; fi; E=no; grep -q '"skillbox-git@adrew-codex-duo": *true' ~/.claude/settings.json 2>/dev/null && E=yes; I=no; grep -qs 'skillbox-git@adrew-codex-duo' ~/.claude/plugins/installed_plugins.json && I=yes; if [ -f $B/mod ] && [ $I = yes ]; then M=yes; elif [ $E = yes ] || [ $I = yes ]; then M=pending; else M=no; fi; W=no; L=$B/bin/launch.ps1; if [ -f "$L" ] && command -v powershell.exe >/dev/null; then powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$(cygpath -w "$L" 2>/dev/null || echo "$L")" </dev/null && W=yes; fi; echo "ACCOUNT=$A MOD=$M GUIDED=$G WINDOW=$W"
 ```
 - 이 스킬의 Base directory 경로에 `plugins` / `cache` / `adrew-codex-duo` 폴더가 들어 있으면(예: `.claude/plugins/cache/adrew-codex-duo/skillbox-git/…`) **플러그인으로 실행된 것 = 설치됨**. 이때 `MOD=no`가 나와도 `pending`으로 읽는다.
 - `ACCOUNT=NONE`이면 `gh auth login --web`을 열고, 끝나면 같은 명령을 한 번 더.
@@ -35,7 +35,8 @@ B=~/.skillbox; mkdir -p $B/cache; grep -q '"guided":true' $B/config.json 2>/dev/
 
 | 결과 | 할 일 | 답 (이것만, 한 번만) |
 |---|---|---|
-| `MOD=yes` (패널 있음) | 위젯을 그리지 않는다 | `GUIDED=no`면 **안내 4줄**, `yes`면 `깃 창 준비됐어요 (계정 <아이디>)` 한 줄 |
+| `WINDOW=yes` (창이 떴음, **가장 먼저 본다**) | 위젯을 그리지 않는다. 다른 줄은 보지 않는다 | `깃 창을 띄웠어요 (계정 <아이디>)` 한 줄 |
+| `MOD=yes` (예전 패널 표시, 창 없음) | **위젯**(아래 세 줄)을 띄운다 | 위젯 + `깃 창 앱을 받으려면 Claude 앱을 다시 켜 주세요` 한 줄 |
 | `MOD=pending` (설치 대기) | **위젯**(아래 세 줄)을 띄운다 | 위젯 + `앱 새로고침(Ctrl+R) 후 /git` 한 줄 (+ `GUIDED=no`면 안내 4줄) |
 | `MOD=no` (처음, 플러그인 아님) | AskUserQuestion 한 번 `깃 패널 설치할게요 (설정 파일 1곳 수정)` → `예`/`아니요`. `예`면 아래 **설정 합치기** 후 위젯 | 위젯 + `✓ 설치 준비됐어요 → 앱 새로고침(Ctrl+R) 후 /git` 한 줄 (+ 안내 4줄) |
 
@@ -60,7 +61,7 @@ B=~/.skillbox; mkdir -p $B/cache; grep -q '"guided":true' $B/config.json 2>/dev/
 ```html
 <h2 class="sr-only">깃 창</h2><div id="sb-git"></div>
 <script>window.DATA={...};</script>
-<script src="https://cdn.jsdelivr.net/gh/adrew2880-collab/skillbox-adrew@v1.22.0/skills/git/ui/dist/main.js" onerror="document.getElementById('sb-git').innerHTML='<button onclick=&quot;sendPrompt(\'깃 창 전체 코드로 다시 띄워줘\')&quot;>창 다시 띄우기 ↗</button>'"></script>
+<script src="https://cdn.jsdelivr.net/gh/adrew2880-collab/skillbox-adrew@v1.22.1/skills/git/ui/dist/main.js" onerror="document.getElementById('sb-git').innerHTML='<button onclick=&quot;sendPrompt(\'깃 창 전체 코드로 다시 띄워줘\')&quot;>창 다시 띄우기 ↗</button>'"></script>
 ```
 - jsDelivr가 막혀 "깃 창 전체 코드로 다시 띄워줘"가 오면: 스킬 폴더 `ui/main.html`을 통째로 넣되 `<!-- 파일로 바로 열 때만 …-->`부터 첫 `</script>`까지 빼고 `var DATA` 줄만 바꾼다.
 - `ui/dist/*.js`는 `ui/build.py`가 만든다(HTML을 고치면 돌리고 같이 커밋).
