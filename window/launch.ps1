@@ -20,9 +20,17 @@ if ([Console]::IsInputRedirected) {
 }
 @{ cwd = $cwd; at = (Get-Date -Format s) } | ConvertTo-Json | Set-Content (Join-Path $sb "current.json") -Encoding UTF8
 
-if (-not (Test-Path $exe)) {
+# 새 버전이 있으면 받는다 (창이 꺼져 있을 때만 교체, 실패해도 기존 것으로 계속)
+$verFile = Join-Path $bin "version.txt"
+$have = if (Test-Path $verFile) { (Get-Content $verFile -Raw).Trim() } else { "" }
+$latest = ""
+try { $latest = (Invoke-RestMethod -Uri "https://api.github.com/repos/adrew2880-collab/skillbox-adrew/releases/latest" -TimeoutSec 5).tag_name } catch {}
+$running = Get-Process -Name "skillbox-git-window" -ErrorAction SilentlyContinue
+if ((-not (Test-Path $exe)) -or ($latest -and $latest -ne $have -and -not $running)) {
   $url = "https://github.com/adrew2880-collab/skillbox-adrew/releases/latest/download/skillbox-git-window.exe"
-  Invoke-WebRequest -Uri $url -OutFile $exe -UseBasicParsing
+  $tmp = "$exe.download"
+  Invoke-WebRequest -Uri $url -OutFile $tmp -UseBasicParsing
+  if (Test-Path $tmp) { Move-Item -Force $tmp $exe; if ($latest) { Set-Content $verFile $latest } }
   if (-not (Test-Path $exe)) { Write-Output "skillbox git 창을 받지 못했어요 → 인터넷 확인 후 /git"; exit 0 }
 }
 
