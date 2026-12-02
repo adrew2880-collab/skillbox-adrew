@@ -347,6 +347,14 @@ fn git_in(root: &Path, args: &[&str]) -> Out {
 fn has_upstream(root: &Path) -> bool {
     git_in(root, &["rev-parse", "--abbrev-ref", "@{u}"]).ok
 }
+/// 받기: 커밋 안 한 변경은 잠시 치워 뒀다가 되돌리고, 내 커밋은 원격 위에 다시 얹는다
+fn sync_pull(root: &Path) -> Out {
+    let o = git_in(root, &["pull", "--rebase", "--autostash", "--quiet"]);
+    if !o.ok && (root.join(".git").join("rebase-merge").exists() || root.join(".git").join("rebase-apply").exists()) {
+        let _ = git_in(root, &["rebase", "--abort"]);
+    }
+    o
+}
 
 /// 프로젝트 열기: 이 PC에 없으면 받는다(~/skillbox-projects/<이름>)
 pub fn do_open(full: &str) -> R {
@@ -395,7 +403,7 @@ pub fn do_open(full: &str) -> R {
     }
     let root = path.unwrap();
     if has_upstream(&root) {
-        let _ = git_in(&root, &["pull", "--ff-only", "--quiet"]);
+        let _ = sync_pull(&root);
     }
     ensure_sessions(&root, &name);
     // 공개 범위: 전에 적어 둔 것 → 저장소 목록 → 깃허브에 물어보기
@@ -524,9 +532,9 @@ pub fn do_save(base: &str, msg: &str, payload: &str) -> R {
     }
     let up = has_upstream(&root);
     if up {
-        let p = git_in(&root, &["pull", "--ff-only", "--quiet"]);
+        let p = sync_pull(&root);
         if !p.ok {
-            return (false, format!("받기 실패: {} → 이 폴더의 변경을 커밋한 뒤 ↻", first_line(&p.err)), true);
+            return (false, format!("깃허브와 합치다 겹치는 곳이 생겼어요: {} → 이 폴더에서 충돌을 정리한 뒤 ↻", first_line(&p.err)), true);
         }
     }
     let (old_nodes, h) = read_tree(&root);
@@ -585,14 +593,21 @@ pub fn do_save(base: &str, msg: &str, payload: &str) -> R {
     }
     write_json(&tree_file(&root), &json!({"version": 1, "nodes": new_nodes}));
     git_in(&root, &["add", "-A", "--", ".sessions"]);
-    if git_in(&root, &["diff", "--cached", "--quiet"]).ok {
+    if git_in(&root, &["diff", "--cached", "--quiet", "--", ".sessions"]).ok {
         return (true, label, true);
     }
-    let c = git_in(&root, &["commit", "-m", msg]);
+    // .sessions 안만 커밋한다 (작업 폴더의 다른 변경은 건드리지 않음)
+    let c = git_in(&root, &["commit", "-m", msg, "--", ".sessions"]);
     if !c.ok {
         return (false, format!("커밋 실패: {} → 커밋 이름·이메일을 확인", first_line(&c.err)), true);
     }
-    let ps = if up { git_in(&root, &["push", "--quiet"]) } else { git_in(&root, &["push", "-u", "origin", "HEAD"]) };
+    let mut ps = if up { git_in(&root, &["push", "--quiet"]) } else { git_in(&root, &["push", "-u", "origin", "HEAD"]) };
+    if !ps.ok && up {
+        // 그 사이 팀원이 올렸으면 한 번 더 받고 다시 올린다
+        if sync_pull(&root).ok {
+            ps = git_in(&root, &["push", "--quiet"]);
+        }
+    }
     if ps.ok {
         (true, format!("{label} · 깃허브 반영 {}", now()), true)
     } else {
@@ -711,11 +726,11 @@ pub fn do_pull() -> R {
     if !has_upstream(&root) {
         return (true, "아직 깃허브에 올린 적이 없어요".into(), true);
     }
-    let p = git_in(&root, &["pull", "--ff-only", "--quiet"]);
+    let p = sync_pull(&root);
     if p.ok {
         (true, format!("받기 완료 {}", now()), true)
     } else {
-        (false, format!("받기 실패: {} → 이 폴더의 변경을 커밋한 뒤 다시", first_line(&p.err)), true)
+        (false, format!("깃허브와 합치다 겹치는 곳이 생겼어요: {} → 이 폴더에서 충돌을 정리한 뒤 다시", first_line(&p.err)), true)
     }
 }
 
