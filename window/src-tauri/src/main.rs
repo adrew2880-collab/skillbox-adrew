@@ -208,7 +208,11 @@ fn load_data(view: String) -> Value {
 
     // 메인 창
     let mut names: Vec<Value> = repos.iter().map(|r| r["n"].clone()).collect();
-    let browse = read_json(&sb().join("cache").join("browse.json"));
+    // 둘러보기(다른 저장소 파일 목록)는 같은 프로젝트에서만 유지
+    let mut browse = read_json(&sb().join("cache").join("browse.json"));
+    if browse["cwd"].as_str() != Some(proj.to_string_lossy().as_ref()) {
+        browse = json!({});
+    }
     let repo = browse["repo"]
         .as_str()
         .map(String::from)
@@ -672,6 +676,7 @@ fn do_push(o: &str, r: &str) -> R {
     let x = git(&["push", "-u", "origin", "HEAD"]);
     if x.ok {
         refresh_repos();
+        let _ = fs::remove_file(sb().join("cache").join("browse.json"));
         (true, format!("푸시 완료 {}", now()), true)
     } else if x.err.contains("fetch first") || x.err.contains("non-fast-forward") || x.err.contains("rejected") {
         (false, "원격에 새 커밋이 있어요 → 팀원·폴더 창 ↻ 후 받기, 그다음 푸시".into(), false)
@@ -837,7 +842,9 @@ fn do_browse(full: &str, repo: &str) -> R {
         return (false, format!("파일 목록 실패: {}", first_line(&o.err)), false);
     }
     let files: Vec<&str> = o.out.lines().take(300).collect();
-    write_json(&sb().join("cache").join("browse.json"), &json!({"repo": repo, "files": files}));
+    let same = origin().map(|(_, r)| r == repo).unwrap_or(false);
+    let v = if same { json!({}) } else { json!({"repo": repo, "files": files, "cwd": project().to_string_lossy()}) };
+    write_json(&sb().join("cache").join("browse.json"), &v);
     (true, format!("{repo} 파일 목록 불러옴"), true)
 }
 
