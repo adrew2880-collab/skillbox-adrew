@@ -53,6 +53,7 @@ input[type=text]{height:26px;font-size:11px}
     <button onclick="act('commit')"><i class="ti ti-check" aria-hidden="true"></i>커밋</button>
     <button onclick="act('push')"><i class="ti ti-upload" aria-hidden="true"></i>푸시</button>
   </div>
+  <div id="chatbox"></div>
   <p class="mt" style="margin:0 0 4px;color:var(--text-secondary);">저장할 곳</p>
   <div style="border:0.5px solid var(--border);border-radius:var(--radius);">
     <div style="display:flex;align-items:center;gap:6px;padding:4px 8px;">
@@ -74,7 +75,7 @@ input[type=text]{height:26px;font-size:11px}
   </div>
 </div>
 <script>
-var DATA={skill:'skillbox git',project:'프로젝트 이름',account:'owner',repos:[{n:'repo-a',v:'public',d:'오늘'},{n:'repo-b',v:'private',d:'어제'}],sel:{public:'repo-a',private:'repo-b'}};
+var DATA={skill:'skillbox git',project:'프로젝트 이름',account:'owner',repos:[{n:'repo-a',v:'public',d:'오늘'},{n:'repo-b',v:'private',d:'어제'}],sel:{public:'repo-a',private:'repo-b'},chats:[{id:'c1',t:'상점 UI 버튼 위치 정리',d:'오늘 16:20'},{id:'c2',t:'코인 획득 효과음 추가',d:'12-01'}]};
 var repos=DATA.repos,vis='private',open=false,newOpen=false,sel=DATA.sel;
 document.getElementById('skill').textContent=DATA.skill;document.getElementById('proj').textContent=DATA.project;document.getElementById('acct').textContent=DATA.account;document.getElementById('av').textContent=DATA.account.slice(0,2).toUpperCase();
 function draw(){var s=sel[vis],r=repos.filter(function(x){return x.n===s;})[0];document.getElementById('cur').textContent=s||'저장소 없음';document.getElementById('curd').textContent=r?r.d:'';
@@ -82,9 +83,18 @@ var l=document.getElementById('list');if(!open){l.innerHTML='';return;}var h='<d
 function toggle(){open=!open;document.getElementById('chev').style.transform=open?'rotate(180deg)':'none';document.getElementById('exp').setAttribute('aria-label',open?'저장소 접기':'저장소 펼치기');draw();}
 function pick(n){sel[vis]=n;open=false;document.getElementById('chev').style.transform='none';draw();}
 function flip(){vis=vis==='private'?'public':'private';var on=vis==='private';var s=document.getElementById('sw');s.classList.toggle('on',on);s.setAttribute('aria-checked',on);document.getElementById('lp').classList.toggle('act',!on);document.getElementById('lr').classList.toggle('act',on);draw();if(newOpen){toggleNew();toggleNew();}}
-function act(a){if(!sel[vis])return;sendPrompt('/git '+a+' --repo '+DATA.account+'/'+sel[vis]+' (이 대화 진행 상황)');}
+function act(a){if(!sel[vis])return;sendPrompt('/git '+a+' --repo '+DATA.account+'/'+sel[vis]+(a==='commit'&&chat?' --chat '+chat:'')+' (이 대화 진행 상황)');}
+// 저장할 대화: 창(앱)에서만 DATA.chats가 온다. 고른 대화의 진행 상황을 정리해서 커밋한다.
+var chats=DATA.chats||[],chat=chats.length?chats[0].id:'',cOpen=false;
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function drawChat(){var b=document.getElementById('chatbox');if(!chats.length){b.innerHTML='';return;}var c=chats.filter(function(x){return x.id===chat;})[0]||chats[0];
+var h='<p class="mt" style="margin:0 0 4px;color:var(--text-secondary);">저장할 대화</p><div style="border:0.5px solid var(--border);border-radius:var(--radius);margin-bottom:8px;"><div style="display:flex;align-items:center;gap:6px;padding:4px 8px;"><button class="ib" onclick="toggleChat()" aria-label="'+(cOpen?'대화 접기':'대화 펼치기')+'"><i class="ti ti-chevron-down" style="transition:transform .18s;transform:'+(cOpen?'rotate(180deg)':'none')+'" aria-hidden="true"></i></button><i class="ti ti-message" style="font-size:13px;color:var(--text-secondary)" aria-hidden="true"></i><span style="flex:1;min-width:0;font-size:12px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="'+esc(c.t)+'">'+esc(c.t)+'</span><span class="mt">'+esc(c.d)+'</span></div>';
+if(cOpen){h+='<div style="border-top:0.5px solid var(--border);padding:2px 4px;">';chats.forEach(function(x){if(x.id===c.id)return;h+='<div class="repo" onclick="pickChat(\''+esc(x.id)+'\')"><i class="ti ti-message" style="font-size:13px;color:var(--text-muted)" aria-hidden="true"></i><span style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">'+esc(x.t)+'</span><span class="mt">'+esc(x.d)+'</span></div>';});h+='</div>';}
+b.innerHTML=h+'</div>';}
+function toggleChat(){cOpen=!cOpen;drawChat();}
+function pickChat(i){chat=i;cOpen=false;drawChat();}
 function toggleNew(){newOpen=!newOpen;var b=document.getElementById('newbox');if(!newOpen){b.innerHTML='';return;}
 b.innerHTML='<div style="border-top:0.5px solid var(--border);padding:6px 8px;"><p class="mt" style="margin:0 0 4px;color:var(--text-secondary)">새 저장소 ('+(vis==='private'?'프라이빗':'퍼블릭')+')</p><div style="display:flex;gap:4px;align-items:center"><input id="nn" type="text" placeholder="dungeon-guardian" style="flex:1" oninput="document.getElementById(\'nerr\').textContent=\'\'"><button onclick="toggleNew()">취소</button><button onclick="mk()">만들기</button></div><p id="nerr" style="margin:4px 0 0;font-size:11px;color:var(--text-danger)"></p></div>';}
 function mk(){var n=document.getElementById('nn').value.trim(),e=document.getElementById('nerr');if(!n){e.textContent='저장소 이름을 입력해 주세요';return;}if(!/^[A-Za-z0-9._-]+$/.test(n)){e.textContent='영문, 숫자, - _ . 만 쓸 수 있어요';return;}sendPrompt('/git new '+n+' '+vis);}
-draw();
+draw();drawChat();
 </script>

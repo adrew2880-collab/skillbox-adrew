@@ -203,7 +203,7 @@ fn load_data(view: String) -> Value {
             sel[&v] = r["n"].clone();
         }
         let name = proj.file_name().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
-        return json!({"skill": "skillbox git", "project": name, "account": acct, "repos": repos, "sel": sel});
+        return json!({"skill": "skillbox git", "project": name, "account": acct, "repos": repos, "sel": sel, "chats": list_chats(&proj)});
     }
 
     // 메인 창
@@ -379,6 +379,221 @@ fn ensure_remote(o: &str, r: &str) -> Result<(), String> {
             let x = git(&["remote", "add", "origin", &url]);
             if x.ok { Ok(()) } else { Err(format!("저장소 연결 실패: {}", first_line(&x.err))) }
         }
+    }
+}
+
+// ---------- Claude Code 대화 ----------
+/// Claude Code가 대화를 저장하는 폴더 이름 규칙: 경로의 영문·숫자 외 글자를 '-'로
+fn encode_path(p: &Path) -> String {
+    p.to_string_lossy().chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '-' }).collect()
+}
+fn chat_files(proj: &Path) -> Vec<PathBuf> {
+    let root = home().join(".claude").join("projects");
+    let enc = encode_path(proj).to_lowercase();
+    let mut out = Vec::new();
+    if let Ok(rd) = fs::read_dir(&root) {
+        for d in rd.flatten() {
+            if d.file_name().to_string_lossy().to_lowercase() != enc {
+                continue;
+            }
+            if let Ok(files) = fs::read_dir(d.path()) {
+                for f in files.flatten() {
+                    let n = f.file_name().to_string_lossy().to_string();
+                    if n.ends_with(".jsonl") && !n.starts_with("agent-") {
+                        out.push(f.path());
+                    }
+                }
+            }
+        }
+    }
+    out
+}
+/// 메시지 하나에서 사람이 읽을 글만 뽑는다 (도구 결과·시스템 꼬리표는 뺀다)
+fn msg_text(v: &Value) -> String {
+    let c = &v["message"]["content"];
+    let mut t = String::new();
+    if let Some(s) = c.as_str() {
+        t = s.to_string();
+    } else if let Some(a) = c.as_array() {
+        for p in a {
+            if p["type"] == "text" {
+                if let Some(x) = p["text"].as_str() {
+                    t.push_str(x);
+                    t.push('\n');
+                }
+            }
+        }
+    }
+    let re = Regex::new(r"(?s)<(system-reminder|local-command-[a-z]+|command-[a-z]+)>.*?</[a-z-]+>").unwrap();
+    re.replace_all(&t, "").trim().to_string()
+}
+fn read_chat(path: &Path) -> Vec<(bool, String)> {
+    let mut out = Vec::new();
+    for line in fs::read_to_string(path).unwrap_or_default().lines() {
+        let Ok(v) = serde_json::from_str::<Value>(line) else { continue };
+        let ty = v["type"].as_str().unwrap_or("");
+        if (ty != "user" && ty != "assistant") || v["isMeta"] == true || v["isSidechain"] == true {
+            continue;
+        }
+        let t = msg_text(&v);
+        if !t.is_empty() {
+            out.push((ty == "user", t));
+        }
+    }
+    out
+}
+fn chat_title(path: &Path) -> String {
+    for line in fs::read_to_string(path).unwrap_or_default().lines().rev() {
+        if let Ok(v) = serde_json::from_str::<Value>(line) {
+            if v["type"] == "summary" {
+                if let Some(s) = v["summary"].as_str() {
+                    return s.chars().take(40).collect();
+                }
+            }
+        }
+    }
+    read_chat(path)
+        .into_iter()
+        .find(|(u, _)| *u)
+        .map(|(_, t)| t.lines().next().unwrap_or("").chars().take(40).collect())
+        .unwrap_or_default()
+}
+fn list_chats(proj: &Path) -> Vec<Value> {
+    let mut items: Vec<(u128, Value)> = chat_files(proj)
+        .into_iter()
+        .filter_map(|p| {
+            let t = fs::metadata(&p).and_then(|m| m.modified()).ok()?;
+            let title = chat_title(&p);
+            if title.is_empty() {
+                return None;
+            }
+            let ms = t.duration_since(UNIX_EPOCH).ok()?.as_millis();
+            let dt: chrono::DateTime<chrono::Local> = t.into();
+            let d = if dt.date_naive() == chrono::Local::now().date_naive() { dt.format("오늘 %H:%M").to_string() } else { dt.format("%m-%d").to_string() };
+            let id = p.file_stem()?.to_string_lossy().to_string();
+            Some((ms, json!({"id": id, "t": title, "d": d})))
+        })
+        .collect();
+    items.sort_by(|a, b| b.0.cmp(&a.0));
+    items.into_iter().take(8).map(|x| x.1).collect()
+}
+/// 컴퓨터에 깔린 Claude Code 명령(claude) 찾기
+fn claude_cmd() -> Option<(String, Vec<String>)> {
+    let local = home().join(".local").join("bin").join(if cfg!(windows) { "claude.exe" } else { "claude" });
+    if local.exists() {
+        return Some((local.to_string_lossy().to_string(), vec![]));
+    }
+    if run(&home(), "claude", &["--version"]).ok {
+        return Some(("claude".into(), vec![]));
+    }
+    #[cfg(windows)]
+    if run(&home(), "cmd", &["/C", "claude", "--version"]).ok {
+        return Some(("cmd".into(), vec!["/C".into(), "claude".into()]));
+    }
+    None
+}
+/// 대화 기록을 Claude Code(헤드리스)로 요약. 첫 줄 = 커밋 제목, 나머지 = "- " 목록
+fn summarize(transcript: &str) -> Option<(String, String)> {
+    use std::io::Write;
+    let (prog, pre) = claude_cmd()?;
+    let input = format!(
+        "아래는 개발 대화 기록이다. 이 대화에서 실제로 진행된 작업을 한국어로 정리해라.\n\
+         형식(이것만 출력, 다른 말 금지):\n1줄: 커밋 제목 (50자 이내, 무엇을 했는지)\n\
+         다음 줄부터: '- '로 시작하는 3~6줄 (한 일, 정한 것, 남은 일 순서)\n\n=== 대화 기록 ===\n{transcript}"
+    );
+    let mut args: Vec<String> = pre;
+    args.extend(["-p".into(), "Follow the instructions at the top of the input.".into(), "--model".into(), "haiku".into()]);
+    let arg_refs: Vec<&str> = args.iter().map(|s| s.as_str()).collect();
+    let mut child = cmd(&project(), &prog, &arg_refs)
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .ok()?;
+    child.stdin.take()?.write_all(input.as_bytes()).ok()?;
+    let start = std::time::Instant::now();
+    loop {
+        match child.try_wait() {
+            Ok(Some(_)) => break,
+            Ok(None) if start.elapsed().as_secs() < 150 => std::thread::sleep(std::time::Duration::from_millis(300)),
+            _ => {
+                let _ = child.kill();
+                return None;
+            }
+        }
+    }
+    let out = child.wait_with_output().ok()?;
+    let text = String::from_utf8_lossy(&out.stdout).trim().to_string();
+    let mut lines = text.lines().map(str::trim).filter(|l| !l.is_empty());
+    let title = lines.next()?.trim_start_matches(['#', ' ', '*']).chars().take(60).collect::<String>();
+    let body: Vec<String> = lines.filter(|l| l.starts_with('-')).map(String::from).collect();
+    if title.is_empty() || body.is_empty() {
+        return None;
+    }
+    Some((title, body.join("\n")))
+}
+/// 대화 진행 상황을 PROGRESS.md에 적는다 (같은 대화는 덮어씀, 최신이 위)
+fn write_progress(id: &str, title: &str, body: &str) -> Result<(), String> {
+    let path = project().join("PROGRESS.md");
+    let old = fs::read_to_string(&path).unwrap_or_default();
+    let short: String = id.chars().take(8).collect();
+    let block = format!(
+        "<!-- skillbox:chat:{short} -->\n## {title}\n_{}_ · 대화 {short}\n\n{body}\n<!-- /skillbox:chat:{short} -->",
+        chrono::Local::now().format("%Y-%m-%d %H:%M")
+    );
+    let re = Regex::new(&format!(r"(?s)<!-- skillbox:chat:{} -->.*?<!-- /skillbox:chat:{} -->\n*", regex::escape(&short), regex::escape(&short))).unwrap();
+    let rest = re.replace(&old, "").to_string();
+    let rest = rest.trim_start_matches("# 진행 상황").trim_start().to_string();
+    let new = format!("# 진행 상황\n\n{block}\n\n{}", rest);
+    fs::write(&path, new.trim_end().to_string() + "\n").map_err(|e| e.to_string())
+}
+
+fn do_commit_chat(o: &str, r: &str, id: &str) -> R {
+    if let Err(e) = ensure_remote(o, r) {
+        return (false, e, false);
+    }
+    let Some(path) = chat_files(&project()).into_iter().find(|p| p.file_stem().map(|s| s == id).unwrap_or(false)) else {
+        return (false, "고른 대화를 찾지 못했어요 → 창을 닫았다 다시 열어 주세요".into(), false);
+    };
+    let msgs = read_chat(&path);
+    if msgs.is_empty() {
+        return (false, "대화 내용이 비어 있어요".into(), false);
+    }
+    // 최근 대화 위주로 4만 자까지
+    let mut parts: Vec<String> = Vec::new();
+    let mut total = 0;
+    for (u, t) in msgs.iter().rev() {
+        let t: String = t.chars().take(800).collect();
+        let line = format!("{}: {}", if *u { "사용자" } else { "Claude" }, t);
+        total += line.len();
+        if total > 40_000 {
+            break;
+        }
+        parts.push(line);
+    }
+    parts.reverse();
+    let (title, body, ai) = match summarize(&parts.join("\n\n")) {
+        Some((t, b)) => (t, b, true),
+        None => {
+            // Claude Code 명령이 없거나 실패하면: 사용자 요청 목록으로 정리
+            let reqs: Vec<String> = msgs.iter().filter(|(u, _)| *u).rev().take(6).collect::<Vec<_>>().into_iter().rev()
+                .map(|(_, t)| format!("- {}", t.lines().next().unwrap_or("").chars().take(80).collect::<String>()))
+                .collect();
+            (format!("대화 정리: {}", chat_title(&path)), reqs.join("\n"), false)
+        }
+    };
+    if let Err(e) = write_progress(id, &title, &body) {
+        return (false, format!("PROGRESS.md 쓰기 실패: {e}"), false);
+    }
+    git(&["add", "-A"]);
+    if git(&["diff", "--cached", "--quiet"]).ok {
+        return (false, "커밋할 변경이 없어요 → 파일을 고친 뒤 다시".into(), false);
+    }
+    let x = git(&["commit", "-m", &title, "-m", &body]);
+    if x.ok {
+        (true, format!("커밋 완료 {} · {}{}", now(), title, if ai { "" } else { " (요청 목록으로 정리)" }), false)
+    } else {
+        (false, format!("커밋 실패: {} → 커밋 이름·이메일을 확인", first_line(&x.err)), false)
     }
 }
 
@@ -590,7 +805,10 @@ fn to_clipboard(text: &str) -> R {
 }
 
 #[tauri::command]
-fn handle(text: String) -> Value {
+async fn handle(text: String) -> Value {
+    handle_sync(text)
+}
+fn handle_sync(text: String) -> Value {
     let t = text.trim();
     let c = |re: &str| Regex::new(re).unwrap().captures(t);
     let (ok, msg, reload) = if t.starts_with("/git refresh") {
@@ -601,6 +819,8 @@ fn handle(text: String) -> Value {
         do_invite_answer(&m[1] == "accept", &m[2])
     } else if let Some(m) = c(r"^/git invite ([A-Za-z0-9-]+)$") {
         do_invite(&m[1])
+    } else if let Some(m) = c(r"^/git commit --repo ([^/\s]+)/([\w.-]+) --chat ([\w-]+)") {
+        do_commit_chat(&m[1], &m[2], &m[3])
     } else if let Some(m) = c(r"^/git (commit|push) --repo ([^/\s]+)/([\w.-]+)") {
         if &m[1] == "commit" { do_commit(&m[2], &m[3]) } else { do_push(&m[2], &m[3]) }
     } else if let Some(m) = c(r"^/git new ([\w.-]+) (public|private)") {
@@ -639,7 +859,7 @@ fn main() {
     // 점검용: skillbox-git-window --data main|save  /  --do "<명령>"  (창 없이 결과만 출력)
     let args: Vec<String> = std::env::args().collect();
     if args.len() > 2 && (args[1] == "--data" || args[1] == "--do") {
-        let v = if args[1] == "--data" { load_data(args[2].clone()) } else { handle(args[2].clone()) };
+        let v = if args[1] == "--data" { load_data(args[2].clone()) } else { handle_sync(args[2].clone()) };
         println!("{}", serde_json::to_string_pretty(&v).unwrap_or_default());
         return;
     }

@@ -18,6 +18,8 @@ jobs:
         working-directory: window
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -52,3 +54,10 @@ jobs:
           target_commitish: ${{ github.sha }}
           files: window/out/skillbox-git-window.exe
           make_latest: true
+      - name: 플러그인 버전 태그 (jsDelivr 위젯 주소용, 없을 때만)
+        if: github.ref == 'refs/heads/main'
+        shell: pwsh
+        working-directory: .
+        run: |
+          $v = (Get-Content .claude-plugin/plugin.json -Raw | ConvertFrom-Json).version
+          if (-not (git tag -l "v$v")) { git tag "v$v"; git push origin "v$v" }
