@@ -1,0 +1,13 @@
+{
+  "name": "skillbox-git-window",
+  "private": true,
+  "version": "0.1.0",
+  "scripts": {
+    "ui": "node copy-ui.mjs",
+    "tauri": "tauri"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2",
+    "@tabler/icons-webfont": "^3"
+  }
+}

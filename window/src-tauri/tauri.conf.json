@@ -1,0 +1,39 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "skillbox git",
+  "version": "0.1.0",
+  "identifier": "com.adrew.skillboxgit",
+  "build": {
+    "frontendDist": "../ui",
+    "beforeBuildCommand": "node copy-ui.mjs",
+    "beforeDevCommand": "node copy-ui.mjs"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [
+      {
+        "label": "main",
+        "title": "skillbox git",
+        "url": "index.html#main",
+        "width": 704,
+        "height": 440,
+        "alwaysOnTop": true,
+        "resizable": true
+      },
+      {
+        "label": "save",
+        "title": "skillbox git · 저장",
+        "url": "index.html#save",
+        "width": 520,
+        "height": 250,
+        "alwaysOnTop": true,
+        "visible": false
+      }
+    ],
+    "security": { "csp": null }
+  },
+  "bundle": {
+    "active": false,
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/icon.ico"]
+  }
+}

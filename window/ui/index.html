@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>skillbox git</title>
+<link rel="stylesheet" href="tabler/tabler-icons.min.css">
+<style>
+html,body{margin:0;background:Canvas;color-scheme:light dark}
+body{font-family:system-ui,"Malgun Gothic",sans-serif;font-size:13px;padding:10px 10px 0}
+#sb{position:relative}
+#sb.main{width:680px}
+#res{font-size:11px;min-height:26px;display:flex;align-items:center;gap:6px;padding:0 2px;color:var(--text-secondary,#5f5e5a)}
+#res b{font-weight:700}
+#res.ok b{color:var(--fill-success,#2f8a4c)}
+#res.bad b{color:var(--text-danger,#b3261e)}
+#res.wait b{color:var(--text-muted,#8a8984)}
+</style>
+</head>
+<body>
+<div id="sb"></div>
+<div id="res" role="status"></div>
+<script>
+// 창 틀: 확정 HTML을 그대로 넣고, sendPrompt(채팅으로 보내기)를 창이 직접 실행하는 것으로 바꾼다.
+const { invoke } = window.__TAURI__.core;
+const view = location.hash === '#save' ? 'save' : 'main';
+const resEl = document.getElementById('res');
+
+function res(msg, kind) {
+  resEl.className = kind || '';
+  resEl.innerHTML = msg ? '<b>' + (kind === 'ok' ? '✓' : kind === 'bad' ? '⚠' : kind === 'sent' ? '↗' : '…') + '</b><span></span>' : '';
+  if (msg) resEl.querySelector('span').textContent = msg;
+}
+
+window.sendPrompt = async (text) => {
+  res('처리 중…', 'wait');
+  try {
+    const r = await invoke('handle', { text });
+    const kind = r.sent ? 'sent' : r.ok ? 'ok' : 'bad';
+    if (r.reload) {
+      sessionStorage.setItem('res', JSON.stringify([r.msg, kind]));
+      location.reload();
+    } else {
+      res(r.msg, kind);
+    }
+  } catch (e) {
+    res(String(e), 'bad');
+  }
+};
+
+(async () => {
+  const saved = sessionStorage.getItem('res');
+  if (saved) { sessionStorage.removeItem('res'); const [m, k] = JSON.parse(saved); res(m, k); }
+
+  window.DATA = await invoke('load_data', { view });
+  let html = await (await fetch(view === 'save' ? 'thread-save.html' : 'main.html')).text();
+  html = html.replace(/var DATA=\{[\s\S]*?\};\n/, '');   // 예시 DATA 대신 실제 DATA
+  html = html.replace(/ ↗/g, '');                          // 창이 직접 실행하므로 ↗ 표시는 뺀다
+
+  const root = document.getElementById('sb');
+  root.className = view;
+  const tpl = document.createElement('template');
+  tpl.innerHTML = html;
+  for (const node of [...tpl.content.childNodes]) {
+    if (node.nodeName === 'SCRIPT') {
+      const s = document.createElement('script');
+      s.textContent = node.textContent;
+      root.appendChild(s);              // 순서대로 바로 실행된다
+    } else {
+      root.appendChild(node);
+    }
+  }
+
+  // 3초마다 프로젝트·데이터가 바뀌었는지 보고, 바뀌면 다시 그린다(입력 중이면 기다림).
+  let stamp = await invoke('stamp');
+  setInterval(async () => {
+    const s = await invoke('stamp');
+    if (s !== stamp && !(document.activeElement && document.activeElement.matches('input,textarea'))) location.reload();
+  }, 3000);
+})();
+</script>
+</body>
+</html>

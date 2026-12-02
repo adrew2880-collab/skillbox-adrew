@@ -77,3 +77,12 @@ git clone https://github.com/adrew2880-collab/skillbox-adrew.git
 그다음 Code 탭에서 /git을 입력하면 패널이 열린다.
 
 한계: 이 모드의 UI는 Box/Text/Button 수준이라 위젯의 픽셀 단위(24px 버튼, 11px 글자, 0.28초 스위치 애니메이션)는 그대로 옮기지 못한다. 구조와 동작은 맞춘다. 팀원·폴더·프리셋 목록은 빌드 시점 값이고, 버튼은 대화로 명령을 보낸다. 설치 후 Code 탭에서 직접 한 번 확인이 필요하다.
+
+## skillbox git 창 (Claude Code 옆에 띄우는 작은 창)
+
+- 플러그인(`codex-duo-pack`)을 설치하면 Claude Code를 켤 때마다 창이 같이 떠요. 처음 한 번은 실행 파일을 깃허브 릴리스에서 받아요.
+- 창은 확정 디자인(`skills/git/ui/main.html`, `thread-save.html`)을 그대로 쓰고, 버튼은 채팅을 거치지 않고 바로 실행해요. 결과는 맨 아래 한 줄.
+- 트레이 아이콘 → 메인 창 / 저장 창 / 끝내기. X는 숨기기.
+- 필요한 것: Windows 10/11, `git`, `gh`(깃허브 CLI, `gh auth login` 한 번).
+- 창을 안 띄우려면 `%USERPROFILE%\.skillbox\window-off` 파일을 만들어요.
+- 새 버전 빌드: `window-v0.1.1`처럼 태그를 올리면 GitHub Actions가 `skillbox-git-window.exe`를 만들어 릴리스에 올려요.
