@@ -4,6 +4,8 @@ on:
   workflow_dispatch:
   push:
     tags: ["window-v*"]
+    branches: [skillbox-window]
+    paths: ["window/**", "skills/git/ui/**", ".github/workflows/window.yml"]
 
 permissions:
   contents: write
