@@ -474,8 +474,51 @@ fn list_chats(proj: &Path) -> Vec<Value> {
             Some((ms, json!({"id": id, "t": title, "d": d})))
         })
         .collect();
+    // 일반 채팅에서 Claude가 넣어 둔 요약 (~/.skillbox/inbox/*.json)
+    if let Ok(rd) = fs::read_dir(sb().join("inbox")) {
+        for f in rd.flatten() {
+            let p = f.path();
+            if p.extension().map(|e| e != "json").unwrap_or(true) {
+                continue;
+            }
+            let v = read_json(&p);
+            let Some(t) = v["t"].as_str() else { continue };
+            let ms = fs::metadata(&p).and_then(|m| m.modified()).ok().and_then(|t| t.duration_since(UNIX_EPOCH).ok()).map(|d| d.as_millis()).unwrap_or(0);
+            let stem = p.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
+            let d = v["d"].as_str().unwrap_or("").to_string();
+            items.push((ms + 1, json!({"id": format!("inbox-{stem}"), "t": format!("채팅 · {t}"), "d": d})));
+        }
+    }
     items.sort_by(|a, b| b.0.cmp(&a.0));
     items.into_iter().take(8).map(|x| x.1).collect()
+}
+/// 일반 채팅 요약(inbox)을 PROGRESS.md에 쓰고 커밋한다
+fn do_commit_inbox(o: &str, r: &str, id: &str) -> R {
+    if let Err(e) = ensure_remote(o, r) {
+        return (false, e, false);
+    }
+    let stem = id.trim_start_matches("inbox-");
+    let path = sb().join("inbox").join(format!("{stem}.json"));
+    let v = read_json(&path);
+    let (Some(title), Some(body)) = (v["t"].as_str(), v["body"].as_str()) else {
+        return (false, "채팅 요약 파일을 읽지 못했어요 → 채팅에서 다시 \"진행 상황 커밋해줘\"".into(), true);
+    };
+    if let Err(e) = write_progress(id, title, body) {
+        return (false, format!("PROGRESS.md 쓰기 실패: {e}"), false);
+    }
+    git(&["add", "-A"]);
+    if git(&["diff", "--cached", "--quiet"]).ok {
+        return (false, "커밋할 변경이 없어요 → 파일을 고친 뒤 다시".into(), false);
+    }
+    let x = git(&["commit", "-m", title, "-m", body]);
+    if x.ok {
+        let done = sb().join("inbox").join("done");
+        let _ = fs::create_dir_all(&done);
+        let _ = fs::rename(&path, done.join(format!("{stem}.json")));
+        (true, format!("커밋 완료 {} · {}", now(), title), true)
+    } else {
+        (false, format!("커밋 실패: {} → 커밋 이름·이메일을 확인", first_line(&x.err)), false)
+    }
 }
 /// 컴퓨터에 깔린 Claude Code 명령(claude) 찾기
 fn claude_cmd() -> Option<(String, Vec<String>)> {
@@ -536,9 +579,11 @@ fn summarize(transcript: &str) -> Option<(String, String)> {
 fn write_progress(id: &str, title: &str, body: &str) -> Result<(), String> {
     let path = project().join("PROGRESS.md");
     let old = fs::read_to_string(&path).unwrap_or_default();
-    let short: String = id.chars().take(8).collect();
+    let inbox = id.starts_with("inbox-");
+    let short: String = if inbox { id.to_string() } else { id.chars().take(8).collect() };
+    let label = if inbox { "일반 채팅".to_string() } else { format!("Claude Code 대화 {short}") };
     let block = format!(
-        "<!-- skillbox:chat:{short} -->\n## {title}\n_{}_ · 대화 {short}\n\n{body}\n<!-- /skillbox:chat:{short} -->",
+        "<!-- skillbox:chat:{short} -->\n## {title}\n_{}_ · {label}\n\n{body}\n<!-- /skillbox:chat:{short} -->",
         chrono::Local::now().format("%Y-%m-%d %H:%M")
     );
     let re = Regex::new(&format!(r"(?s)<!-- skillbox:chat:{} -->.*?<!-- /skillbox:chat:{} -->\n*", regex::escape(&short), regex::escape(&short))).unwrap();
@@ -820,7 +865,7 @@ fn handle_sync(text: String) -> Value {
     } else if let Some(m) = c(r"^/git invite ([A-Za-z0-9-]+)$") {
         do_invite(&m[1])
     } else if let Some(m) = c(r"^/git commit --repo ([^/\s]+)/([\w.-]+) --chat ([\w-]+)") {
-        do_commit_chat(&m[1], &m[2], &m[3])
+        if m[3].starts_with("inbox-") { do_commit_inbox(&m[1], &m[2], &m[3]) } else { do_commit_chat(&m[1], &m[2], &m[3]) }
     } else if let Some(m) = c(r"^/git (commit|push) --repo ([^/\s]+)/([\w.-]+)") {
         if &m[1] == "commit" { do_commit(&m[2], &m[3]) } else { do_push(&m[2], &m[3]) }
     } else if let Some(m) = c(r"^/git new ([\w.-]+) (public|private)") {

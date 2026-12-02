@@ -16,6 +16,10 @@ Windows에서는 패널·위젯보다 **창 앱**을 먼저 쓴다. 창은 버�
   `powershell -NoProfile -ExecutionPolicy Bypass -File "<이 스킬 폴더>/../../window/launch.ps1"`
 - "진행 상황 커밋해줘", "저장 창", `/git save` → 같은 명령에 ` -Save`를 붙여 저장 창을 띄우고 `저장 창에서 대화를 고르고 커밋을 누르면 돼요` 한 줄.
 - 창이 하는 일: 저장 창의 **저장할 대화**에서 고른 Claude Code 대화를 요약해 `PROGRESS.md`에 적고 그 요약을 커밋 메시지로 커밋한다(요약은 `claude -p --model haiku`, 없으면 요청 목록).
+- **일반 채팅**(claude.ai·데스크톱 Chat, Code 탭이 아닌 곳)에서 "진행 상황 커밋해줘" / `/git save`:
+  1. 이 대화에서 실제로 한 일을 **제목 1줄(50자 이내) + `- `로 시작하는 3~6줄**(한 일 → 정한 것 → 남은 일)로 정리한다.
+  2. PC 연결 도구(device_*)가 있으면 `~/.skillbox` 폴더 접근을 한 번 요청하고, `~/.skillbox/inbox/<YYYYMMDD-HHMMSS>.json`에 UTF-8로 `{"t":"제목","body":"- …\n- …","d":"오늘 HH:MM"}`를 써넣는다(device_commit_files).
+  3. 답은 한 줄: `저장 창 › 저장할 대화에서 "채팅 · <제목>"을 고르고 커밋 → 푸시하면 돼요`. PC 연결이 없으면 정리한 요약만 보여 주고 `PC가 연결된 데스크톱 앱에서 다시 말해 주세요` 한 줄.
 - `launch.ps1`이 없으면(다른 플러그인 폴더에서 실행됨) `%USERPROFILE%\.skillbox\bin\skillbox-git-window.exe`를 바로 실행한다(저장 창은 `--save`). 둘 다 안 되거나 Windows가 아니면 아래 0절(패널·위젯) 순서를 따른다.
 
 ## 0. `/git` 첫 순서 (작은 모델도 이 표만 따른다)

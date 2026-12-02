@@ -85,6 +85,7 @@ git clone https://github.com/adrew2880-collab/skillbox-adrew.git
 - 트레이 아이콘 → 메인 창 / 저장 창 / 끝내기. X는 숨기기.
 - 저장 창 → **저장할 대화**에서 Claude Code 대화를 고르고 **커밋**: 그 대화의 진행 상황을 요약해 `PROGRESS.md`에 적고 요약을 커밋 메시지로 커밋해요. 그다음 **푸시**.
 - Claude Code에서 `/git` → 창 열기, "진행 상황 커밋해줘" → 저장 창 열기.
+- 일반 채팅(Code 탭이 아닌 곳)에서 "진행 상황 커밋해줘" → Claude가 대화를 요약해 `~/.skillbox/inbox`에 넣고, 저장 창 목록에 `채팅 · 제목`으로 떠요. 고르고 커밋 → 푸시.
 - 필요한 것: Windows 10/11, `git`, `gh`(깃허브 CLI, `gh auth login` 한 번).
 - 창을 안 띄우려면 `%USERPROFILE%\.skillbox\window-off` 파일을 만들어요.
 - 새 버전 빌드: 버전(window/src-tauri/tauri.conf.json)을 올려 main에 푸시하면 GitHub Actions가 `skillbox-git-window.exe`를 만들어 릴리스에 올려요.
