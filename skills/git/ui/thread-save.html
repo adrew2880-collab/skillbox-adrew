@@ -76,7 +76,7 @@ input[type=text]{height:26px;font-size:11px}
 </div>
 <script>
 var DATA={skill:'skillbox git',project:'프로젝트 이름',account:'owner',repos:[{n:'repo-a',v:'public',d:'오늘'},{n:'repo-b',v:'private',d:'어제'}],sel:{public:'repo-a',private:'repo-b'},chats:[{id:'c1',t:'상점 UI 버튼 위치 정리',d:'오늘 16:20'},{id:'c2',t:'코인 획득 효과음 추가',d:'12-01'}]};
-var repos=DATA.repos,vis='private',open=false,newOpen=false,sel=DATA.sel;
+var repos=DATA.repos,vis=DATA.vis||'private',open=false,newOpen=false,sel=DATA.sel;
 document.getElementById('skill').textContent=DATA.skill;document.getElementById('proj').textContent=DATA.project;document.getElementById('acct').textContent=DATA.account;document.getElementById('av').textContent=DATA.account.slice(0,2).toUpperCase();
 function draw(){var s=sel[vis],r=repos.filter(function(x){return x.n===s;})[0];document.getElementById('cur').textContent=s||'저장소 없음';document.getElementById('curd').textContent=r?r.d:'';
 var l=document.getElementById('list');if(!open){l.innerHTML='';return;}var h='<div style="border-top:0.5px solid var(--border);padding:2px 4px;">';repos.forEach(function(x){if(x.v!==vis||x.n===s)return;h+='<div class="repo" onclick="pick(\''+x.n+'\')"><i class="ti ti-folder" style="font-size:13px;color:var(--text-muted)" aria-hidden="true"></i><span style="flex:1;">'+x.n+'</span><span class="mt">'+x.d+'</span></div>';});h+='</div>';l.innerHTML=h;}
@@ -96,5 +96,7 @@ function pickChat(i){chat=i;cOpen=false;drawChat();}
 function toggleNew(){newOpen=!newOpen;var b=document.getElementById('newbox');if(!newOpen){b.innerHTML='';return;}
 b.innerHTML='<div style="border-top:0.5px solid var(--border);padding:6px 8px;"><p class="mt" style="margin:0 0 4px;color:var(--text-secondary)">새 저장소 ('+(vis==='private'?'프라이빗':'퍼블릭')+')</p><div style="display:flex;gap:4px;align-items:center"><input id="nn" type="text" placeholder="dungeon-guardian" style="flex:1" oninput="document.getElementById(\'nerr\').textContent=\'\'"><button onclick="toggleNew()">취소</button><button onclick="mk()">만들기</button></div><p id="nerr" style="margin:4px 0 0;font-size:11px;color:var(--text-danger)"></p></div>';}
 function mk(){var n=document.getElementById('nn').value.trim(),e=document.getElementById('nerr');if(!n){e.textContent='저장소 이름을 입력해 주세요';return;}if(!/^[A-Za-z0-9._-]+$/.test(n)){e.textContent='영문, 숫자, - _ . 만 쓸 수 있어요';return;}sendPrompt('/git new '+n+' '+vis);}
+// 지금 폴더의 저장소가 퍼블릭이면 스위치도 퍼블릭에서 시작
+if(vis==='public'){var s0=document.getElementById('sw');s0.classList.remove('on');s0.setAttribute('aria-checked','false');document.getElementById('lp').classList.add('act');document.getElementById('lr').classList.remove('act');}
 draw();drawChat();
 </script>

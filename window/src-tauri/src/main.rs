@@ -203,7 +203,9 @@ fn load_data(view: String) -> Value {
             sel[&v] = r["n"].clone();
         }
         let name = proj.file_name().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
-        return json!({"skill": "skillbox git", "project": name, "account": acct, "repos": repos, "sel": sel, "chats": list_chats(&proj)});
+        // 지금 폴더의 저장소 공개 범위에서 시작 (없으면 프라이빗)
+        let vis = repos.iter().find(|r| r["n"] == o_repo.as_str()).and_then(|r| r["v"].as_str()).unwrap_or("private").to_string();
+        return json!({"skill": "skillbox git", "project": name, "account": acct, "repos": repos, "sel": sel, "vis": vis, "chats": list_chats(&proj)});
     }
 
     // 메인 창
