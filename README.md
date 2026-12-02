@@ -85,4 +85,4 @@ git clone https://github.com/adrew2880-collab/skillbox-adrew.git
 - 트레이 아이콘 → 메인 창 / 저장 창 / 끝내기. X는 숨기기.
 - 필요한 것: Windows 10/11, `git`, `gh`(깃허브 CLI, `gh auth login` 한 번).
 - 창을 안 띄우려면 `%USERPROFILE%\.skillbox\window-off` 파일을 만들어요.
-- 새 버전 빌드: `window-v0.1.1`처럼 태그를 올리면 GitHub Actions가 `skillbox-git-window.exe`를 만들어 릴리스에 올려요.
+- 새 버전 빌드: 버전(window/src-tauri/tauri.conf.json)을 올려 main에 푸시하면 GitHub Actions가 `skillbox-git-window.exe`를 만들어 릴리스에 올려요.

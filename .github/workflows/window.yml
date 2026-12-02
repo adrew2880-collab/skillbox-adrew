@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     tags: ["window-v*"]
-    branches: [skillbox-window]
+    branches: [main, skillbox-window]
     paths: ["window/**", "skills/git/ui/**", ".github/workflows/window.yml"]
 
 permissions:
@@ -37,9 +37,18 @@ jobs:
         with:
           name: skillbox-git-window
           path: window/out/skillbox-git-window.exe
-      - name: 릴리스에 올리기 (태그일 때만)
-        if: startsWith(github.ref, 'refs/tags/window-v')
+      - name: 버전 읽기
+        id: ver
+        shell: pwsh
+        run: |
+          $v = (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
+          "tag=window-v$v" >> $env:GITHUB_OUTPUT
+      - name: 릴리스에 올리기 (main 또는 태그일 때)
+        if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/window-v')
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ steps.ver.outputs.tag }}
+          name: skillbox git 창 ${{ steps.ver.outputs.tag }}
+          target_commitish: ${{ github.sha }}
           files: window/out/skillbox-git-window.exe
           make_latest: true
