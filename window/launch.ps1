@@ -9,6 +9,11 @@ $bin = Join-Path $sb "bin"
 $exe = Join-Path $bin "skillbox-git-window.exe"
 New-Item -ItemType Directory -Force $sb, $bin | Out-Null
 
+# /git 스킬이 늘 같은 경로로 부를 수 있게 이 파일을 ~/.skillbox/bin/launch.ps1 에도 둔다
+$self = $MyInvocation.MyCommand.Path
+$stable = Join-Path $bin "launch.ps1"
+if ($self -and ($self -ne $stable)) { Copy-Item -Force $self $stable }
+
 # 창을 끄고 싶으면 ~/.skillbox/window-off 파일을 만든다
 if (Test-Path (Join-Path $sb "window-off")) { exit 0 }
 

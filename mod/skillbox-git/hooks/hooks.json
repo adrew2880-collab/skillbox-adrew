@@ -1,3 +1,15 @@
 {
-  "modules": ["./register.tsx"]
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "powershell -NoProfile -ExecutionPolicy Bypass -File \"${CLAUDE_PLUGIN_ROOT}/scripts/launch.ps1\"",
+            "timeout": 60
+          }
+        ]
+      }
+    ]
+  }
 }

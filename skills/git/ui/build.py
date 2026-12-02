@@ -68,6 +68,10 @@ def sync_mod() -> None:
     for rel in ("SKILL.md", "reference.md", "ui/main.html", "ui/thread-save.html",
                 "ui/dist/main.js", "ui/dist/thread-save.js"):
         shutil.copyfile(src / rel, dst / rel)
+    # 창 앱 실행기: 플러그인 SessionStart 훅이 부른다
+    scripts = dst.parents[1] / "scripts"
+    scripts.mkdir(exist_ok=True)
+    shutil.copyfile(UI.parents[2] / "window" / "launch.ps1", scripts / "launch.ps1")
     print("synced", dst)
 
 

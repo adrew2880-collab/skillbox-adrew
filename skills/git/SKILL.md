@@ -13,7 +13,7 @@ description: '"/git" 명령어 모음. "/git command"로 목록을 보고, /git 
 
 Windows에서는 패널·위젯보다 **창 앱**을 먼저 쓴다. 창은 버튼을 채팅 없이 바로 실행한다.
 - `/git` 또는 "깃 창 열어줘" → 아래 한 줄을 실행하고 `깃 창을 띄웠어요` 한 줄만 답한다.
-  `powershell -NoProfile -ExecutionPolicy Bypass -File "<이 스킬 폴더>/../../window/launch.ps1"`
+  `powershell -NoProfile -ExecutionPolicy Bypass -File "$HOME/.skillbox/bin/launch.ps1"` (없으면 이 스킬 폴더 기준 `../../scripts/launch.ps1` 또는 `../../window/launch.ps1`)
 - "진행 상황 커밋해줘", "저장 창", `/git save` → 같은 명령에 ` -Save`를 붙여 저장 창을 띄우고 `저장 창에서 대화를 고르고 커밋을 누르면 돼요` 한 줄.
 - 창이 하는 일: 저장 창의 **저장할 대화**에서 고른 Claude Code 대화를 요약해 `PROGRESS.md`에 적고 그 요약을 커밋 메시지로 커밋한다(요약은 `claude -p --model haiku`, 없으면 요청 목록).
 - **일반 채팅**(claude.ai·데스크톱 Chat, Code 탭이 아닌 곳)에서 "진행 상황 커밋해줘" / `/git save`:
@@ -60,7 +60,7 @@ B=~/.skillbox; mkdir -p $B/cache; grep -q '"guided":true' $B/config.json 2>/dev/
 ```html
 <h2 class="sr-only">깃 창</h2><div id="sb-git"></div>
 <script>window.DATA={...};</script>
-<script src="https://cdn.jsdelivr.net/gh/adrew2880-collab/skillbox-adrew@v1.21.0/skills/git/ui/dist/main.js" onerror="document.getElementById('sb-git').innerHTML='<button onclick=&quot;sendPrompt(\'깃 창 전체 코드로 다시 띄워줘\')&quot;>창 다시 띄우기 ↗</button>'"></script>
+<script src="https://cdn.jsdelivr.net/gh/adrew2880-collab/skillbox-adrew@v1.22.0/skills/git/ui/dist/main.js" onerror="document.getElementById('sb-git').innerHTML='<button onclick=&quot;sendPrompt(\'깃 창 전체 코드로 다시 띄워줘\')&quot;>창 다시 띄우기 ↗</button>'"></script>
 ```
 - jsDelivr가 막혀 "깃 창 전체 코드로 다시 띄워줘"가 오면: 스킬 폴더 `ui/main.html`을 통째로 넣되 `<!-- 파일로 바로 열 때만 …-->`부터 첫 `</script>`까지 빼고 `var DATA` 줄만 바꾼다.
 - `ui/dist/*.js`는 `ui/build.py`가 만든다(HTML을 고치면 돌리고 같이 커밋).

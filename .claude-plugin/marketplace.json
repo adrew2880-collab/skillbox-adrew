@@ -1,8 +1,18 @@
 {
   "name": "adrew-codex-duo",
-  "owner": { "name": "adrew2880-collab" },
+  "owner": {
+    "name": "adrew2880-collab"
+  },
   "plugins": [
-    { "name": "codex-duo-pack", "source": "./", "description": "클로드-코덱스 스킬 모음 (codex-duo, codex-duo-code, codex-duo-art, github-hub 외)" },
-    { "name": "skillbox-git", "source": "./mod/skillbox-git", "description": "skillbox git 모드: 팀원·폴더·스킬 패널과 저장(커밋·푸시) 탭" }
+    {
+      "name": "codex-duo-pack",
+      "source": "./",
+      "description": "클로드-코덱스 스킬 모음 (codex-duo, codex-duo-code, codex-duo-art, github-hub 외)"
+    },
+    {
+      "name": "skillbox-git",
+      "source": "./mod/skillbox-git",
+      "description": "skillbox git 창: Claude Code 옆에 뜨는 작은 깃 창(팀원·폴더·스킬·저장)과 /git 스킬"
+    }
   ]
 }

@@ -68,6 +68,8 @@ cd skills && for s in */; do zip -qr ../zips/${s%/}.zip $s; done
 
 ## Code 탭 모드: skillbox git 패널
 
+> skillbox-git 0.15.0부터 이 글자판 패널은 없어지고, 대신 아래 **skillbox git 창**이 Claude Code를 켤 때 자동으로 떠요.
+
 mod/skillbox-git/은 Claude 데스크톱 앱 Code 탭에서 대화 옆에 띄우는 git 패널이다. 탭 3개: 팀원·폴더 / 사용할 스킬(왼쪽 프리셋, 슬라이드 스위치, 아직 안 받은 스킬은 다운로드 버튼) / 저장(커밋·푸시). 디자인은 skills/git/ui/ 위젯과 맞춘다.
 
 설치: 이 폴더를 로컬에 받은 뒤 Code 탭에서 mod/skillbox-git을 플러그인 폴더로 연결한다.
