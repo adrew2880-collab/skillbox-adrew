@@ -39,6 +39,16 @@ if ((-not (Test-Path $exe)) -or ($latest -and $latest -ne $have -and -not $runni
   if (-not (Test-Path $exe)) { Write-Output "skillbox git 창을 받지 못했어요 → 인터넷 확인 후 /git"; exit 0 }
 }
 
-$args2 = @(); if ($Save) { $args2 += "--save" }
-Start-Process -FilePath $exe -ArgumentList $args2 -WindowStyle Normal
+# Claude Code는 훅이 끝나면 훅이 띄운 프로그램도 같이 닫는다.
+# 그래서 Windows(WMI)에게 대신 실행을 맡겨 훅과 떨어진 프로세스로 띄운다.
+$cmdline = '"' + $exe + '"'; if ($Save) { $cmdline += " --save" }
+$started = $false
+try {
+  $r = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = $cmdline; CurrentDirectory = $bin } -ErrorAction Stop
+  if ($r.ReturnValue -eq 0) { $started = $true }
+} catch {}
+if (-not $started) {
+  $args2 = @(); if ($Save) { $args2 += "--save" }
+  Start-Process -FilePath $exe -ArgumentList $args2 -WindowStyle Normal
+}
 exit 0
