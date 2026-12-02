@@ -560,6 +560,16 @@ function openProject(full){
   DATA.cur=nm;DATA.owner=pr.owner;DATA.vis=pr.vis;DATA.tree={};DATA.pending=[];S.sel=null;S.del=false;S.col={};build();
   var b=$('board');delete b.dataset.init;delete b.dataset.x0;render();say('‘'+nm+'’ 프로젝트를 열었어요','ok');
 }
+// 창이 새 데이터를 주면 다시 불러오지 않고 그 자리에서 다시 그린다 (깜빡임 없음)
+window.sbProjectBusy=function(){return !!(drag||cd||pan||S.newp||(document.activeElement&&document.activeElement.matches&&document.activeElement.matches('input')))};
+window.sbProjectUpdate=function(d){
+  if(!d)return;
+  var big=DATA.big,prevCur=DATA.cur;
+  d.big=big;DATA=d;window.DATA=d;ME=DATA.account||ME;recent=(DATA.recent||[]).slice();
+  if(prevCur!==DATA.cur){S.sel=null;S.del=false;S.chk={};S.col={};var b=$('board');delete b.dataset.init;delete b.dataset.x0;delete b.dataset.y0}
+  var keepSel=S.sel;build();if(keepSel&&!N[keepSel])S.sel=null;S.take=null;
+  render();
+};
 render();
 })();
 </script>

@@ -307,9 +307,15 @@ fn load_data(view: String) -> Value {
 
 /// 프로젝트나 데이터 파일이 바뀌었는지 알아보는 도장
 #[tauri::command]
-fn stamp() -> String {
-    let mut files = vec![sb().join("current.json"), data_path(), team_path(), sb().join("presets.json")];
-    files.extend(project::stamp_files());
+fn stamp(view: Option<String>) -> String {
+    // 프로젝트 칸은 자기 파일만, 나머지 칸은 프로젝트 파일을 보지 않는다 (프로젝트를 만질 때 창 전체가 깜빡이지 않게)
+    let files = if view.as_deref().map(|v| v.starts_with("project")).unwrap_or(false) {
+        let mut f = project::stamp_files();
+        f.push(data_path());
+        f
+    } else {
+        vec![sb().join("current.json"), data_path(), team_path(), sb().join("presets.json")]
+    };
     let mut s = String::new();
     for f in files {
         let t = fs::metadata(&f)
@@ -908,7 +914,14 @@ async fn handle(app: AppHandle, text: String) -> Value {
         show(&app, "project");
         return json!({"ok": true, "msg": "프로젝트 창을 열었어요", "reload": false});
     }
-    handle_sync(text)
+    let t = text.trim().to_string();
+    let mut v = handle_sync(text);
+    // 프로젝트 칸의 명령은 칸을 새로 불러오지 않고 새 데이터만 돌려준다 (깜빡임 없음)
+    if t.starts_with("/project ") && !t.starts_with("/project note") {
+        v["reload"] = json!(false);
+        v["data"] = project::load_project(false);
+    }
+    v
 }
 fn handle_sync(text: String) -> Value {
     let t = text.trim();
@@ -977,8 +990,8 @@ fn main() {
         project::hook(&args[2], &args[3], args.get(4).map(|s| s.as_str()));
         return;
     }
-    if args.len() > 2 && (args[1] == "--data" || args[1] == "--do") {
-        let v = if args[1] == "--data" { load_data(args[2].clone()) } else { handle_sync(args[2].clone()) };
+    if args.len() > 2 && (args[1] == "--data" || args[1] == "--do" || args[1] == "--stamp") {
+        let v = if args[1] == "--data" { load_data(args[2].clone()) } else if args[1] == "--stamp" { json!(stamp(Some(args[2].clone()))) } else { handle_sync(args[2].clone()) };
         println!("{}", serde_json::to_string_pretty(&v).unwrap_or_default());
         return;
     }

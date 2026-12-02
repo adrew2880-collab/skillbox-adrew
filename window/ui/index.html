@@ -50,7 +50,11 @@ window.sendPrompt = async (text) => {
   try {
     const r = await invoke('handle', { text });
     const kind = r.sent ? 'sent' : r.ok ? 'ok' : 'bad';
-    if (r.reload) {
+    if (r.data && window.sbProjectUpdate) {
+      // 프로젝트 칸: 다시 불러오지 않고 바뀐 데이터만 넣는다
+      window.sbProjectUpdate(r.data);
+      res(r.msg, kind);
+    } else if (r.reload) {
       sessionStorage.setItem('res', JSON.stringify([r.msg, kind]));
       if (embed && window.parent.sbRes) window.parent.sbRes(r.msg, kind);
       location.reload();
@@ -144,11 +148,22 @@ window.sendPrompt = async (text) => {
   }
 
   // 3초마다 프로젝트·데이터가 바뀌었는지 보고, 바뀌면 다시 그린다(입력 중이면 기다림).
-  // 메인 창 안의 칸(iframe)은 따로 보지 않는다: 칸마다 따로 다시 그리면 깜빡인다.
+  // 메인 창 안의 깃 칸(iframe)은 따로 보지 않는다: 메인 창이 다시 그릴 때 같이 그려진다.
+  // 프로젝트 칸은 자기 파일만 보고, 바뀌면 다시 불러오지 않고 데이터만 바꿔 넣는다.
+  if (view.startsWith('project')) {
+    let ps = await invoke('stamp', { view });
+    setInterval(async () => {
+      const s = await invoke('stamp', { view });
+      if (s === ps || (window.sbProjectBusy && window.sbProjectBusy())) return;
+      ps = s;
+      if (window.sbProjectUpdate) window.sbProjectUpdate(await invoke('load_data', { view }));
+    }, 3000);
+    return;
+  }
   if (embed) return;
-  let stamp = await invoke('stamp');
+  let stamp = await invoke('stamp', { view });
   setInterval(async () => {
-    const s = await invoke('stamp');
+    const s = await invoke('stamp', { view });
     const busy = (d) => { try { const a = d.activeElement; return a && (a.matches('input,textarea') || (a.tagName === 'IFRAME' && busy(a.contentDocument))); } catch (e) { return false; } };
     if (s !== stamp && !busy(document)) location.reload();
   }, 3000);
