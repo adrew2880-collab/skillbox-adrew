@@ -33,6 +33,19 @@ Claude를 머리(대화·설계·리뷰)로, Codex CLI를 몸(코딩·빌드·�
 
 ## 설치
 
+### 처음 쓰는 친구 (Windows · 스킬 + 깃 창 한 번에)
+1. Claude 앱 **Code 탭**에서 아래 두 줄을 보내요.
+   ```
+   /plugin marketplace add adrew2880-collab/skillbox-adrew
+   /plugin install skillbox-git@adrew-codex-duo
+   ```
+   설치를 허용할지 물으면 **허용**.
+2. Claude 앱을 껐다 켜요. Code 탭 세션을 열면 **skillbox git 창**이 자동으로 떠요(처음 한 번 창 프로그램을 깃허브 릴리스에서 받아요. Windows가 "PC 보호" 창을 띄우면 **추가 정보 → 실행**).
+3. 창이 비어 있으면 깃허브 연결이 안 된 거예요: Code 탭에서 `/git`을 보내면 깃허브 로그인(`gh auth login`)을 안내해요.
+- 필요한 것: [Git](https://git-scm.com/download/win), [GitHub CLI](https://cli.github.com/) — 없으면 창 실행 때 알려 줘요. PowerShell 한 줄: `winget install Git.Git GitHub.cli`
+- 팀에 들어가기: 대표자가 창의 **팀원 초대**에 내 깃허브 아이디를 넣으면, 내 창의 맨 위에 초대가 떠요 → **수락**.
+
+
 ### claude.ai / Claude 앱 (다른 계정)
 1. `zips/`에서 원하는 스킬 zip을 내려받는다.
 2. 설정 → 기능(Capabilities) → 스킬에서 업로드한다.

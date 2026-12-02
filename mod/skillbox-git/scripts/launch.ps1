@@ -17,6 +17,12 @@ if ($self -and ($self -ne $stable)) { Copy-Item -Force $self $stable }
 # 창을 끄고 싶으면 ~/.skillbox/window-off 파일을 만든다
 if (Test-Path (Join-Path $sb "window-off")) { exit 0 }
 
+# git·gh가 없으면 창이 비어 보이므로 미리 알려 준다 (훅 출력은 Claude Code 대화에 전달됨)
+$need = @()
+if (-not (Get-Command git -ErrorAction SilentlyContinue)) { $need += "Git" }
+if (-not (Get-Command gh -ErrorAction SilentlyContinue)) { $need += "GitHub CLI" }
+if ($need.Count) { Write-Output ("skillbox git: " + ($need -join ", ") + " 가 필요해요 → PowerShell에서 winget install Git.Git GitHub.cli 후 gh auth login") }
+
 # 훅이 stdin으로 주는 JSON에서 cwd를 읽는다 (없으면 지금 폴더)
 $cwd = (Get-Location).Path
 if ([Console]::IsInputRedirected) {
