@@ -30,7 +30,10 @@ if ([Console]::IsInputRedirected) {
   $raw = [Console]::In.ReadToEnd()
   if ($raw) { $j = $raw | ConvertFrom-Json; if ($j.cwd) { $cwd = $j.cwd }; if ($j.session_id) { $sid = [string]$j.session_id } }
 }
-@{ cwd = $cwd; at = (Get-Date -Format s) } | ConvertTo-Json | Set-Content (Join-Path $sb "current.json") -Encoding UTF8
+# 폴더가 그대로면 다시 쓰지 않는다 (창은 이 파일이 바뀌면 다시 그려서, 자주 쓰면 깜빡인다)
+$curFile = Join-Path $sb "current.json"
+$old = ""; if (Test-Path $curFile) { try { $old = (Get-Content $curFile -Raw | ConvertFrom-Json).cwd } catch {} }
+if ($old -ne $cwd) { @{ cwd = $cwd; at = (Get-Date -Format s) } | ConvertTo-Json | Set-Content $curFile -Encoding UTF8 }
 
 # 새 버전이 있으면 받는다 (창이 꺼져 있을 때만 교체, 실패해도 기존 것으로 계속)
 $verFile = Join-Path $bin "version.txt"

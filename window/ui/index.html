@@ -97,7 +97,11 @@ window.sendPrompt = async (text) => {
     document.body.style.padding = '0';
     resEl.style.display = 'none';
     const frId = view === 'save' ? 'savefr' : 'projfr';
-    const fit = () => { const f = window.parent.document.getElementById(frId); if (f) f.style.height = Math.ceil(document.body.getBoundingClientRect().height) + 'px'; };
+    const fit = () => {
+      const f = window.parent.document.getElementById(frId);
+      const px = Math.ceil(document.body.getBoundingClientRect().height) + 'px';
+      if (f && f.style.height !== px) f.style.height = px;
+    };
     new ResizeObserver(fit).observe(document.body); fit();
   } else {
     var last = 0;
@@ -140,10 +144,13 @@ window.sendPrompt = async (text) => {
   }
 
   // 3초마다 프로젝트·데이터가 바뀌었는지 보고, 바뀌면 다시 그린다(입력 중이면 기다림).
+  // 메인 창 안의 칸(iframe)은 따로 보지 않는다: 칸마다 따로 다시 그리면 깜빡인다.
+  if (embed) return;
   let stamp = await invoke('stamp');
   setInterval(async () => {
     const s = await invoke('stamp');
-    if (s !== stamp && !(document.activeElement && document.activeElement.matches('input,textarea'))) location.reload();
+    const busy = (d) => { try { const a = d.activeElement; return a && (a.matches('input,textarea') || (a.tagName === 'IFRAME' && busy(a.contentDocument))); } catch (e) { return false; } };
+    if (s !== stamp && !busy(document)) location.reload();
   }, 3000);
 })();
 </script>
