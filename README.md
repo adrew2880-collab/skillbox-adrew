@@ -46,7 +46,8 @@ Claude를 머리(대화·설계·리뷰)로, Codex CLI를 몸(코딩·빌드·�
    ```
    (Git·GitHub CLI가 이미 있으면 위 두 줄은 건너뛰어도 돼요. `winget` 뒤에 PowerShell을 한 번 새로 열어야 `gh`가 잡힐 수 있어요.)
 2. Claude 앱을 껐다 켜요. Code 탭 세션을 열면 **skillbox git 창**이 자동으로 떠요(처음 한 번 창 프로그램을 받아요. "PC 보호"나 백신 창이 뜨면 **추가 정보 → 실행** 또는 검사가 끝날 때까지 기다리기).
-3. 업데이트할 때는 PowerShell에서:
+3. **업데이트는 자동이에요 (창 0.2.2부터).** 창이 켜질 때 창 프로그램·adrew-project 스킬·플러그인 새 버전을 확인해서 받아요. 플러그인을 받으면 창 맨 아래에 "Claude 앱을 다시 켜면 적용돼요"가 떠요.
+   자동이 안 될 때만 PowerShell에서:
    ```powershell
    $env:CLAUDE_CODE_PLUGIN_GIT_TIMEOUT_MS = "300000"
    $c = "$env:USERPROFILE\.local\bin\claude.exe"; if (-not (Test-Path $c)) { $c = "claude" }

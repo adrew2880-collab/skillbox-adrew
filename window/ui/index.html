@@ -133,6 +133,7 @@ window.sendPrompt = async (text) => {
         setTimeout(apply, 0);
       }
     }
+    if (view === 'main' && DATA.notice) res(DATA.notice, 'ok');   // 자동 업데이트 안내
     // 섹션을 접거나 펴면 창 높이도 내용에 맞춘다
     // (크게 보기 창은 사용자가 크기를 정한다)
     if (view !== 'project-big') { new ResizeObserver(fitWin).observe(document.body); fitWin(); }

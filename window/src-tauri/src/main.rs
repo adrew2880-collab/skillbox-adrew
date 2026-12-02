@@ -187,7 +187,10 @@ fn load_data(view: String) -> Value {
         // adrew-project 스킬 자동 업데이트 (창이 켜질 때 한 번, 뒤에서)
         static ONCE: std::sync::Once = std::sync::Once::new();
         ONCE.call_once(|| {
-            std::thread::spawn(project::auto_update_ext);
+            std::thread::spawn(|| {
+                project::auto_update_ext();
+                project::auto_update_plugins();
+            });
         });
     }
     let d = read_json(&data_path());
@@ -282,6 +285,13 @@ fn load_data(view: String) -> Value {
         json!([{"t": "관리", "c": "violet", "m": [{"n": acct, "r": "관리자", "p": "/ (전체)"}]}])
     };
     let t = read_json(&team_path());
+    // 뒤에서 받은 업데이트 안내는 한 번만 보여 준다
+    let notice = d["notice"].as_str().unwrap_or("").to_string();
+    if !notice.is_empty() {
+        edit_json(&data_path(), |m| {
+            m.remove("notice");
+        });
+    }
 
     json!({
         "account": acct, "team": team, "repos": names, "repo": repo, "files": files,
@@ -290,7 +300,8 @@ fn load_data(view: String) -> Value {
         "invites": t["invites"].as_array().cloned().unwrap_or_default(),
         "fetch": t["fetch"].clone(),
         "failed": d["failed"].clone(),
-        "projectExt": project::ext_installed()
+        "projectExt": project::ext_installed(),
+        "notice": notice
     })
 }
 

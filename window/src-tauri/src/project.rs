@@ -649,6 +649,61 @@ pub fn auto_update_ext() {
     }
 }
 
+/// 깔린 플러그인 버전 (~/.claude/plugins/installed_plugins.json)
+fn installed_version(inst: &Value, key: &str) -> Option<String> {
+    let e = inst["plugins"].get(key).or_else(|| inst.get(key))?;
+    let first = if let Some(a) = e.as_array() { a.first()?.clone() } else { e.clone() };
+    first["version"].as_str().map(String::from)
+}
+
+/// 창이 켜질 때 한 번: 깃허브의 플러그인 버전이 더 새로우면 claude 명령으로 받는다.
+/// (직접 만든 마켓플레이스는 Claude Code가 기본으로 자동 업데이트하지 않는다)
+pub fn auto_update_plugins() {
+    let inst = read_json(&home().join(".claude").join("plugins").join("installed_plugins.json"));
+    let targets = [
+        ("skillbox-git", "mod/skillbox-git/.claude-plugin/plugin.json"),
+        ("codex-duo-pack", ".claude-plugin/plugin.json"),
+    ];
+    let mut todo = Vec::new();
+    for (name, path) in targets {
+        let key = format!("{name}@adrew-codex-duo");
+        let Some(have) = installed_version(&inst, &key) else { continue };
+        let api = format!("repos/{SKILL_REPO}/contents/{path}");
+        let o = run(&home(), "gh", &["api", &api, "-H", "Accept: application/vnd.github.raw"]);
+        let want = serde_json::from_str::<Value>(&o.out).ok().and_then(|v| v["version"].as_str().map(String::from));
+        if let Some(w) = want {
+            if w != have {
+                todo.push((key, w));
+            }
+        }
+    }
+    if todo.is_empty() {
+        return;
+    }
+    let Some((prog, pre)) = claude_cmd() else { return };
+    let runc = |extra: &[&str]| -> bool {
+        let mut a: Vec<String> = pre.clone();
+        a.extend(extra.iter().map(|s| s.to_string()));
+        let r: Vec<&str> = a.iter().map(|s| s.as_str()).collect();
+        let mut c = cmd(&home(), &prog, &r);
+        c.env("CLAUDE_CODE_PLUGIN_GIT_TIMEOUT_MS", "300000").env("CLAUDE_CODE_PLUGIN_PREFER_HTTPS", "1");
+        c.output().map(|o| o.status.success()).unwrap_or(false)
+    };
+    if !runc(&["plugin", "marketplace", "update", "adrew-codex-duo"]) {
+        return;
+    }
+    let done: Vec<String> = todo
+        .iter()
+        .filter(|(k, _)| runc(&["plugin", "update", k]))
+        .map(|(k, v)| format!("{} {v}", k.split('@').next().unwrap_or(k)))
+        .collect();
+    if !done.is_empty() {
+        edit_json(&data_path(), |m| {
+            m.insert("notice".into(), json!(format!("플러그인 새 버전을 받았어요 ({}) → Claude 앱을 다시 켜면 적용돼요", done.join(", "))));
+        });
+    }
+}
+
 pub fn do_pull() -> R {
     let Some((_, root, _)) = cur_entry() else {
         return (false, "프로젝트를 먼저 고르세요".into(), false);
@@ -835,6 +890,14 @@ mod tests {
         n["c2"]["name"] = json!("보스 AI");
         uniq_names(&mut n);
         assert_eq!(name_of(&n, "c2"), "보스 AI (2)");
+    }
+    #[test]
+    fn plugin_version() {
+        let v2 = json!({"version": 2, "plugins": {"skillbox-git@adrew-codex-duo": [{"scope": "user", "version": "0.16.0"}]}});
+        assert_eq!(installed_version(&v2, "skillbox-git@adrew-codex-duo").as_deref(), Some("0.16.0"));
+        let v1 = json!({"skillbox-git@adrew-codex-duo": {"version": "0.15.4"}});
+        assert_eq!(installed_version(&v1, "skillbox-git@adrew-codex-duo").as_deref(), Some("0.15.4"));
+        assert_eq!(installed_version(&v2, "nope@x"), None);
     }
     #[test]
     fn sum() {
