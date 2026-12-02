@@ -1,4 +1,4 @@
-# skillbox git 창 띄우기 (Claude Code SessionStart 훅과 /git 이 부른다)
+﻿# skillbox git 창 띄우기 (Claude Code SessionStart 훅과 /git 이 부른다)
 # 1) 지금 작업 폴더를 ~/.skillbox/current.json 에 적는다
 # 2) 창 실행 파일이 없으면 깃허브 릴리스에서 한 번 받는다
 # 3) 창을 띄운다 (이미 떠 있으면 기존 창이 앞으로 나온다)

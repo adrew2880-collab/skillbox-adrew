@@ -1,5 +1,8 @@
 {
   "name": "skillbox-git",
   "version": "0.15.0",
-  "description": "skillbox git 창 + git 스킬: Claude Code 옆에 뜨는 작은 창(팀원·폴더·사용할 스킬, 저장)"
+  "description": "skillbox git 창 + git 스킬: Claude Code 옆에 뜨는 작은 창(팀원·폴더·사용할 스킬, 저장)",
+  "author": {
+    "name": "adrew2880-collab"
+  }
 }
