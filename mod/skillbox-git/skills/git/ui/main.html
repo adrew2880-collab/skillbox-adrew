@@ -24,6 +24,9 @@ html.noti .ti-plus::before{content:"+"}html.noti .ti-puzzle::before{content:"�
 </script>
 <style>
 button{height:24px;min-height:24px;font-size:11px;padding:0 6px;line-height:1;white-space:nowrap;display:inline-flex;align-items:center;gap:3px;color:var(--text-secondary);letter-spacing:-0.2px}
+/* 누를 수 있으면 흰(본문) 글자, 누를 수 없으면 흐린 보조 글자 */
+button:not(:disabled){color:var(--text-primary)}
+button:disabled{color:var(--text-secondary);cursor:default}
 button .ti{font-size:11px}
 input[type=text]{height:26px;font-size:11px}
 .card{background:var(--surface-2);border:0.5px solid var(--border);border-radius:12px;padding:8px 10px;box-sizing:border-box}
@@ -122,9 +125,9 @@ function answer(id,a){sendPrompt('/git invite '+(a?'accept':'decline')+' '+id);}
 function renderFetch(){var f=DATA.fetch,h='';if(f&&f.at){h+='<p class="mt" style="margin:2px 0">마지막 확인 '+f.at+'</p>';if(f.n>0)h+='<div class="tr"><span class="fn">🆕 '+f.n+'건 · '+f.by+' · '+f.when+' · '+f.where+'</span><button onclick="sendPrompt(\'/git pull\')">받기 ↗</button></div>';if(f.err)h+='<p class="mt" style="margin:2px 0;color:var(--text-danger)">'+f.err+'</p>';}document.getElementById('b-fetch').innerHTML=h;}
 function refresh(){document.getElementById('c-ref').classList.add('spin');sendPrompt('/git refresh');}
 function invMsg(s){s=s.trim();if(!s)return '';if(s.indexOf('@')>=0)return '⚠️ 개인 저장소는 깃허브 아이디로만 초대돼요 → 친구 깃허브 아이디를 넣어주세요';if(!/^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$/.test(s))return '⚠️ 깃허브 아이디 모양이 아니에요 → 영문·숫자·하이픈(-)만, 39자까지';return '';}
-function invChk(){document.getElementById('inverr').textContent=invMsg(document.getElementById('invid').value);}
+function invChk(){var v=document.getElementById('invid').value;document.getElementById('inverr').textContent=invMsg(v);document.getElementById('invbtn').disabled=!v.trim();}
 function sendInvite(){var v=document.getElementById('invid').value,m=invMsg(v);document.getElementById('inverr').textContent=m;if(m||!v.trim())return;sendPrompt('/git invite '+v.trim());}
-document.getElementById('b-invite').innerHTML='<div style="display:flex;gap:4px;margin-top:4px"><input id="invid" type="text" placeholder="친구 깃허브 아이디" aria-label="팀원 초대: 깃허브 아이디" style="flex:1;min-width:0" oninput="invChk()"><button onclick="sendInvite()"><i class="ti ti-user-plus" aria-hidden="true"></i>초대 ↗</button></div><p id="inverr" class="mt" style="margin:2px 0 0;color:var(--text-danger)"></p>';
+document.getElementById('b-invite').innerHTML='<div style="display:flex;gap:4px;margin-top:4px"><input id="invid" type="text" placeholder="친구 깃허브 아이디" aria-label="팀원 초대: 깃허브 아이디" style="flex:1;min-width:0" oninput="invChk()"><button id="invbtn" disabled onclick="sendInvite()"><i class="ti ti-user-plus" aria-hidden="true"></i>초대 ↗</button></div><p id="inverr" class="mt" style="margin:2px 0 0;color:var(--text-danger)"></p>';
 renderInv();renderFetch();
 var repos=DATA.repos,cur=DATA.repo,rOpen=false,ok=/\.(md|json|txt|cs|py|ts|js|zip|png|csv|yml|yaml)$/i,open={},folded={};
 function tree(files){var root={d:{},f:[]};files.forEach(function(p){var parts=p.split('/'),n=root;for(var i=0;i<parts.length-1;i++){n.d[parts[i]]=n.d[parts[i]]||{d:{},f:[]};n=n.d[parts[i]];}n.f.push(parts[parts.length-1]);});return root;}

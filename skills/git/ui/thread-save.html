@@ -24,6 +24,9 @@ html.noti .ti-plus::before{content:"+"}html.noti .ti-puzzle::before{content:"�
 </script>
 <style>
 button{height:24px;min-height:24px;font-size:11px;padding:0 6px;line-height:1;white-space:nowrap;display:inline-flex;align-items:center;gap:3px;color:var(--text-secondary);letter-spacing:-0.2px}
+/* 누를 수 있으면 흰(본문) 글자, 누를 수 없으면 흐린 보조 글자 */
+button:not(:disabled){color:var(--text-primary)}
+button:disabled{color:var(--text-secondary);cursor:default}
 button .ti{font-size:11px}
 input[type=text]{height:26px;font-size:11px}
 .sw{position:relative;width:32px;height:18px;border-radius:9px;background:var(--fill-secondary);border:0.5px solid var(--border-strong);cursor:pointer;flex-shrink:0;transition:background-color .28s ease}
@@ -50,8 +53,8 @@ input[type=text]{height:26px;font-size:11px}
     </div>
   </div>
   <div style="display:flex;align-items:center;gap:4px;margin-bottom:8px;">
-    <button onclick="act('commit')"><i class="ti ti-check" aria-hidden="true"></i>커밋</button>
-    <button onclick="act('push')"><i class="ti ti-upload" aria-hidden="true"></i>푸시</button>
+    <button id="cbtn" onclick="act('commit')"><i class="ti ti-check" aria-hidden="true"></i>커밋</button>
+    <button id="pbtn2" onclick="act('push')"><i class="ti ti-upload" aria-hidden="true"></i>푸시</button>
   </div>
   <div id="chatbox"></div>
   <p class="mt" style="margin:0 0 4px;color:var(--text-secondary);">저장할 곳</p>
@@ -78,7 +81,7 @@ input[type=text]{height:26px;font-size:11px}
 var DATA={skill:'skillbox git',project:'프로젝트 이름',account:'owner',repos:[{n:'repo-a',v:'public',d:'오늘'},{n:'repo-b',v:'private',d:'어제'}],sel:{public:'repo-a',private:'repo-b'},chats:[{id:'c1',t:'상점 UI 버튼 위치 정리',d:'오늘 16:20'},{id:'c2',t:'코인 획득 효과음 추가',d:'12-01'}]};
 var repos=DATA.repos,vis=DATA.vis||'private',open=false,newOpen=false,sel=DATA.sel;
 document.getElementById('skill').textContent=DATA.skill;document.getElementById('proj').textContent=DATA.project;document.getElementById('acct').textContent=DATA.account;document.getElementById('av').textContent=DATA.account.slice(0,2).toUpperCase();
-function draw(){var s=sel[vis],r=repos.filter(function(x){return x.n===s;})[0];document.getElementById('cur').textContent=s||'저장소 없음';document.getElementById('curd').textContent=r?r.d:'';
+function draw(){var s=sel[vis];document.getElementById('cbtn').disabled=document.getElementById('pbtn2').disabled=!s;s=sel[vis];var r=repos.filter(function(x){return x.n===s;})[0];document.getElementById('cur').textContent=s||'저장소 없음';document.getElementById('curd').textContent=r?r.d:'';
 var l=document.getElementById('list');if(!open){l.innerHTML='';return;}var h='<div style="border-top:0.5px solid var(--border);padding:2px 4px;">';repos.forEach(function(x){if(x.v!==vis||x.n===s)return;h+='<div class="repo" onclick="pick(\''+x.n+'\')"><i class="ti ti-folder" style="font-size:13px;color:var(--text-muted)" aria-hidden="true"></i><span style="flex:1;">'+x.n+'</span><span class="mt">'+x.d+'</span></div>';});h+='</div>';l.innerHTML=h;}
 function toggle(){open=!open;document.getElementById('chev').style.transform=open?'rotate(180deg)':'none';document.getElementById('exp').setAttribute('aria-label',open?'저장소 접기':'저장소 펼치기');draw();}
 function pick(n){sel[vis]=n;open=false;document.getElementById('chev').style.transform='none';draw();}
