@@ -88,7 +88,7 @@ html.noti .ti-message::before{content:"💬"}html.noti .ti-x::before{content:"�
 .sbp .fold{flex:none;width:15px;height:15px;border-radius:4px;display:inline-flex;align-items:center;justify-content:center;color:var(--text-muted);font-size:10px;cursor:pointer}
 .sbp .fold:hover{background:var(--fill-ghost-hover);color:var(--text-primary)}
 .sbp .more{font-size:10px;color:var(--text-muted)}
-.sbp .syncb{position:absolute;left:50%;top:-27px;transform:translateX(-50%);height:20px;min-height:20px;padding:0 8px;font-size:10px;border-radius:10px;border-color:var(--text-accent);color:var(--text-accent);background:var(--bg-accent);z-index:4;cursor:pointer}
+.sbp .syncb{position:absolute;left:100%;top:50%;transform:translate(6px,-50%);height:20px;min-height:20px;padding:0 8px;font-size:10px;border-radius:10px;border-color:var(--text-accent);color:var(--text-accent);background:var(--bg-accent);z-index:4;cursor:pointer}
 .sbp .node.unsync{border-style:dashed;border-color:var(--text-accent)}
 .sbp .node.md{border-radius:3px;background:linear-gradient(225deg,transparent 7px,var(--surface-2) 7px);border-top-right-radius:0}
 .sbp .node.md::after{content:"";position:absolute;top:-0.5px;right:-0.5px;width:10px;height:10px;background:linear-gradient(to left bottom,transparent 50%,var(--border-stronger) 50%);border-bottom-left-radius:2px;pointer-events:none}
@@ -173,7 +173,7 @@ html.noti .ti-message::before{content:"💬"}html.noti .ti-x::before{content:"�
           <div class="board" id="sbp-board"></div>
           <div class="lbl">대기 · 연결 안 된 세션</div>
           <div class="tray" id="sbp-tray"></div>
-          <div class="row" style="margin:6px 0 0">
+          <div class="row" style="margin:6px 0 0;align-items:flex-start">
             <div class="mw">
               <button data-a="addmenu" style="width:100%;justify-content:center"><i class="ti ti-plus" aria-hidden="true"></i>새 세션으로 추가<i class="ti ti-chevron-down" aria-hidden="true"></i></button>
               <div class="menu" id="sbp-addmenu"></div>
@@ -395,7 +395,8 @@ function say(msg,kind){
 function warn(a,b){say(a+' → '+b,'bad')}
 
 // ---------- 저장: 창이면 깃허브까지, 파일로 열었으면 화면만 ----------
-function send(text){keep();if(typeof sendPrompt==='function'&&DATA.base!=='demo'){sendPrompt(text);return true}return false}
+var saving=0;
+function send(text){keep();if(typeof sendPrompt==='function'&&DATA.base!=='demo'){saving=Date.now();sendPrompt(text);return true}return false}
 function save(msg){
   var nodes={};
   Object.keys(N).forEach(function(id){var n=N[id];if(n.type==='project'||n.pending)return;
@@ -612,8 +613,9 @@ function openProject(full){
   var b=$('board');delete b.dataset.init;delete b.dataset.x0;render();say('‘'+nm+'’ 프로젝트를 열었어요','ok');
 }
 // 창이 새 데이터를 주면 다시 불러오지 않고 그 자리에서 다시 그린다 (깜빡임 없음)
-window.sbProjectBusy=function(){return !!(drag||cd||pan||S.newp||(document.activeElement&&document.activeElement.matches&&document.activeElement.matches('input')))};
+window.sbProjectBusy=function(){return !!((saving&&Date.now()-saving<60000)||drag||cd||pan||S.newp||(document.activeElement&&document.activeElement.matches&&document.activeElement.matches('input')))};
 window.sbProjectUpdate=function(d){
+  saving=0;
   if(!d)return;
   var big=DATA.big,prevCur=DATA.cur;
   d.big=big;DATA=d;window.DATA=d;ME=DATA.account||ME;recent=(DATA.recent||[]).slice();

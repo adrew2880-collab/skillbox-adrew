@@ -411,8 +411,10 @@ pub fn load_project(big: bool) -> Value {
             let sid = s["sid"].as_str().unwrap_or("");
             !sid.is_empty() && !in_tree.contains(sid) && !pend_ids.iter().any(|p| p == sid)
         })
-        .take(8)
         .map(session_view)
+        // 진행 상황 요약기(claude -p)가 연 세션은 빼기
+        .filter(|v| !v["name"].as_str().unwrap_or("").starts_with("Follow the instructions at the top"))
+        .take(8)
         .collect();
     json!({
         "account": acct, "big": big, "projects": projects, "mates": mates, "err": "",
@@ -607,11 +609,11 @@ pub fn do_save(base: &str, msg: &str, payload: &str) -> R {
             }
         }
     }
-    set_pending(&full, &pending);
     let label = msg.trim_start_matches("가계도: ").to_string();
 
     let (old_nodes, _) = read_tree(&root);
     if Value::Object(old_nodes.clone()) == Value::Object(new_nodes.clone()) {
+        set_pending(&full, &pending);
         return (true, label, true); // 대기 칸만 바뀜: 깃허브는 그대로
     }
     let up = has_upstream(&root);
@@ -691,6 +693,7 @@ pub fn do_save(base: &str, msg: &str, payload: &str) -> R {
         }
     }
     write_json(&tree_file(&root), &json!({"version": 1, "nodes": new_nodes}));
+    set_pending(&full, &pending);
     git_in(&root, &["add", "-A", "--", ".sessions"]);
     if git_in(&root, &["diff", "--cached", "--quiet", "--", ".sessions"]).ok {
         return (true, label, true);

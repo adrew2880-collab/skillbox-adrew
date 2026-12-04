@@ -514,6 +514,10 @@ fn list_chats(proj: &Path) -> Vec<Value> {
         .filter_map(|p| {
             let t = fs::metadata(&p).and_then(|m| m.modified()).ok()?;
             let title = chat_title(&p);
+            // 진행 상황 요약기(claude -p)가 만든 세션은 사용자의 대화가 아니다
+            if title.starts_with("Follow the instructions at the top") {
+                return None;
+            }
             if title.is_empty() {
                 return None;
             }
