@@ -137,6 +137,9 @@ fn uniq_names(nodes: &mut Nodes) {
     ids.sort_by_key(|i| nodes[i.as_str()]["ord"].as_i64().unwrap_or(0));
     let mut seen: HashSet<(String, String)> = HashSet::new();
     for id in ids {
+        if is_md(&nodes[id.as_str()]) {
+            continue;
+        }
         let par = parent_of(nodes, &id);
         let base = name_of(nodes, &id);
         let base = if base.trim().is_empty() { "세션".to_string() } else { base };
@@ -152,6 +155,73 @@ fn uniq_names(nodes: &mut Nodes) {
             n["parent"] = json!(par);
         }
     }
+}
+
+// ---------- md 파일 카드 ----------
+// 가계도에 세션처럼 붙이는 md 파일. {"type":"md","name":"기획.md","file":"docs/기획.md"}
+// 파일은 옮기지 않고 자리만 가계도에 둔다. 그 md를 가진 세션과 그 아래 세션들이 내용을 읽는다.
+fn is_md(n: &Value) -> bool {
+    n["type"] == "md"
+}
+fn safe_rel(p: &str) -> bool {
+    !p.is_empty() && !p.starts_with('/') && !p.starts_with('\\') && !p.contains(':') && !p.split(['/', '\\']).any(|c| c == "..")
+}
+fn md_file(root: &Path, n: &Value) -> Option<PathBuf> {
+    let f = n["file"].as_str()?;
+    if !safe_rel(f) {
+        return None;
+    }
+    Some(f.split('/').fold(root.to_path_buf(), |p, c| p.join(c)))
+}
+fn md_preview(text: &str) -> Vec<String> {
+    text.lines()
+        .map(|l| l.trim().trim_start_matches('#').trim())
+        .filter(|l| !l.is_empty())
+        .take(3)
+        .map(|l| l.chars().take(80).collect())
+        .collect()
+}
+/// 프로젝트 안의 md 파일 목록 (가계도에 붙일 후보)
+fn list_md(root: &Path) -> Vec<String> {
+    fn walk(base: &Path, dir: &Path, depth: usize, out: &mut Vec<String>) {
+        if depth > 4 || out.len() >= 60 {
+            return;
+        }
+        let Ok(rd) = fs::read_dir(dir) else { return };
+        let mut ents: Vec<_> = rd.flatten().collect();
+        ents.sort_by_key(|e| e.file_name());
+        for e in ents {
+            let name = e.file_name().to_string_lossy().to_string();
+            let p = e.path();
+            if e.file_type().map(|t| t.is_dir()).unwrap_or(false) {
+                if [".git", "node_modules", "target", "Library", "Temp", "Logs", "obj", "bin"].contains(&name.as_str()) {
+                    continue;
+                }
+                // 세션 md는 가계도가 관리하므로 빼고, 따로 만든 md(_md)만 보인다
+                if p.strip_prefix(base).map(|r| r == Path::new(".sessions")).unwrap_or(false) {
+                    walk(base, &p.join("_md"), depth + 1, out);
+                    continue;
+                }
+                walk(base, &p, depth + 1, out);
+            } else if name.to_lowercase().ends_with(".md") {
+                if let Ok(r) = p.strip_prefix(base) {
+                    out.push(r.to_string_lossy().replace('\\', "/"));
+                }
+            }
+            if out.len() >= 60 {
+                return;
+            }
+        }
+    }
+    let mut out = Vec::new();
+    walk(root, root, 0, &mut out);
+    out
+}
+fn tree_keys(nodes: &Nodes) -> HashSet<String> {
+    nodes
+        .values()
+        .filter_map(|n| if is_md(n) { n["file"].as_str().map(|f| format!("md:{f}")) } else { n["sid"].as_str().map(String::from) })
+        .collect()
 }
 
 fn md_template(name: &str) -> String {
@@ -312,17 +382,28 @@ pub fn load_project(big: bool) -> Value {
     let (nodes, base) = read_tree(&root);
     let mut notes = Map::new();
     notes.insert("p".into(), json!(read_summary(&root.join(".sessions").join("PROJECT.md"))));
-    for id in nodes.keys() {
-        notes.insert(id.clone(), json!(read_summary(&md_of(&nodes, id, &root))));
+    for (id, n) in &nodes {
+        let v = if is_md(n) {
+            md_preview(&md_file(&root, n).and_then(|p| fs::read_to_string(p).ok()).unwrap_or_default())
+        } else {
+            read_summary(&md_of(&nodes, id, &root))
+        };
+        notes.insert(id.clone(), json!(v));
     }
-    let in_tree: HashSet<String> = nodes.values().filter_map(|n| n["sid"].as_str().map(String::from)).collect();
+    let in_tree = tree_keys(&nodes);
     let pend_ids = local_pending(&full);
     let all = sessions();
     let by_sid: HashMap<String, Value> = all.iter().map(|s| (s["sid"].as_str().unwrap_or("").to_string(), s.clone())).collect();
     let pending: Vec<Value> = pend_ids
         .iter()
         .filter(|s| !in_tree.contains(*s))
-        .map(|s| by_sid.get(s).map(session_view).unwrap_or_else(|| json!({"sid": s, "name": "세션", "d": ""})))
+        .map(|s| {
+            if let Some(f) = s.strip_prefix("md:") {
+                let nm = f.rsplit('/').next().unwrap_or(f);
+                return json!({"sid": s, "name": nm, "d": "md 파일", "md": f});
+            }
+            by_sid.get(s).map(session_view).unwrap_or_else(|| json!({"sid": s, "name": "세션", "d": ""}))
+        })
         .collect();
     let recent: Vec<Value> = all
         .iter()
@@ -336,7 +417,8 @@ pub fn load_project(big: bool) -> Value {
     json!({
         "account": acct, "big": big, "projects": projects, "mates": mates, "err": "",
         "cur": name, "owner": owner, "vis": vis, "path": root.to_string_lossy(),
-        "base": base, "tree": nodes, "notes": notes, "pending": pending, "recent": recent
+        "base": base, "tree": nodes, "notes": notes, "pending": pending, "recent": recent,
+        "mdfiles": list_md(&root)
     })
 }
 
@@ -514,7 +596,9 @@ pub fn do_save(base: &str, msg: &str, payload: &str) -> R {
     let mut new_nodes: Nodes = v["nodes"].as_object().cloned().unwrap_or_default();
     new_nodes.remove("p");
     uniq_names(&mut new_nodes);
-    let in_tree: HashSet<String> = new_nodes.values().filter_map(|n| n["sid"].as_str().map(String::from)).collect();
+    // md 카드: 경로가 이상하면 받지 않는다
+    new_nodes.retain(|_, n| !is_md(n) || n["file"].as_str().map(safe_rel).unwrap_or(false));
+    let in_tree = tree_keys(&new_nodes);
     let mut pending: Vec<String> = Vec::new();
     for s in v["pending"].as_array().cloned().unwrap_or_default() {
         if let Some(s) = s.as_str() {
@@ -546,7 +630,10 @@ pub fn do_save(base: &str, msg: &str, payload: &str) -> R {
 
     // 지금 md 내용을 모두 읽어 둔다
     let mut content: HashMap<String, String> = HashMap::new();
-    for id in old_nodes.keys() {
+    for (id, n) in &old_nodes {
+        if is_md(n) {
+            continue;
+        }
         if let Ok(t) = fs::read_to_string(md_of(&old_nodes, id, &root)) {
             content.insert(id.clone(), t);
         }
@@ -564,8 +651,9 @@ pub fn do_save(base: &str, msg: &str, payload: &str) -> R {
             }
         }
     }
-    let old_paths: HashMap<String, PathBuf> = old_nodes.keys().map(|id| (id.clone(), md_of(&old_nodes, id, &root))).collect();
-    let new_paths: HashMap<String, PathBuf> = new_nodes.keys().map(|id| (id.clone(), md_of(&new_nodes, id, &root))).collect();
+    // 세션 md만 옮긴다 (md 파일 카드는 파일 자리를 그대로 둔다)
+    let old_paths: HashMap<String, PathBuf> = old_nodes.iter().filter(|(_, n)| !is_md(n)).map(|(id, _)| (id.clone(), md_of(&old_nodes, id, &root))).collect();
+    let new_paths: HashMap<String, PathBuf> = new_nodes.iter().filter(|(_, n)| !is_md(n)).map(|(id, _)| (id.clone(), md_of(&new_nodes, id, &root))).collect();
     if old_paths != new_paths {
         for p in old_paths.values() {
             let _ = fs::remove_file(p);
@@ -588,6 +676,17 @@ pub fn do_save(base: &str, msg: &str, payload: &str) -> R {
             }
             if let Err(e) = fs::write(p, text) {
                 return (false, format!("md 쓰기 실패: {e}"), true);
+            }
+        }
+    }
+    // 새로 만든 md 카드(.sessions/_md/)는 파일이 없으면 만든다
+    for n in new_nodes.values().filter(|n| is_md(n)) {
+        if let (Some(p), Some(f)) = (md_file(&root, n), n["file"].as_str()) {
+            if f.starts_with(".sessions/_md/") && !p.exists() {
+                if let Some(d) = p.parent() {
+                    let _ = fs::create_dir_all(d);
+                }
+                let _ = fs::write(&p, format!("# {}\n\n", f.rsplit('/').next().unwrap_or(f).trim_end_matches(".md")));
             }
         }
     }
@@ -742,6 +841,11 @@ pub fn do_note(id: &str) -> R {
     let (nodes, _) = read_tree(&root);
     let p = if id == "p" {
         root.join(".sessions").join("PROJECT.md")
+    } else if nodes.get(id).map(is_md).unwrap_or(false) {
+        match md_file(&root, &nodes[id]) {
+            Some(p) => p,
+            None => return (false, "md 경로가 이상해요".into(), false),
+        }
     } else if nodes.contains_key(id) {
         md_of(&nodes, id, &root)
     } else {
@@ -813,7 +917,7 @@ fn context_for(sid: &str) -> Option<(String, String)> {
         let mut side = String::new();
         for f in &folders {
             for k in kids(&nodes, f) {
-                if k != id && !anc_set.contains(&k) {
+                if k != id && !anc_set.contains(&k) && !is_md(&nodes[k.as_str()]) {
                     side += &format!("- {}: {}\n", name_of(&nodes, &k), one(&k));
                 }
             }
@@ -822,7 +926,29 @@ fn context_for(sid: &str) -> Option<(String, String)> {
             t += "\n## 같은 층 세션 (한 줄)\n";
             t += &side;
         }
-        let ch = kids(&nodes, &id);
+        // 붙어 있는 md 파일: 내 위쪽 세션들과 나에게 붙은 것만, 내용 전체(길면 앞부분)
+        let mut mds = String::new();
+        let mut owners: Vec<String> = folders.clone();
+        owners.push(id.clone());
+        for f in &owners {
+            for k in kids(&nodes, f) {
+                let n = &nodes[k.as_str()];
+                if !is_md(n) {
+                    continue;
+                }
+                let body = md_file(&root, n).and_then(|p| fs::read_to_string(p).ok()).unwrap_or_default();
+                let cut: String = body.chars().take(6000).collect();
+                mds += &format!("### {} ({})\n{}\n", name_of(&nodes, &k), n["file"].as_str().unwrap_or(""), cut);
+                if body.chars().count() > 6000 {
+                    mds += "(길어서 앞부분만. 필요하면 파일을 직접 읽어요)\n";
+                }
+            }
+        }
+        if !mds.is_empty() {
+            t += "\n## 연결된 md 파일\n";
+            t += &mds;
+        }
+        let ch: Vec<String> = kids(&nodes, &id).into_iter().filter(|k| !is_md(&nodes[k.as_str()])).collect();
         if !ch.is_empty() {
             t += "\n## 아래 세션 (한 줄)\n";
             for k in ch {

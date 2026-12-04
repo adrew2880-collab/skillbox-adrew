@@ -90,6 +90,9 @@ html.noti .ti-message::before{content:"💬"}html.noti .ti-x::before{content:"�
 .sbp .more{font-size:10px;color:var(--text-muted)}
 .sbp .syncb{position:absolute;left:50%;top:-27px;transform:translateX(-50%);height:20px;min-height:20px;padding:0 8px;font-size:10px;border-radius:10px;border-color:var(--text-accent);color:var(--text-accent);background:var(--bg-accent);z-index:4;cursor:pointer}
 .sbp .node.unsync{border-style:dashed;border-color:var(--text-accent)}
+.sbp .node.md{border-radius:3px;background:linear-gradient(225deg,transparent 7px,var(--surface-2) 7px);border-top-right-radius:0}
+.sbp .node.md::after{content:"";position:absolute;top:-0.5px;right:-0.5px;width:10px;height:10px;background:linear-gradient(to left bottom,transparent 50%,var(--border-stronger) 50%);border-bottom-left-radius:2px;pointer-events:none}
+.sbp .node.md .nm{font-family:ui-monospace,Consolas,monospace;font-size:10.5px}
 .sbp .dot{position:absolute;left:50%;width:9px;height:9px;margin-left:-4.5px;border-radius:50%;background:var(--surface-2);border:1.5px solid var(--text-muted);cursor:crosshair;z-index:3;transition:transform .12s}
 .sbp .dot::after{content:"";position:absolute;inset:-7px;border-radius:50%}
 .sbp .dot.top{top:-5px}.sbp .dot.bot{bottom:-5px}
@@ -175,6 +178,10 @@ html.noti .ti-message::before{content:"💬"}html.noti .ti-x::before{content:"�
               <button data-a="addmenu" style="width:100%;justify-content:center"><i class="ti ti-plus" aria-hidden="true"></i>새 세션으로 추가<i class="ti ti-chevron-down" aria-hidden="true"></i></button>
               <div class="menu" id="sbp-addmenu"></div>
             </div>
+            <div class="mw">
+              <button data-a="mdmenu" style="width:100%;justify-content:center"><i class="ti ti-plus" aria-hidden="true"></i>md 파일 추가<i class="ti ti-chevron-down" aria-hidden="true"></i></button>
+              <div class="menu" id="sbp-mdmenu"></div>
+            </div>
           </div>
           <div class="legend">
             <span>위 점에 놓기 → 내가 그 세션의 부모</span><span>아래 점에 놓기 → 내가 그 세션의 자식</span><span>파란 테두리 = 읽을 수 있는 md</span>
@@ -188,7 +195,7 @@ html.noti .ti-message::before{content:"💬"}html.noti .ti-x::before{content:"�
 </div>
 <svg id="sbp-drag"><path id="sbp-dragpath" d=""/></svg>
 <script>
-var DATA={account:'adrew',big:false,cur:'my-game',owner:'adrew',vis:'private',path:'C:\\Users\\adrew\\skillbox-projects\\my-game',base:'demo',projects:[{name:'my-game',owner:'adrew',vis:'private'},{name:'coin-tycoon',owner:'adrew',vis:'friends'}],tree:{h:{name:'메인 · 전체 설계',parent:'p',owner:'adrew',sid:'a3f9c1d2',ord:1,head:true},c:{name:'전투 시스템',parent:'h',owner:'adrew',sid:'7b20e4aa',ord:2},c1:{name:'보스 AI',parent:'c',owner:'adrew',sid:'c91d02bb',ord:3},c2:{name:'타격감 이펙트',parent:'c',owner:'jiho-dev',sid:'f4a1c0cc',ord:4},u:{name:'UI',parent:'h',owner:'adrew',sid:'5e3a77dd',ord:5},u1:{name:'인벤토리',parent:'u',owner:'adrew',sid:'e0b4a9ee',ord:6},m:{name:'맵 생성',parent:'h',owner:'jiho-dev',sid:'2c7e19ff',ord:7}},notes:{p:['보스 1종이 있는 2D 액션 데모'],h:['게임 방향과 폴더 구조 정함','다음 목표: 보스 1종 완성'],c:['피격 판정·넉백 완료'],c1:['패턴 2개 중 1개 완료'],c2:['히트스톱 0.06초'],u:['HUD 배치 끝'],u1:['슬롯 24칸'],m:['방 단위 절차 생성 시작']},pending:[{sid:'91ac3e11',name:'사운드 정리',d:'오늘 21:40'}],recent:[{sid:'d4e8f222',name:'세이브 버그 수정',d:'방금'},{sid:'0a9b3c33',name:'보스 2페이즈',d:'4분 전'}],mates:['jiho-dev','minsu-k']};
+var DATA={account:'adrew',big:false,cur:'my-game',owner:'adrew',vis:'private',path:'C:\\Users\\adrew\\skillbox-projects\\my-game',base:'demo',projects:[{name:'my-game',owner:'adrew',vis:'private'},{name:'coin-tycoon',owner:'adrew',vis:'friends'}],tree:{h:{name:'메인 · 전체 설계',parent:'p',owner:'adrew',sid:'a3f9c1d2',ord:1,head:true},c:{name:'전투 시스템',parent:'h',owner:'adrew',sid:'7b20e4aa',ord:2},c1:{name:'보스 AI',parent:'c',owner:'adrew',sid:'c91d02bb',ord:3},c2:{name:'타격감 이펙트',parent:'c',owner:'jiho-dev',sid:'f4a1c0cc',ord:4},u:{name:'UI',parent:'h',owner:'adrew',sid:'5e3a77dd',ord:5},u1:{name:'인벤토리',parent:'u',owner:'adrew',sid:'e0b4a9ee',ord:6},m:{name:'맵 생성',parent:'h',owner:'jiho-dev',sid:'2c7e19ff',ord:7},d1:{type:'md',name:'전투 기획.md',file:'docs/전투 기획.md',parent:'c',owner:'adrew',ord:8}},notes:{p:['보스 1종이 있는 2D 액션 데모'],h:['게임 방향과 폴더 구조 정함','다음 목표: 보스 1종 완성'],c:['피격 판정·넉백 완료'],c1:['패턴 2개 중 1개 완료'],c2:['히트스톱 0.06초'],u:['HUD 배치 끝'],u1:['슬롯 24칸'],m:['방 단위 절차 생성 시작']},pending:[{sid:'91ac3e11',name:'사운드 정리',d:'오늘 21:40'}],recent:[{sid:'d4e8f222',name:'세이브 버그 수정',d:'방금'},{sid:'0a9b3c33',name:'보스 2페이즈',d:'4분 전'}],mates:['jiho-dev','minsu-k'],mdfiles:['README.md','docs/전투 기획.md','docs/아트 가이드.md']};
 (function(){
 // ---------- 데이터 ----------
 var ME=DATA.account||'';
@@ -206,8 +213,8 @@ function build(){
   if(!DATA.cur)return;
   N.p={id:'p',name:DATA.cur,type:'project',parent:null,ord:0};
   var t=DATA.tree||{};
-  Object.keys(t).forEach(function(id){var n=t[id];N[id]={id:id,name:n.name,parent:n.parent,owner:n.owner||'',sid:n.sid||'',ord:n.ord||0,ox:n.ox||0,oy:n.oy||0,head:!!n.head,synced:n.synced!==false};ord=Math.max(ord,(n.ord||0)+1)});
-  (DATA.pending||[]).forEach(function(p){var id=newId();N[id]={id:id,name:p.name,parent:null,owner:ME,sid:p.sid,ord:++ord,pending:true,d:p.d}});
+  Object.keys(t).forEach(function(id){var n=t[id];N[id]={id:id,name:n.name,parent:n.parent,owner:n.owner||'',sid:n.sid||'',ord:n.ord||0,ox:n.ox||0,oy:n.oy||0,head:!!n.head,synced:n.synced!==false};if(n.type==='md'){N[id].type='md';N[id].file=n.file||''}ord=Math.max(ord,(n.ord||0)+1)});
+  (DATA.pending||[]).forEach(function(p){var id=newId();N[id]={id:id,name:p.name,parent:null,owner:ME,sid:p.sid,ord:++ord,pending:true,d:p.d};if(p.md){N[id].type='md';N[id].file=p.md}});
 }
 function newId(){return 'n'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
 var recent=(DATA.recent||[]).slice();
@@ -224,7 +231,7 @@ function hasHead(){return Object.keys(N).some(function(k){return N[k].head})}
 function isAnc(x,y){var n=N[y];while(n&&n.parent){if(n.parent===x)return true;n=N[n.parent]}return false}
 function ancestors(id){var a=[];var n=N[id];while(n&&n.parent){n=N[n.parent];if(n)a.unshift(n)}return a}
 function desc(id){var o=[];kids(id).forEach(function(k){o.push(k.id);o=o.concat(desc(k.id))});return o}
-function roleOf(n){if(n.type==='project')return'프로젝트';if(n.pending)return'대기';var d=ancestors(n.id).length;return d===1?'헤드':d===2?'작업':'세부 작업'}
+function roleOf(n){if(n.type==='project')return'프로젝트';if(n.type==='md')return'md 파일';if(n.pending)return'대기';var d=ancestors(n.id).length;return d===1?'헤드':d===2?'작업':'세부 작업'}
 // 읽기 규칙: 내 md는 한 단계 위 폴더에 저장. 내 폴더 + 위쪽 폴더들 안의 md만 읽는다
 function linSet(){
   var id=S.sel;if(!id||!N[id]||N[id].pending||N[id].type==='project')return null;
@@ -249,19 +256,20 @@ function cnt(o){return Object.keys(o).length}
 function nodeHTML(n,style){
   var lin=linSet(),ds=S.del?delSet():null,cls=['node'];
   if(n.type==='project')cls.push('project');
+  if(n.type==='md')cls.push('md');
   if(n.head)cls.push('head');
   if(n.pending)cls.push('pend');
   if(lin){if(n.id===S.sel)cls.push('cur');else if(lin[n.id])cls.push('lin');else cls.push('dim')}else if(S.sel===n.id)cls.push('cur');
   if(n.type==='project'||n.head)cls.push('nodel');
-  var unsync=!n.pending&&n.type!=='project'&&n.synced===false;
+  var unsync=!n.pending&&n.type!=='project'&&n.type!=='md'&&n.synced===false;
   if(unsync)cls.push('unsync');
   if(ds&&ds[n.id])cls.push('ckd');
   var k=kids(n.id);
   var fold=k.length?(S.col[n.id]?'<span class="fold" data-fold="'+n.id+'" title="펼치기">▸</span><span class="more">+'+desc(n.id).length+'</span>':'<span class="fold" data-fold="'+n.id+'" title="접기">▾</span>'):'';
-  var tg=n.type==='project'?'':n.head?'<span class="tg">헤드</span>':(n.owner&&n.owner!==ME?'<span class="tg" title="'+esc(n.owner)+'">👤'+esc(n.owner)+'</span>':'');
+  var tg=n.type==='project'||n.type==='md'?'':n.head?'<span class="tg">헤드</span>':(n.owner&&n.owner!==ME?'<span class="tg" title="'+esc(n.owner)+'">👤'+esc(n.owner)+'</span>':'');
   var top=n.type==='project'?'':'<i class="dot top" data-id="'+n.id+'" data-side="top"></i>';
   var syncb=unsync&&!S.del?'<button class="syncb" data-sync="'+n.id+'" title="위·아래 세션의 md를 이 세션이 읽게 해요">연동하기</button>':'';
-  return '<div class="'+cls.join(' ')+'" data-id="'+n.id+'" style="'+style+'" title="'+esc(n.name)+'">'+syncb+top+'<span class="ck rc'+(S.chk[n.id]?' on':'')+'"></span><span class="nm">'+(n.type==='project'?'📁 ':'')+esc(n.name)+'</span>'+tg+fold+'<i class="dot bot" data-id="'+n.id+'" data-side="bot"></i></div>';
+  return '<div class="'+cls.join(' ')+'" data-id="'+n.id+'" style="'+style+'" title="'+esc(n.name)+'">'+syncb+top+'<span class="ck rc'+(S.chk[n.id]?' on':'')+'"></span><span class="nm">'+(n.type==='project'?'📁 ':n.type==='md'?'📄 ':'')+esc(n.name)+'</span>'+tg+fold+(n.type==='md'?'':'<i class="dot bot" data-id="'+n.id+'" data-side="bot"></i>')+'</div>';
 }
 function renderBoard(){
   var el=$('board');var sl=el.scrollLeft,st=el.scrollTop;
@@ -287,7 +295,7 @@ function renderBoard(){
 }
 function renderTray(){
   var p=pend();
-  $('tray').innerHTML=p.length?p.map(function(n){return nodeHTML(n,'')}).join(''):'<span class="empty">대기 중인 세션이 없어요. Claude 데스크톱에서 새 세션을 열고 ‘새 세션으로 추가’를 누르세요.</span>';
+  $('tray').innerHTML=p.length?p.map(function(n){return nodeHTML(n,'')}).join(''):'<span class="empty">대기 중인 세션·md가 없어요. 새 세션을 열고 ‘새 세션으로 추가’, 또는 ‘md 파일 추가’를 누르세요.</span>';
 }
 function infoHTML(){
   var n=N[S.sel];
@@ -302,13 +310,23 @@ function infoHTML(){
       '<div class="lbl" style="margin-top:4px">PROJECT.md 요약 (모든 세션이 읽어요)</div><ul class="note">'+(notes.length?notes.map(function(l){return '<li>'+esc(l)+'</li>'}).join(''):'<li class="mt">아직 없음</li>')+'</ul>'+
       '<div class="acts"><button data-act="open">PROJECT.md 열기</button></div>';
   }
-  var anc=ancestors(n.id),ch=kids(n.id),r=roleOf(n),ancIds={};anc.forEach(function(a){ancIds[a.id]=1});
+  if(n.type==='md'){
+    var readers=n.pending||!n.parent?[]:[N[n.parent]].concat(desc(n.parent).map(function(x){return N[x]})).filter(function(x){return x&&x.type!=='md'&&x.type!=='project'});
+    return '<div class="ih"><b>📄 '+esc(n.name)+'</b><span class="role">md 파일</span></div>'+
+      '<div class="meta">'+esc(n.file)+(n.file.indexOf('.sessions/_md/')===0?' · 새로 만든 파일':'')+'</div>'+
+      (notes.length?'<ul class="note">'+notes.map(function(l){return '<li>'+esc(l)+'</li>'}).join('')+'</ul>':'')+
+      '<div class="lbl" style="margin-top:4px">이 md를 읽는 세션</div><div class="chips">'+(readers.length?readers.map(function(x){return '<span class="chip">'+esc(x.name)+'</span>'}).join(''):'<span class="chip">세션 카드 아래에 붙이면 생겨요</span>')+'</div>'+
+      '<div class="acts">'+(!n.pending?'<button data-act="open">md 열기</button><button data-act="unlink">연결 끊기</button>':'')+'</div>';
+  }
+  var anc=ancestors(n.id),ch=kids(n.id).filter(function(c){return c.type!=='md'}),r=roleOf(n),ancIds={};anc.forEach(function(a){ancIds[a.id]=1});
   var rs=n.pending?{}:linSet();
-  var side=Object.keys(rs).filter(function(x){return x!==n.id&&!ancIds[x]&&N[x].parent!==n.id}).map(function(x){return N[x]});
-  var tok=n.pending?0:600+anc.length*120+(side.length+ch.length)*25;
+  var side=Object.keys(rs).filter(function(x){return x!==n.id&&!ancIds[x]&&N[x].parent!==n.id&&N[x].type!=='md'}).map(function(x){return N[x]});
+  var mds=n.pending?[]:Object.keys(N).filter(function(x){return N[x].type==='md'&&!N[x].pending&&(N[x].parent===n.id||ancIds[N[x].parent])}).map(function(x){return N[x]});
+  var tok=n.pending?0:600+anc.length*120+(side.length+ch.length)*25+mds.length*400;
   var chips=n.pending?'<span class="chip">연결하면 여기에 나타나요</span>':
     anc.map(function(a){return '<span class="chip">'+esc(a.type==='project'?'📁 '+a.name:a.name)+' · 요약</span>'}).join('')+
     side.map(function(x){return '<span class="chip">'+esc(x.name)+' · 한 줄</span>'}).join('')+
+    mds.map(function(x){return '<span class="chip">📄 '+esc(x.name)+' · 전부</span>'}).join('')+
     '<span class="chip me">'+esc(n.name)+' · 전부</span>'+
     ch.map(function(c){return '<span class="chip">'+esc(c.name)+' · 한 줄</span>'}).join('');
   var mine=n.owner===ME;
@@ -342,6 +360,10 @@ function renderHeader(){
     dr.innerHTML='<span class="allck" data-a="allck"><span class="rc'+(on?' on':'')+'"></span>전체 선택</span><button data-a="delcancel">취소</button><button class="red" data-a="delgo">삭제 '+cnt(delSet())+'</button>';}
   else dr.innerHTML='<button class="ib" data-a="del" title="세션 폴더 삭제"><i class="ti ti-trash" aria-hidden="true"></i></button>';
   $('addmenu').innerHTML=(recent.length?recent.map(function(r,i){return '<div class="mi" data-add="'+i+'">💬 '+esc(r.name)+'<span class="ago">'+esc(r.d)+'</span></div>'}).join(''):'<div class="mi hint">연결 안 된 Code 탭 세션이 없어요</div>')+'<div class="mi hint">Code 탭에서 연 최근 세션 중 아직 연결 안 된 것</div>';
+  var used={};Object.keys(N).forEach(function(k){if(N[k].type==='md')used[N[k].file]=1});
+  var mf=(DATA.mdfiles||[]).filter(function(f){return !used[f]});
+  $('mdmenu').innerHTML=(mf.length?mf.map(function(f){return '<div class="mi" data-addmd="'+esc(f)+'" title="'+esc(f)+'">📄 '+esc(f.split('/').pop())+'<span class="ago">'+esc(f.indexOf('/')>=0?f.slice(0,f.lastIndexOf('/')):'')+'</span></div>'}).join(''):'<div class="mi hint">이 프로젝트에 붙일 md 파일이 없어요</div>')+
+    '<div class="mi hint" style="display:flex;gap:4px"><input type="text" id="sbp-mdnew" placeholder="새 md 이름 (예: 기획)"><button data-a="mdnew">만들기</button></div>';
   $('bigbtn').style.display=DATA.big?'none':'';
 }
 function renderNew(){
@@ -377,8 +399,8 @@ function send(text){keep();if(typeof sendPrompt==='function'&&DATA.base!=='demo'
 function save(msg){
   var nodes={};
   Object.keys(N).forEach(function(id){var n=N[id];if(n.type==='project'||n.pending)return;
-    var o={name:n.name,parent:n.parent,owner:n.owner,sid:n.sid,ord:n.ord};if(n.head)o.head=true;if(n.synced===false)o.synced=false;if(n.ox)o.ox=Math.round(n.ox);if(n.oy)o.oy=Math.round(n.oy);nodes[id]=o});
-  var payload={nodes:nodes,pending:pend().map(function(p){return p.sid})};
+    var o={name:n.name,parent:n.parent,owner:n.owner,sid:n.sid,ord:n.ord};if(n.head)o.head=true;if(n.synced===false)o.synced=false;if(n.type==='md'){o.type='md';o.file=n.file;delete o.sid}if(n.ox)o.ox=Math.round(n.ox);if(n.oy)o.oy=Math.round(n.oy);nodes[id]=o});
+  var payload={nodes:nodes,pending:pend().map(function(p){return p.type==='md'?'md:'+p.file:p.sid})};
   if(!send('/project save '+DATA.base+' '+msg.replace(/\n/g,' ')+'\n'+JSON.stringify(payload))){render();say(msg,'ok')}
   else render();
 }
@@ -389,6 +411,9 @@ function apply(a,b,side){
   var A=N[a],B=N[b];if(!A||!B)return;
   if(B.pending)return warn('대기 중인 세션에는 붙일 수 없어요','가계도 안의 카드에 놓으세요');
   if(A.type==='project')return warn('프로젝트 카드는 옮길 수 없어요','세션 카드의 점을 끌어 주세요');
+  if(B.type==='md')return warn('md 파일 아래·위에는 붙일 수 없어요','md 파일을 세션 카드의 아래 점에 놓으세요');
+  if(A.type==='md'&&side!=='bot')return warn('md 파일은 부모가 될 수 없어요','세션 카드의 아래 점에 놓으세요');
+  if(A.type==='md'&&B.type==='project')return warn('md 파일은 세션 아래에만 붙어요','헤드나 다른 세션의 아래 점에 놓으세요');
   if(A.head)return warn('헤드 세션은 옮길 수 없어요','다른 카드를 누르고 ‘헤드로 지정’을 쓰세요');
   var wasPend=A.pending,msg;
   if(side==='bot'){
@@ -396,6 +421,7 @@ function apply(a,b,side){
     if(isAnc(a,b))return warn('자기 아래 세션에는 붙일 수 없어요','다른 세션을 고르세요');
     A.parent=b;A.ord=++ord;A.pending=false;delete S.col[b];
     msg=A.head?'가계도: '+A.name+' → 헤드 세션':'가계도: '+A.name+' → '+B.name+' 아래';
+    if(A.type==='md')msg='가계도: md '+A.name+' → '+B.name;
   }else{
     if(B.type==='project'||B.head)return warn('헤드 위에는 붙일 수 없어요','헤드의 아래 점에 놓으세요');
     if(isAnc(b,a))return warn('자기 위 세션의 부모가 될 수는 없어요','다른 세션을 고르세요');
@@ -403,13 +429,14 @@ function apply(a,b,side){
     else{A.parent=B.parent;A.ord=B.ord;A.pending=false;B.parent=a;B.ord=++ord;msg='가계도: '+A.name+' → '+B.name+' 위에 끼움'}
   }
   A.ox=A.oy=0;B.ox=B.oy=0;
-  if(wasPend&&!A.pending){if(!A.owner)A.owner=ME;A.synced=false}
+  if(wasPend&&!A.pending){if(!A.owner)A.owner=ME;if(A.type!=='md')A.synced=false}
   S.sel=a;save(msg);
 }
 function unlink(id){
   var n=N[id];
   if(n.type==='project')return warn('프로젝트 카드는 대기 칸에 넣을 수 없어요','세션 카드를 끌어 주세요');
   if(n.head)return warn('헤드 세션은 연결을 끊을 수 없어요','다른 카드를 누르고 ‘헤드로 지정’을 먼저 쓰세요');
+  if(n.type==='md'){n.parent=null;n.pending=true;n.ord=++ord;n.ox=n.oy=0;S.sel=null;return save('가계도: md '+n.name+' 연결 끊음 (대기)')}
   kids(id).forEach(function(k){k.parent=n.parent;k.ord=++ord});
   n.parent=null;n.pending=true;n.ord=++ord;n.ox=n.oy=0;S.sel=null;
   save('가계도: '+n.name+' 연결 끊음 (대기)');
@@ -496,7 +523,13 @@ ROOT.addEventListener('click',function(e){
   if(t.closest('.dot'))return;
   var a=t.closest('[data-a]');a=a&&a.dataset.a;
   if(a==='projmenu'){$('addmenu').classList.remove('open');$('projmenu').classList.toggle('open');return}
-  if(a==='addmenu'){$('projmenu').classList.remove('open');$('addmenu').classList.toggle('open');return}
+  if(a==='addmenu'){$('projmenu').classList.remove('open');$('mdmenu').classList.remove('open');$('addmenu').classList.toggle('open');return}
+  if(a==='mdmenu'){$('projmenu').classList.remove('open');$('addmenu').classList.remove('open');$('mdmenu').classList.toggle('open');return}
+  var am=t.closest('[data-addmd]');
+  if(am){addMd(am.dataset.addmd);return}
+  if(a==='mdnew'){var nm=($('mdnew').value||'').trim().replace(/\.md$/i,'');
+    if(!nm||/[\\\/:*?"<>|]/.test(nm))return warn('md 이름이 비었거나 쓸 수 없는 글자가 있어요','\\ / : * ? " < > | 는 빼 주세요');
+    addMd('.sessions/_md/'+nm+'.md');return}
   var hd=t.closest('[data-hide]');
   if(hd){var hf=hd.dataset.hide;S.ctx=null;closeMenus();
     if(!send('/project hide '+hf)){DATA.projects=(DATA.projects||[]).filter(function(x){return x.owner+'/'+x.name!==hf});
@@ -564,6 +597,12 @@ ROOT.addEventListener('contextmenu',function(e){
   e.preventDefault();S.ctx=S.ctx===pj.dataset.proj?null:pj.dataset.proj;renderHeader();$('projmenu').classList.add('open');
 });
 ROOT.addEventListener('keydown',function(e){if(e.key==='Enter'&&e.target.id==='sbp-nn'){e.preventDefault();ROOT.querySelector('[data-a=newgo]').click()}});
+function addMd(file){
+  var id=newId(),nm=file.split('/').pop();closeMenus();
+  N[id]={id:id,type:'md',name:nm,file:file,parent:null,owner:ME,ord:++ord,pending:true};S.sel=id;
+  save('대기 칸에 md '+nm+' 추가');
+  say('‘'+nm+'’을(를) 대기 칸에 넣었어요 → 점을 끌어 세션 카드 아래 점에 놓으세요','ok');
+}
 function openProject(full){
   // 프로젝트를 바꾸면 대기 칸은 비워지고, 그 세션들은 ‘새 세션으로 추가’ 목록으로 돌아가요
   if(send('/project open '+full))return;
