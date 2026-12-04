@@ -34,6 +34,15 @@ Claude를 머리(대화·설계·리뷰)로, Codex CLI를 몸(코딩·빌드·�
 
 ## 설치
 
+### 가장 쉬운 설치 (Windows · 한 문장)
+Claude 앱 **Code 탭**에 이 한 문장을 보내요 (명령 실행을 물어보면 **허용**):
+```
+PowerShell로 irm https://raw.githubusercontent.com/adrew2880-collab/skillbox-adrew/main/install.ps1 | iex 실행해서 skillbox 설치해줘
+```
+또는 PowerShell에 직접 한 줄: `irm https://raw.githubusercontent.com/adrew2880-collab/skillbox-adrew/main/install.ps1 | iex`
+
+[install.ps1](install.ps1)이 Git·GitHub CLI 설치 → 깃허브 로그인(새 창, 브라우저 코드 입력은 직접) → 플러그인 설치 → 다음 할 일 안내까지 해요. 여러 번 실행해도 괜찮아요.
+
 ### 처음 쓰는 친구 (Windows · PowerShell로 한 번에)
 1. PowerShell을 열고 아래를 통째로 붙여 넣어요 (Git·GitHub CLI 설치 → 깃허브 로그인 → 플러그인 설치).
    ```powershell
