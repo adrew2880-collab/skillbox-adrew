@@ -127,7 +127,17 @@ function refresh(){document.getElementById('c-ref').classList.add('spin');sendPr
 function invMsg(s){s=s.trim();if(!s)return '';if(s.indexOf('@')>=0)return '⚠️ 개인 저장소는 깃허브 아이디로만 초대돼요 → 친구 깃허브 아이디를 넣어주세요';if(!/^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$/.test(s))return '⚠️ 깃허브 아이디 모양이 아니에요 → 영문·숫자·하이픈(-)만, 39자까지';return '';}
 function invChk(){var v=document.getElementById('invid').value;document.getElementById('inverr').textContent=invMsg(v);document.getElementById('invbtn').disabled=!v.trim();}
 function sendInvite(){var v=document.getElementById('invid').value,m=invMsg(v);document.getElementById('inverr').textContent=m;if(m||!v.trim())return;sendPrompt('/git invite '+v.trim());}
-document.getElementById('b-invite').innerHTML='<div style="display:flex;gap:4px;margin-top:4px"><input id="invid" type="text" placeholder="친구 깃허브 아이디" aria-label="팀원 초대: 깃허브 아이디" style="flex:1;min-width:0" oninput="invChk()"><button id="invbtn" disabled onclick="sendInvite()"><i class="ti ti-user-plus" aria-hidden="true"></i>초대 ↗</button></div><p id="inverr" class="mt" style="margin:2px 0 0;color:var(--text-danger)"></p>';
+document.getElementById('b-invite').innerHTML='<div style="display:flex;gap:4px;margin-top:4px"><input id="invid" type="text" placeholder="친구 깃허브 아이디 (우클릭: 안내)" title="우클릭하면 안내사항" aria-label="팀원 초대: 깃허브 아이디" style="flex:1;min-width:0" oninput="invChk()" oncontextmenu="invHelp(event)"><button id="invbtn" disabled onclick="sendInvite()"><i class="ti ti-user-plus" aria-hidden="true"></i>초대 ↗</button></div><p id="inverr" class="mt" style="margin:2px 0 0;color:var(--text-danger)"></p><div id="invhelp" style="display:none"></div>';
+// 아이디 입력칸 우클릭 → 안내사항 (깃허브 아이디가 뭔지, 어디서 보는지)
+function invHelp(e){if(e)e.preventDefault();var b=document.getElementById('invhelp');if(b.style.display==='block'){b.style.display='none';return;}
+b.style.cssText='display:block;margin-top:4px;padding:8px;border:0.5px solid var(--border-strong);border-radius:8px;font-size:11px;line-height:1.5';
+b.innerHTML='<div style="display:flex;align-items:center;margin-bottom:4px"><b style="flex:1;font-weight:500">안내사항 · 깃허브 아이디</b><button onclick="invHelp()" aria-label="닫기" style="width:20px;min-height:20px;height:20px;padding:0;justify-content:center"><i class="ti ti-x" aria-hidden="true"></i></button></div>'+
+'<div>깃허브 <b style="font-weight:500">사용자 이름(username)</b>이에요. 이메일이나 표시 이름이 아니에요. 예: <code>adrew2880-collab</code></div>'+
+'<div style="margin-top:4px">친구가 확인하는 방법</div>'+
+'<div>1. github.com 로그인 → 오른쪽 위 프로필 사진 → 맨 위 굵은 이름</div>'+
+'<div>2. 프로필 주소 <code>github.com/아이디</code>에서 뒤쪽 부분</div>'+
+'<div>3. PowerShell: <code>gh api user -q .login</code></div>'+
+'<div class="mt" style="margin-top:4px">초대를 보내면 친구 창 맨 위에 초대가 떠요 → 친구가 수락.</div>';}
 renderInv();renderFetch();
 var repos=DATA.repos,cur=DATA.repo,rOpen=false,ok=/\.(md|json|txt|cs|py|ts|js|zip|png|csv|yml|yaml)$/i,open={},folded={};
 function tree(files){var root={d:{},f:[]};files.forEach(function(p){var parts=p.split('/'),n=root;for(var i=0;i<parts.length-1;i++){n.d[parts[i]]=n.d[parts[i]]||{d:{},f:[]};n=n.d[parts[i]];}n.f.push(parts[parts.length-1]);});return root;}
