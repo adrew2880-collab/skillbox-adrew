@@ -156,6 +156,8 @@ window.sendPrompt = async (text) => {
     setInterval(async () => {
       const s = await invoke('stamp', { view });
       if (s === ps || (window.sbProjectBusy && window.sbProjectBusy())) return;
+      // 4번째 칸 = 프로젝트 칸 디자인(project.html) 파일: 스킬이 새로 받아졌으면 칸을 새로 불러와 새 디자인을 쓴다
+      if (s.split('|')[3] !== ps.split('|')[3]) { location.reload(); return; }
       ps = s;
       if (window.sbProjectUpdate) window.sbProjectUpdate(await invoke('load_data', { view }));
     }, 3000);
