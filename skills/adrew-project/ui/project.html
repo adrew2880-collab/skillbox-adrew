@@ -88,6 +88,8 @@ html.noti .ti-message::before{content:"💬"}html.noti .ti-x::before{content:"�
 .sbp .fold{flex:none;width:15px;height:15px;border-radius:4px;display:inline-flex;align-items:center;justify-content:center;color:var(--text-muted);font-size:10px;cursor:pointer}
 .sbp .fold:hover{background:var(--fill-ghost-hover);color:var(--text-primary)}
 .sbp .more{font-size:10px;color:var(--text-muted)}
+.sbp .syncb{position:absolute;left:50%;top:-27px;transform:translateX(-50%);height:20px;min-height:20px;padding:0 8px;font-size:10px;border-radius:10px;border-color:var(--text-accent);color:var(--text-accent);background:var(--bg-accent);z-index:4;cursor:pointer}
+.sbp .node.unsync{border-style:dashed;border-color:var(--text-accent)}
 .sbp .dot{position:absolute;left:50%;width:9px;height:9px;margin-left:-4.5px;border-radius:50%;background:var(--surface-2);border:1.5px solid var(--text-muted);cursor:crosshair;z-index:3;transition:transform .12s}
 .sbp .dot::after{content:"";position:absolute;inset:-7px;border-radius:50%}
 .sbp .dot.top{top:-5px}.sbp .dot.bot{bottom:-5px}
@@ -204,7 +206,7 @@ function build(){
   if(!DATA.cur)return;
   N.p={id:'p',name:DATA.cur,type:'project',parent:null,ord:0};
   var t=DATA.tree||{};
-  Object.keys(t).forEach(function(id){var n=t[id];N[id]={id:id,name:n.name,parent:n.parent,owner:n.owner||'',sid:n.sid||'',ord:n.ord||0,ox:n.ox||0,oy:n.oy||0,head:!!n.head};ord=Math.max(ord,(n.ord||0)+1)});
+  Object.keys(t).forEach(function(id){var n=t[id];N[id]={id:id,name:n.name,parent:n.parent,owner:n.owner||'',sid:n.sid||'',ord:n.ord||0,ox:n.ox||0,oy:n.oy||0,head:!!n.head,synced:n.synced!==false};ord=Math.max(ord,(n.ord||0)+1)});
   (DATA.pending||[]).forEach(function(p){var id=newId();N[id]={id:id,name:p.name,parent:null,owner:ME,sid:p.sid,ord:++ord,pending:true,d:p.d}});
 }
 function newId(){return 'n'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
@@ -251,12 +253,15 @@ function nodeHTML(n,style){
   if(n.pending)cls.push('pend');
   if(lin){if(n.id===S.sel)cls.push('cur');else if(lin[n.id])cls.push('lin');else cls.push('dim')}else if(S.sel===n.id)cls.push('cur');
   if(n.type==='project'||n.head)cls.push('nodel');
+  var unsync=!n.pending&&n.type!=='project'&&n.synced===false;
+  if(unsync)cls.push('unsync');
   if(ds&&ds[n.id])cls.push('ckd');
   var k=kids(n.id);
   var fold=k.length?(S.col[n.id]?'<span class="fold" data-fold="'+n.id+'" title="펼치기">▸</span><span class="more">+'+desc(n.id).length+'</span>':'<span class="fold" data-fold="'+n.id+'" title="접기">▾</span>'):'';
   var tg=n.type==='project'?'':n.head?'<span class="tg">헤드</span>':(n.owner&&n.owner!==ME?'<span class="tg" title="'+esc(n.owner)+'">👤'+esc(n.owner)+'</span>':'');
   var top=n.type==='project'?'':'<i class="dot top" data-id="'+n.id+'" data-side="top"></i>';
-  return '<div class="'+cls.join(' ')+'" data-id="'+n.id+'" style="'+style+'" title="'+esc(n.name)+'">'+top+'<span class="ck rc'+(S.chk[n.id]?' on':'')+'"></span><span class="nm">'+(n.type==='project'?'📁 ':'')+esc(n.name)+'</span>'+tg+fold+'<i class="dot bot" data-id="'+n.id+'" data-side="bot"></i></div>';
+  var syncb=unsync&&!S.del?'<button class="syncb" data-sync="'+n.id+'" title="위·아래 세션의 md를 이 세션이 읽게 해요">연동하기</button>':'';
+  return '<div class="'+cls.join(' ')+'" data-id="'+n.id+'" style="'+style+'" title="'+esc(n.name)+'">'+syncb+top+'<span class="ck rc'+(S.chk[n.id]?' on':'')+'"></span><span class="nm">'+(n.type==='project'?'📁 ':'')+esc(n.name)+'</span>'+tg+fold+'<i class="dot bot" data-id="'+n.id+'" data-side="bot"></i></div>';
 }
 function renderBoard(){
   var el=$('board');var sl=el.scrollLeft,st=el.scrollTop;
@@ -310,6 +315,7 @@ function infoHTML(){
   var h='<div class="ih"><b>'+esc(n.name)+'</b><span class="role'+(r==='헤드'?' h':'')+'">'+r+'</span></div>'+
     '<div class="meta">'+(mine?'내 세션':'👤 '+esc(n.owner)+'의 세션')+' · '+esc((n.sid||'-').slice(0,8))+(n.pending?'':' · md는 깃허브에 있어서 누구나 읽고 이어 써요')+'</div>'+
     (n.pending?'':'<div class="meta">내 md: '+esc(mdPath(n.id))+'</div>')+
+    (n.synced===false&&!n.pending?'<div class="meta" style="color:var(--text-accent)">연동 전: 카드 위 ‘연동하기’를 누르면 이 세션이 아래 md를 읽어요</div>':'')+
     (notes.length?'<ul class="note">'+notes.map(function(l){return '<li>'+esc(l)+'</li>'}).join('')+'</ul>':'')+
     '<div class="lbl" style="margin-top:4px">이 세션이 읽는 md</div><div class="chips">'+chips+'</div>'+
     '<div class="tok">'+(n.pending?'아직 넣는 md 없음':'예상 주입 ≈ <b>'+tok.toLocaleString()+'</b> 토큰')+'</div>'+
@@ -371,7 +377,7 @@ function send(text){keep();if(typeof sendPrompt==='function'&&DATA.base!=='demo'
 function save(msg){
   var nodes={};
   Object.keys(N).forEach(function(id){var n=N[id];if(n.type==='project'||n.pending)return;
-    var o={name:n.name,parent:n.parent,owner:n.owner,sid:n.sid,ord:n.ord};if(n.head)o.head=true;if(n.ox)o.ox=Math.round(n.ox);if(n.oy)o.oy=Math.round(n.oy);nodes[id]=o});
+    var o={name:n.name,parent:n.parent,owner:n.owner,sid:n.sid,ord:n.ord};if(n.head)o.head=true;if(n.synced===false)o.synced=false;if(n.ox)o.ox=Math.round(n.ox);if(n.oy)o.oy=Math.round(n.oy);nodes[id]=o});
   var payload={nodes:nodes,pending:pend().map(function(p){return p.sid})};
   if(!send('/project save '+DATA.base+' '+msg.replace(/\n/g,' ')+'\n'+JSON.stringify(payload))){render();say(msg,'ok')}
   else render();
@@ -397,7 +403,7 @@ function apply(a,b,side){
     else{A.parent=B.parent;A.ord=B.ord;A.pending=false;B.parent=a;B.ord=++ord;msg='가계도: '+A.name+' → '+B.name+' 위에 끼움'}
   }
   A.ox=A.oy=0;B.ox=B.oy=0;
-  if(wasPend&&!A.pending&&!A.owner)A.owner=ME;
+  if(wasPend&&!A.pending){if(!A.owner)A.owner=ME;A.synced=false}
   S.sel=a;save(msg);
 }
 function unlink(id){
@@ -417,6 +423,7 @@ var cd=null,pan=null,noClick=false;
 function clearOver(){[].forEach.call(ROOT.querySelectorAll('.over'),function(x){x.classList.remove('over')})}
 ROOT.addEventListener('pointerdown',function(e){
   noClick=false;
+  if(e.target.closest('[data-sync]'))return;
   var d=e.target.closest('.dot');
   if(d){if(S.del)return;e.preventDefault();var c=center(d);drag={from:d.dataset.id,x:c.x,y:c.y,src:d,hot:null};d.classList.add('src');ROOT.classList.add('dragging');return}
   var n=e.target.closest('.node');
@@ -480,6 +487,10 @@ function closeMenus(){[].forEach.call(ROOT.querySelectorAll('.menu'),function(m)
 ROOT.addEventListener('click',function(e){
   if(noClick){noClick=false;return}
   var t=e.target;
+  var sy=t.closest('[data-sync]');
+  if(sy){var sn=N[sy.dataset.sync];if(!sn)return;sn.synced=true;S.sel=sn.id;
+    save('가계도: '+sn.name+' 연동');
+    say('‘'+sn.name+'’ 연동했어요 → 그 세션에서 메시지를 보내면 위·아래 세션 md를 읽어요','ok');return}
   var fold=t.closest('[data-fold]');
   if(fold){var id=fold.dataset.fold;if(S.col[id])delete S.col[id];else S.col[id]=1;keep();render();return}
   if(t.closest('.dot'))return;

@@ -770,6 +770,10 @@ fn context_for(sid: &str) -> Option<(String, String)> {
         let root = PathBuf::from(path);
         let (nodes, _) = read_tree(&root);
         let Some(id) = nodes.iter().find(|(_, n)| n["sid"].as_str() == Some(sid)).map(|(k, _)| k.clone()) else { continue };
+        // ‘연동하기’를 누르기 전에는 넣지 않는다
+        if nodes[id.as_str()]["synced"] == json!(false) {
+            return None;
+        }
         let (_, pname) = split_full(full);
         let name = name_of(&nodes, &id);
         let anc = ancestors(&nodes, &id);
