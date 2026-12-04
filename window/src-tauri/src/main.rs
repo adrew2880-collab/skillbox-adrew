@@ -983,8 +983,23 @@ fn handle_sync(text: String) -> Value {
 }
 
 // ---------- 창 ----------
+/// 창이 지금 연결된 모니터 밖에 있으면(모니터를 뺀 뒤 등) 가운데로 옮긴다
+fn keep_on_screen(w: &tauri::WebviewWindow) {
+    let (Ok(pos), Ok(size), Ok(mons)) = (w.outer_position(), w.outer_size(), w.available_monitors()) else { return };
+    // 창 위쪽 가운데(제목 줄)가 어느 모니터에라도 보이면 그대로 둔다
+    let (cx, cy) = (pos.x + size.width as i32 / 2, pos.y + 16);
+    let visible = mons.iter().any(|m| {
+        let (mp, ms) = (m.position(), m.size());
+        cx >= mp.x && cx < mp.x + ms.width as i32 && cy >= mp.y && cy < mp.y + ms.height as i32
+    });
+    if !visible {
+        let _ = w.center();
+    }
+}
+
 fn show(app: &AppHandle, label: &str) {
     if let Some(w) = app.get_webview_window(label) {
+        keep_on_screen(&w);
         let _ = w.show();
         let _ = w.unminimize();
         let _ = w.set_focus();
@@ -1015,6 +1030,11 @@ fn main() {
         }))
         .invoke_handler(tauri::generate_handler![load_data, handle, stamp, ext_html])
         .setup(|app| {
+            for l in ["main", "save", "project"] {
+                if let Some(w) = app.get_webview_window(l) {
+                    keep_on_screen(&w);
+                }
+            }
             let main_i = MenuItem::with_id(app, "main", "메인 창", true, None::<&str>)?;
             let save_i = MenuItem::with_id(app, "save", "저장 창", true, None::<&str>)?;
             let proj_i = MenuItem::with_id(app, "project", "프로젝트 창", true, None::<&str>)?;
