@@ -191,6 +191,11 @@ fn load_data(view: String) -> Value {
                 project::auto_update_ext();
                 project::auto_update_plugins();
             });
+            // 일반 채팅(/project 명령)과 주고받기: 10초마다
+            std::thread::spawn(|| loop {
+                project::chat_sync();
+                std::thread::sleep(std::time::Duration::from_secs(10));
+            });
         });
     }
     let d = read_json(&data_path());
@@ -990,7 +995,11 @@ fn main() {
     // 점검용: skillbox-git-window --data main|save  /  --do "<명령>"  (창 없이 결과만 출력)
     let args: Vec<String> = std::env::args().collect();
     // 훅용: --hook start <세션> <폴더> / --hook prompt <세션>  (창 없이 결과만, ASCII JSON)
-    if args.len() > 3 && args[1] == "--hook" {
+    if args.len() > 1 && args[1] == "--chat-sync" {
+        project::chat_sync();
+        return;
+    }
+        if args.len() > 3 && args[1] == "--hook" {
         project::hook(&args[2], &args[3], args.get(4).map(|s| s.as_str()));
         return;
     }

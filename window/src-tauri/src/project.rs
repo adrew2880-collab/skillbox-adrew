@@ -398,6 +398,10 @@ pub fn load_project(big: bool) -> Value {
         .iter()
         .filter(|s| !in_tree.contains(*s))
         .map(|s| {
+            if s.starts_with("chat:") {
+                let t = chats().into_iter().find(|c| &c.0 == s).map(|c| c.1).unwrap_or_else(|| "채팅".into());
+                return json!({"sid": s, "name": format!("채팅 · {t}"), "d": "일반 채팅"});
+            }
             if let Some(f) = s.strip_prefix("md:") {
                 let nm = f.rsplit('/').next().unwrap_or(f);
                 return json!({"sid": s, "name": nm, "d": "md 파일", "md": f});
@@ -416,6 +420,13 @@ pub fn load_project(big: bool) -> Value {
         .filter(|v| !v["name"].as_str().unwrap_or("").starts_with("Follow the instructions at the top"))
         .take(8)
         .collect();
+    // /project 연결로 등록한 일반 채팅
+    let mut recent = recent;
+    for (sid, title, at) in chats() {
+        if !in_tree.contains(&sid) && !pend_ids.iter().any(|p| p == &sid) {
+            recent.insert(0, json!({"sid": sid, "name": format!("채팅 · {title}"), "d": short_when(&at)}));
+        }
+    }
     json!({
         "account": acct, "big": big, "projects": projects, "mates": mates, "err": "",
         "cur": name, "owner": owner, "vis": vis, "path": root.to_string_lossy(),
@@ -870,18 +881,31 @@ pub fn do_note(id: &str) -> R {
 
 // ---------- 훅: 세션에 직계 md 넣기 ----------
 /// 이 세션이 연결된 노드를 찾아 넣을 글을 만든다: (글, 다시 넣을지 판단할 열쇠)
-fn context_for(sid: &str) -> Option<(String, String)> {
+/// 세션 id(Code 탭) 또는 "chat:<id>"(일반 채팅)가 붙은 노드 찾기: (프로젝트 이름, 폴더, 가계도, 노드 id)
+fn find_node(sid: &str) -> Option<(String, PathBuf, Nodes, String)> {
     let reg = read_json(&reg_path());
     for (full, e) in reg["list"].as_object()? {
         let Some(path) = e["path"].as_str() else { continue };
         let root = PathBuf::from(path);
         let (nodes, _) = read_tree(&root);
-        let Some(id) = nodes.iter().find(|(_, n)| n["sid"].as_str() == Some(sid)).map(|(k, _)| k.clone()) else { continue };
-        // ‘연동하기’를 누르기 전에는 넣지 않는다
-        if nodes[id.as_str()]["synced"] == json!(false) {
-            return None;
+        if let Some(id) = nodes.iter().find(|(_, n)| n["sid"].as_str() == Some(sid)).map(|(k, _)| k.clone()) {
+            return Some((split_full(full).1, root, nodes, id));
         }
-        let (_, pname) = split_full(full);
+    }
+    None
+}
+fn context_for(sid: &str) -> Option<(String, String)> {
+    let (pname, root, nodes, id) = find_node(sid)?;
+    // ‘연동하기’를 누르기 전에는 넣지 않는다
+    if nodes[id.as_str()]["synced"] == json!(false) {
+        return None;
+    }
+    Some(build_context(&pname, &root, &nodes, &id))
+}
+/// 세션이 읽을 글: (글, 다시 넣을지 판단할 열쇠)
+fn build_context(pname: &str, root: &Path, nodes: &Nodes, id: &str) -> (String, String) {
+    let (pname, root, nodes, id) = (pname.to_string(), root.to_path_buf(), nodes.clone(), id.to_string());
+    {
         let name = name_of(&nodes, &id);
         let anc = ancestors(&nodes, &id);
         let mine = md_of(&nodes, &id, &root);
@@ -962,9 +986,108 @@ fn context_for(sid: &str) -> Option<(String, String)> {
         let own = fs::read_to_string(&mine).unwrap_or_else(|_| md_template(&name));
         t += "\n## 내 md 전체\n";
         t += &own;
-        return Some((t, key));
+        (t, key)
     }
-    None
+}
+
+// ---------- 일반 채팅 (/project 명령) ----------
+// 일반 채팅은 PC의 ~/.skillbox 폴더만 연결하면 된다. 창이 뒤에서 대신 읽고 쓴다.
+//   chats/<id>.json        /project 연결: 채팅 등록 → ‘새 세션으로 추가’ 목록에 "채팅 · 제목"
+//   context/<id>.md        창이 만들어 둠: /project 이어하기 때 채팅이 읽는 글
+//   chat-out/<id>.md       /project 저장: 채팅이 쓴 새 md → 창이 그 세션 md에 넣고 커밋·푸시
+//   chat-out/<id>.result   창이 남기는 결과 한 줄
+fn chats_dir() -> PathBuf {
+    sb().join("chats")
+}
+fn chat_id_ok(id: &str) -> bool {
+    !id.is_empty() && id.len() <= 64 && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+}
+/// 등록된 일반 채팅: (sid "chat:<id>", 제목, 시각)
+fn chats() -> Vec<(String, String, String)> {
+    let mut v: Vec<(String, String, String)> = Vec::new();
+    if let Ok(rd) = fs::read_dir(chats_dir()) {
+        for e in rd.flatten() {
+            let j = read_json(&e.path());
+            let id = j["id"].as_str().unwrap_or("").to_string();
+            if !chat_id_ok(&id) {
+                continue;
+            }
+            v.push((format!("chat:{id}"), j["title"].as_str().unwrap_or("채팅").to_string(), j["at"].as_str().unwrap_or("").to_string()));
+        }
+    }
+    v.sort_by(|a, b| b.2.cmp(&a.2));
+    v
+}
+/// 창이 10초마다: 채팅용 글 만들기 + 채팅이 보낸 md 넣기
+pub fn chat_sync() {
+    let cdir = sb().join("context");
+    let _ = fs::create_dir_all(&cdir);
+    for (sid, _, _) in chats() {
+        let id = sid.trim_start_matches("chat:").to_string();
+        let path = cdir.join(format!("{id}.md"));
+        let text = match find_node(&sid) {
+            None => "[adrew-project] 이 채팅은 아직 가계도에 연결되지 않았어요. skillbox 창 프로젝트 칸 → ‘새 세션으로 추가’에서 이 채팅을 골라 부모 세션에 붙이고 ‘연동하기’를 누르세요.\n".to_string(),
+            Some((_, _, nodes, nid)) if nodes[nid.as_str()]["synced"] == json!(false) => {
+                "[adrew-project] 가계도에 연결됐지만 아직 연동 전이에요. skillbox 창에서 이 채팅 카드 옆 ‘연동하기’를 누르세요.\n".to_string()
+            }
+            Some((pname, root, nodes, nid)) => {
+                let (t, _) = build_context(&pname, &root, &nodes, &nid);
+                t + "\n---\n일반 채팅에서는 md 파일을 직접 고치지 않고 `/project 저장`으로 보내요 (창이 넣고 커밋해요).\n"
+            }
+        };
+        if fs::read_to_string(&path).map(|o| o != text).unwrap_or(true) {
+            let _ = fs::write(&path, &text);
+        }
+    }
+    // /project 저장으로 온 md
+    let odir = sb().join("chat-out");
+    let Ok(rd) = fs::read_dir(&odir) else { return };
+    for e in rd.flatten() {
+        let p = e.path();
+        if p.extension().map(|x| x != "md").unwrap_or(true) {
+            continue;
+        }
+        let id = p.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
+        let res = p.with_extension("result");
+        let body = fs::read_to_string(&p).unwrap_or_default();
+        let _ = fs::remove_file(&p);
+        let out = if !chat_id_ok(&id) || body.trim().is_empty() {
+            "⚠ 내용이 비었거나 채팅 ID가 이상해요".to_string()
+        } else {
+            match find_node(&format!("chat:{id}")) {
+                None => "⚠ 이 채팅이 가계도에 없어요 → 창에서 먼저 연결하세요".to_string(),
+                Some((_, root, nodes, nid)) => {
+                    let mdp = md_of(&nodes, &nid, &root);
+                    if let Some(d) = mdp.parent() {
+                        let _ = fs::create_dir_all(d);
+                    }
+                    if fs::write(&mdp, &body).is_err() {
+                        "⚠ md 쓰기 실패".to_string()
+                    } else {
+                        let name = name_of(&nodes, &nid);
+                        let up = has_upstream(&root);
+                        if up {
+                            let _ = sync_pull(&root);
+                        }
+                        let _ = fs::write(&mdp, &body); // 받은 뒤에도 내 내용이 남게
+                        git_in(&root, &["add", "-A", "--", ".sessions"]);
+                        if git_in(&root, &["diff", "--cached", "--quiet", "--", ".sessions"]).ok {
+                            format!("✓ {name} md 그대로예요 (바뀐 게 없음)")
+                        } else {
+                            let c = git_in(&root, &["commit", "-m", &format!("세션 md: {name} (일반 채팅)"), "--", ".sessions"]);
+                            if !c.ok {
+                                format!("⚠ 커밋 실패: {}", first_line(&c.err))
+                            } else {
+                                let ps = if up { git_in(&root, &["push", "--quiet"]) } else { git_in(&root, &["push", "-u", "origin", "HEAD"]) };
+                                if ps.ok { format!("✓ {name} md 저장 · 깃허브 반영 {}", now()) } else { format!("⚠ 커밋은 했는데 푸시 실패: {}", first_line(&ps.err)) }
+                            }
+                        }
+                    }
+                }
+            }
+        };
+        let _ = fs::write(res, out);
+    }
 }
 /// 한글을 \uXXXX로 바꿔 ASCII만 남긴다 (PowerShell 출력 인코딩과 상관없이 안전)
 fn ascii_json(s: &str) -> String {
