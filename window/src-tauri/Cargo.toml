@@ -1,6 +1,6 @@
 [package]
 name = "skillbox-git-window"
-version = "0.2.10"
+version = "0.2.11"
 edition = "2021"
 description = "skillbox git: Claude Code 옆에 띄우는 작은 깃 창"
 

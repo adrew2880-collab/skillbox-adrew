@@ -945,6 +945,22 @@ fn handle_sync(text: String) -> Value {
         project::do_note(&m[1])
     } else if let Some(m) = c(r"^/project hide ([A-Za-z0-9-]+/[A-Za-z0-9._-]+)$") {
         project::do_hide(&m[1])
+    } else if t.starts_with("/project drive setup") {
+        project::drive_setup()
+    } else if t.starts_with("/project drive refresh") {
+        project::drive_refresh()
+    } else if t.starts_with("/project drive upload") {
+        project::drive_upload()
+    } else if t.starts_with("/project drive getall") {
+        project::drive_get("*")
+    } else if let Some(m) = c(r"^/project drive get (.+)$") {
+        project::drive_get(m[1].trim())
+    } else if let Some(m) = c(r"^/project drive open (.+)$") {
+        project::drive_open(m[1].trim())
+    } else if let Some(m) = c(r"^/project drive web (\S+)$") {
+        project::drive_web(&m[1])
+    } else if let Some(m) = c(r"^/project drive rm (.+)$") {
+        project::drive_rm(m[1].trim())
     } else if t.starts_with("/project pull") {
         project::do_pull()
     } else if t.starts_with("/git refresh") {

@@ -137,7 +137,7 @@ fn uniq_names(nodes: &mut Nodes) {
     ids.sort_by_key(|i| nodes[i.as_str()]["ord"].as_i64().unwrap_or(0));
     let mut seen: HashSet<(String, String)> = HashSet::new();
     for id in ids {
-        if is_md(&nodes[id.as_str()]) {
+        if is_card(&nodes[id.as_str()]) {
             continue;
         }
         let par = parent_of(nodes, &id);
@@ -162,6 +162,13 @@ fn uniq_names(nodes: &mut Nodes) {
 // 파일은 옮기지 않고 자리만 가계도에 둔다. 그 md를 가진 세션과 그 아래 세션들이 내용을 읽는다.
 fn is_md(n: &Value) -> bool {
     n["type"] == "md"
+}
+fn is_drive(n: &Value) -> bool {
+    n["type"] == "drive"
+}
+/// 파일 카드(md·드라이브): 세션이 아니라서 폴더·md 파일을 갖지 않는다
+fn is_card(n: &Value) -> bool {
+    is_md(n) || is_drive(n)
 }
 fn safe_rel(p: &str) -> bool {
     !p.is_empty() && !p.starts_with('/') && !p.starts_with('\\') && !p.contains(':') && !p.split(['/', '\\']).any(|c| c == "..")
@@ -220,7 +227,15 @@ fn list_md(root: &Path) -> Vec<String> {
 fn tree_keys(nodes: &Nodes) -> HashSet<String> {
     nodes
         .values()
-        .filter_map(|n| if is_md(n) { n["file"].as_str().map(|f| format!("md:{f}")) } else { n["sid"].as_str().map(String::from) })
+        .filter_map(|n| {
+            if is_md(n) {
+                n["file"].as_str().map(|f| format!("md:{f}"))
+            } else if is_drive(n) {
+                n["file"].as_str().map(|f| format!("drive:{f}"))
+            } else {
+                n["sid"].as_str().map(String::from)
+            }
+        })
         .collect()
 }
 
@@ -383,7 +398,9 @@ pub fn load_project(big: bool) -> Value {
     let mut notes = Map::new();
     notes.insert("p".into(), json!(read_summary(&root.join(".sessions").join("PROJECT.md"))));
     for (id, n) in &nodes {
-        let v = if is_md(n) {
+        let v = if is_drive(n) {
+            vec!["구글 드라이브 파일".to_string()]
+        } else if is_md(n) {
             md_preview(&md_file(&root, n).and_then(|p| fs::read_to_string(p).ok()).unwrap_or_default())
         } else {
             read_summary(&md_of(&nodes, id, &root))
@@ -401,6 +418,9 @@ pub fn load_project(big: bool) -> Value {
             if s.starts_with("chat:") {
                 let t = chats().into_iter().find(|c| &c.0 == s).map(|c| c.1).unwrap_or_else(|| "채팅".into());
                 return json!({"sid": s, "name": format!("채팅 · {t}"), "d": "일반 채팅"});
+            }
+            if let Some(f) = s.strip_prefix("drive:") {
+                return json!({"sid": s, "name": f, "d": "드라이브", "drive": f});
             }
             if let Some(f) = s.strip_prefix("md:") {
                 let nm = f.rsplit('/').next().unwrap_or(f);
@@ -431,7 +451,8 @@ pub fn load_project(big: bool) -> Value {
         "account": acct, "big": big, "projects": projects, "mates": mates, "err": "",
         "cur": name, "owner": owner, "vis": vis, "path": root.to_string_lossy(),
         "base": base, "tree": nodes, "notes": notes, "pending": pending, "recent": recent,
-        "mdfiles": list_md(&root)
+        "mdfiles": list_md(&root),
+        "drive": drive_view(&full, &root)
     })
 }
 
@@ -610,7 +631,15 @@ pub fn do_save(base: &str, msg: &str, payload: &str) -> R {
     new_nodes.remove("p");
     uniq_names(&mut new_nodes);
     // md 카드: 경로가 이상하면 받지 않는다
-    new_nodes.retain(|_, n| !is_md(n) || n["file"].as_str().map(safe_rel).unwrap_or(false));
+    new_nodes.retain(|_, n| {
+        if is_md(n) {
+            n["file"].as_str().map(safe_rel).unwrap_or(false)
+        } else if is_drive(n) {
+            n["file"].as_str().map(drive_name_ok).unwrap_or(false)
+        } else {
+            true
+        }
+    });
     let in_tree = tree_keys(&new_nodes);
     let mut pending: Vec<String> = Vec::new();
     for s in v["pending"].as_array().cloned().unwrap_or_default() {
@@ -644,7 +673,7 @@ pub fn do_save(base: &str, msg: &str, payload: &str) -> R {
     // 지금 md 내용을 모두 읽어 둔다
     let mut content: HashMap<String, String> = HashMap::new();
     for (id, n) in &old_nodes {
-        if is_md(n) {
+        if is_card(n) {
             continue;
         }
         if let Ok(t) = fs::read_to_string(md_of(&old_nodes, id, &root)) {
@@ -665,8 +694,8 @@ pub fn do_save(base: &str, msg: &str, payload: &str) -> R {
         }
     }
     // 세션 md만 옮긴다 (md 파일 카드는 파일 자리를 그대로 둔다)
-    let old_paths: HashMap<String, PathBuf> = old_nodes.iter().filter(|(_, n)| !is_md(n)).map(|(id, _)| (id.clone(), md_of(&old_nodes, id, &root))).collect();
-    let new_paths: HashMap<String, PathBuf> = new_nodes.iter().filter(|(_, n)| !is_md(n)).map(|(id, _)| (id.clone(), md_of(&new_nodes, id, &root))).collect();
+    let old_paths: HashMap<String, PathBuf> = old_nodes.iter().filter(|(_, n)| !is_card(n)).map(|(id, _)| (id.clone(), md_of(&old_nodes, id, &root))).collect();
+    let new_paths: HashMap<String, PathBuf> = new_nodes.iter().filter(|(_, n)| !is_card(n)).map(|(id, _)| (id.clone(), md_of(&new_nodes, id, &root))).collect();
     if old_paths != new_paths {
         for p in old_paths.values() {
             let _ = fs::remove_file(p);
@@ -944,7 +973,7 @@ fn build_context(pname: &str, root: &Path, nodes: &Nodes, id: &str) -> (String, 
         let mut side = String::new();
         for f in &folders {
             for k in kids(&nodes, f) {
-                if k != id && !anc_set.contains(&k) && !is_md(&nodes[k.as_str()]) {
+                if k != id && !anc_set.contains(&k) && !is_card(&nodes[k.as_str()]) {
                     side += &format!("- {}: {}\n", name_of(&nodes, &k), one(&k));
                 }
             }
@@ -975,7 +1004,25 @@ fn build_context(pname: &str, root: &Path, nodes: &Nodes, id: &str) -> (String, 
             t += "\n## 연결된 md 파일\n";
             t += &mds;
         }
-        let ch: Vec<String> = kids(&nodes, &id).into_iter().filter(|k| !is_md(&nodes[k.as_str()])).collect();
+        // 붙어 있는 드라이브 파일: 이름과 위치만 (그림은 필요할 때 열어 봄)
+        let mut dr = String::new();
+        for f in &owners {
+            for k in kids(&nodes, f) {
+                let n = &nodes[k.as_str()];
+                if !is_drive(n) {
+                    continue;
+                }
+                let file = n["file"].as_str().unwrap_or("");
+                let local = drive_local(&root).join(file);
+                let link = n["drive_id"].as_str().map(|i| format!(" · 드라이브: https://drive.google.com/file/d/{i}/view")).unwrap_or_default();
+                dr += &format!("- {file} — 로컬: {}{}{link}\n", local.display(), if local.exists() { "" } else { " (아직 안 받음: skillbox 창 드라이브 칸에서 ⬇)" });
+            }
+        }
+        if !dr.is_empty() {
+            t += "\n## 연결된 드라이브 파일 (그림·큰 파일, 깃허브 대신 구글 드라이브)\n";
+            t += &dr;
+        }
+        let ch: Vec<String> = kids(&nodes, &id).into_iter().filter(|k| !is_card(&nodes[k.as_str()])).collect();
         if !ch.is_empty() {
             t += "\n## 아래 세션 (한 줄)\n";
             for k in ch {
@@ -1175,4 +1222,315 @@ mod tests {
         assert_eq!(summary("# a\n\n## 요약\n- 하나\n- 둘\n\n## 진행\n- x"), vec!["하나", "둘"]);
         assert_eq!(ascii_json("가a"), "\\uac00a");
     }
+}
+
+// ---------- 구글 드라이브 (rclone) ----------
+// md가 아닌 파일(그림·영상·큰 파일)은 깃허브 대신 구글 드라이브에 둔다.
+//   ~/.skillbox/bin/rclone.exe, ~/.skillbox/rclone.conf  (리모트 이름 "skillbox", 처음 한 번 브라우저 로그인)
+//   저장소 .sessions/drive.json  {"folder": "<드라이브 폴더 ID>", "name": "skillbox-<프로젝트>"}  ← 팀원도 같은 폴더를 쓴다
+//   프로젝트 폴더 drive/        드라이브의 로컬 복사본 (.gitignore)
+//   ~/.skillbox/cache/drive-<프로젝트>.json  마지막으로 본 드라이브 파일 목록
+fn rclone_exe() -> PathBuf {
+    sb().join("bin").join(if cfg!(windows) { "rclone.exe" } else { "rclone" })
+}
+fn rclone_conf() -> PathBuf {
+    sb().join("rclone.conf")
+}
+fn drive_logged_in() -> bool {
+    fs::read_to_string(rclone_conf()).map(|s| s.contains("[skillbox]") && s.contains("token")).unwrap_or(false)
+}
+fn rclone(args: &[&str]) -> Out {
+    let conf = rclone_conf().to_string_lossy().to_string();
+    let mut a: Vec<&str> = vec!["--config", &conf];
+    a.extend_from_slice(args);
+    run(&home(), &rclone_exe().to_string_lossy(), &a)
+}
+fn drive_json(root: &Path) -> Value {
+    read_json(&root.join(".sessions").join("drive.json"))
+}
+fn drive_remote(root: &Path) -> Option<String> {
+    let id = drive_json(root)["folder"].as_str()?.to_string();
+    if id.is_empty() || !id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') {
+        return None;
+    }
+    Some(format!("skillbox,root_folder_id={id}:"))
+}
+fn drive_cache(full: &str) -> PathBuf {
+    sb().join("cache").join(format!("drive-{}.json", fname(&full.replace('/', "-"))))
+}
+fn drive_local(root: &Path) -> PathBuf {
+    root.join("drive")
+}
+fn drive_name_ok(n: &str) -> bool {
+    !n.is_empty() && !n.contains(['/', '\\', ':', '*', '?', '"', '<', '>', '|']) && n != "." && n != ".."
+}
+/// 드라이브 칸에 보낼 것
+fn drive_view(full: &str, root: &Path) -> Value {
+    let ready = rclone_exe().exists() && drive_logged_in();
+    let folder = drive_json(root)["folder"].as_str().unwrap_or("").to_string();
+    let local = drive_local(root);
+    let files: Vec<Value> = read_json(&drive_cache(full))["files"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default()
+        .into_iter()
+        .map(|mut f| {
+            let n = f["name"].as_str().unwrap_or("").to_string();
+            f["local"] = json!(local.join(&n).exists());
+            f
+        })
+        .collect();
+    json!({"ready": ready, "folder": folder, "files": files, "at": read_json(&drive_cache(full))["at"].clone()})
+}
+/// .gitignore에 drive/ 한 줄
+fn ensure_gitignore(root: &Path) -> bool {
+    let p = root.join(".gitignore");
+    let s = fs::read_to_string(&p).unwrap_or_default();
+    if s.lines().any(|l| l.trim() == "drive/" || l.trim() == "/drive/") {
+        return false;
+    }
+    let mut t = s.clone();
+    if !t.is_empty() && !t.ends_with('\n') {
+        t.push('\n');
+    }
+    t += "# 구글 드라이브 로컬 복사본 (skillbox)\ndrive/\n";
+    fs::write(&p, t).is_ok()
+}
+fn commit_files(root: &Path, files: &[&str], msg: &str) -> String {
+    let up = has_upstream(root);
+    if up {
+        let _ = sync_pull(root);
+    }
+    let mut a = vec!["add", "--"];
+    a.extend_from_slice(files);
+    git_in(root, &a);
+    let mut d = vec!["diff", "--cached", "--quiet", "--"];
+    d.extend_from_slice(files);
+    if git_in(root, &d).ok {
+        return String::new();
+    }
+    let mut c = vec!["commit", "-m", msg, "--"];
+    c.extend_from_slice(files);
+    if !git_in(root, &c).ok {
+        return "⚠ 커밋 실패".into();
+    }
+    let ps = if up { git_in(root, &["push", "--quiet"]) } else { git_in(root, &["push", "-u", "origin", "HEAD"]) };
+    if ps.ok { String::new() } else { format!("⚠ 푸시 실패: {}", first_line(&ps.err)) }
+}
+
+/// 드라이브 연결: rclone 받기 → 브라우저 로그인 → 이 프로젝트 폴더 만들기(또는 팀원이 만든 폴더 쓰기)
+pub fn drive_setup() -> R {
+    let Some((full, root, _)) = cur_entry() else { return (false, "프로젝트를 먼저 고르세요".into(), false) };
+    // 1) rclone
+    if !rclone_exe().exists() {
+        if !cfg!(windows) {
+            return (false, "rclone을 설치해 주세요".into(), false);
+        }
+        let tmp = sb().join("tmp").join("rclone");
+        let _ = fs::remove_dir_all(&tmp);
+        let _ = fs::create_dir_all(&tmp);
+        let ts = tmp.to_string_lossy().to_string();
+        let d = run(&tmp, "gh", &["release", "download", "-R", "rclone/rclone", "-p", "rclone-*-windows-amd64.zip", "-D", &ts]);
+        if !d.ok {
+            return (false, format!("rclone 받기 실패: {}", first_line(&d.err)), false);
+        }
+        let zip = fs::read_dir(&tmp).ok().and_then(|r| r.flatten().map(|e| e.path()).find(|p| p.extension().map(|x| x == "zip").unwrap_or(false)));
+        let Some(zip) = zip else { return (false, "rclone 압축 파일을 못 찾았어요".into(), false) };
+        let zs = zip.to_string_lossy().to_string();
+        let x = run(&tmp, "tar", &["-xf", &zs, "-C", &ts]);
+        if !x.ok {
+            return (false, format!("rclone 풀기 실패: {}", first_line(&x.err)), false);
+        }
+        let mut found = None;
+        if let Ok(rd) = fs::read_dir(&tmp) {
+            for e in rd.flatten() {
+                let p = e.path().join("rclone.exe");
+                if p.exists() {
+                    found = Some(p);
+                }
+            }
+        }
+        let Some(exe) = found else { return (false, "rclone.exe를 못 찾았어요".into(), false) };
+        let _ = fs::create_dir_all(rclone_exe().parent().unwrap());
+        if fs::copy(&exe, rclone_exe()).is_err() {
+            return (false, "rclone 복사 실패".into(), false);
+        }
+        let _ = fs::remove_dir_all(&tmp);
+    }
+    // 2) 로그인 (브라우저가 열림, 끝날 때까지 기다림)
+    if !drive_logged_in() {
+        let c = rclone(&["config", "create", "skillbox", "drive", "scope=drive"]);
+        if !c.ok || !drive_logged_in() {
+            return (false, format!("구글 로그인을 못 했어요: {} → 다시 ‘드라이브 연결’", first_line(&c.err)), true);
+        }
+    }
+    // 3) 폴더: 저장소에 적힌 폴더가 있으면 그걸 쓰고(팀원), 없으면 내 드라이브에 만든다
+    let (_, pname) = split_full(&full);
+    if let Some(remote) = drive_remote(&root) {
+        let t = rclone(&["lsjson", &remote, "--max-depth", "1"]);
+        if !t.ok {
+            return (false, "드라이브 폴더에 들어갈 수 없어요 → 팀장에게 드라이브 폴더 공유를 부탁하세요 (내 구글 계정으로)".into(), true);
+        }
+        let _ = drive_refresh_inner(&full, &root);
+        return (true, "드라이브 연결 완료 · 팀 폴더를 써요".into(), true);
+    }
+    let name = format!("skillbox-{pname}");
+    let m = rclone(&["mkdir", &format!("skillbox:{name}")]);
+    if !m.ok {
+        return (false, format!("드라이브 폴더 만들기 실패: {}", first_line(&m.err)), true);
+    }
+    let l = rclone(&["lsjson", "skillbox:", "--dirs-only", "--max-depth", "1"]);
+    let id = serde_json::from_str::<Value>(&l.out)
+        .ok()
+        .and_then(|v| v.as_array().cloned())
+        .unwrap_or_default()
+        .iter()
+        .find(|d| d["Name"].as_str() == Some(name.as_str()))
+        .and_then(|d| d["ID"].as_str().map(String::from))
+        .unwrap_or_default();
+    if id.is_empty() {
+        return (false, "드라이브 폴더 ID를 못 찾았어요".into(), true);
+    }
+    ensure_sessions(&root, &pname);
+    write_json(&root.join(".sessions").join("drive.json"), &json!({"folder": id, "name": name}));
+    let gi = ensure_gitignore(&root);
+    let mut files = vec![".sessions/drive.json"];
+    if gi {
+        files.push(".gitignore");
+    }
+    let warn = commit_files(&root, &files, "드라이브 연결: 구글 드라이브 폴더 (skillbox)");
+    let _ = fs::create_dir_all(drive_local(&root));
+    let _ = drive_refresh_inner(&full, &root);
+    (warn.is_empty(), format!("드라이브 연결 완료 · 내 드라이브 ‘{name}’ 폴더{}", if warn.is_empty() { String::new() } else { format!(" · {warn}") }), true)
+}
+fn drive_refresh_inner(full: &str, root: &Path) -> Result<usize, String> {
+    let remote = drive_remote(root).ok_or("드라이브 연결 전이에요")?;
+    let o = rclone(&["lsjson", &remote, "--files-only", "--max-depth", "1", "--no-mimetype"]);
+    if !o.ok {
+        return Err(first_line(&o.err));
+    }
+    let files: Vec<Value> = serde_json::from_str::<Value>(&o.out)
+        .ok()
+        .and_then(|v| v.as_array().cloned())
+        .unwrap_or_default()
+        .iter()
+        .map(|f| json!({"name": f["Name"], "size": f["Size"], "id": f["ID"], "time": f["ModTime"]}))
+        .collect();
+    let n = files.len();
+    write_json(&drive_cache(full), &json!({"files": files, "at": now()}));
+    Ok(n)
+}
+fn drive_ctx() -> Result<(String, PathBuf, String), R> {
+    let Some((full, root, _)) = cur_entry() else { return Err((false, "프로젝트를 먼저 고르세요".into(), false)) };
+    if !rclone_exe().exists() || !drive_logged_in() {
+        return Err((false, "드라이브 연결 전이에요 → ‘드라이브 연결’".into(), false));
+    }
+    let Some(remote) = drive_remote(&root) else { return Err((false, "이 프로젝트는 드라이브 연결 전이에요 → ‘드라이브 연결’".into(), false)) };
+    Ok((full, root, remote))
+}
+pub fn drive_refresh() -> R {
+    let (full, root, _) = match drive_ctx() { Ok(x) => x, Err(e) => return e };
+    match drive_refresh_inner(&full, &root) {
+        Ok(n) => (true, format!("드라이브 파일 {n}개 · {}", now()), true),
+        Err(e) => (false, format!("드라이브 목록 실패: {e}"), true),
+    }
+}
+/// 파일 골라 올리기: 파일 창 → drive/에 복사 → 드라이브에 올림
+pub fn drive_upload() -> R {
+    let (full, root, remote) = match drive_ctx() { Ok(x) => x, Err(e) => return e };
+    let picked = sb().join("tmp").join("picked.txt");
+    let _ = fs::create_dir_all(picked.parent().unwrap());
+    let _ = fs::remove_file(&picked);
+    let ps = format!(
+        "Add-Type -AssemblyName System.Windows.Forms; $d = New-Object System.Windows.Forms.OpenFileDialog; $d.Multiselect = $true; $d.Title = '드라이브에 올릴 파일'; \
+         if ($d.ShowDialog() -eq 'OK') {{ [IO.File]::WriteAllLines('{}', $d.FileNames, (New-Object Text.UTF8Encoding $false)) }}",
+        picked.to_string_lossy().replace('\'', "''")
+    );
+    let _ = run(&home(), "powershell", &["-NoProfile", "-STA", "-Command", &ps]);
+    let list: Vec<PathBuf> = fs::read_to_string(&picked).unwrap_or_default().lines().filter(|l| !l.trim().is_empty()).map(PathBuf::from).collect();
+    if list.is_empty() {
+        return (true, "올릴 파일을 고르지 않았어요".into(), false);
+    }
+    let local = drive_local(&root);
+    let _ = fs::create_dir_all(&local);
+    let mut ok = Vec::new();
+    let mut bad = Vec::new();
+    for p in list {
+        let name = p.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+        if !drive_name_ok(&name) {
+            continue;
+        }
+        let dest = local.join(&name);
+        if p != dest {
+            let _ = fs::copy(&p, &dest);
+        }
+        let ds = dest.to_string_lossy().to_string();
+        if rclone(&["copyto", &ds, &format!("{remote}{name}")]).ok { ok.push(name) } else { bad.push(name) }
+    }
+    let _ = drive_refresh_inner(&full, &root);
+    let mut m = format!("드라이브에 {}개 올렸어요", ok.len());
+    if !bad.is_empty() {
+        m += &format!(" · ⚠ 실패: {}", bad.join(", "));
+    }
+    (bad.is_empty(), m, true)
+}
+/// 하나 받기 (name) 또는 전부 받기 ("*")
+pub fn drive_get(name: &str) -> R {
+    let (_, root, remote) = match drive_ctx() { Ok(x) => x, Err(e) => return e };
+    let local = drive_local(&root);
+    let _ = fs::create_dir_all(&local);
+    let ls = local.to_string_lossy().to_string();
+    if name == "*" {
+        let o = rclone(&["copy", &remote, &ls, "--max-depth", "1"]);
+        return if o.ok { (true, format!("드라이브 파일을 모두 받았어요 · {}", local.display()), true) } else { (false, format!("받기 실패: {}", first_line(&o.err)), true) };
+    }
+    if !drive_name_ok(name) {
+        return (false, "파일 이름이 이상해요".into(), false);
+    }
+    let d = local.join(name).to_string_lossy().to_string();
+    let o = rclone(&["copyto", &format!("{remote}{name}"), &d]);
+    if o.ok { (true, format!("받았어요 · drive\\{name}"), true) } else { (false, format!("받기 실패: {}", first_line(&o.err)), true) }
+}
+/// 로컬 파일 열기 (없으면 먼저 받음)
+pub fn drive_open(name: &str) -> R {
+    let Some((_, root, _)) = cur_entry() else { return (false, "프로젝트를 먼저 고르세요".into(), false) };
+    if !drive_name_ok(name) {
+        return (false, "파일 이름이 이상해요".into(), false);
+    }
+    let p = drive_local(&root).join(name);
+    if !p.exists() {
+        let r = drive_get(name);
+        if !r.0 {
+            return r;
+        }
+    }
+    let ps = p.to_string_lossy().to_string();
+    let _ = if cfg!(windows) { run(&root, "explorer.exe", &[&ps]) } else { run(&root, "xdg-open", &[&ps]) };
+    (true, format!("열었어요 · drive\\{name}"), false)
+}
+/// 브라우저로 드라이브 파일·폴더 열기 (공유는 거기서)
+pub fn drive_web(id: &str) -> R {
+    let Some((_, root, _)) = cur_entry() else { return (false, "프로젝트를 먼저 고르세요".into(), false) };
+    let url = if id == "folder" {
+        let f = drive_json(&root)["folder"].as_str().unwrap_or("").to_string();
+        if f.is_empty() {
+            return (false, "드라이브 연결 전이에요".into(), false);
+        }
+        format!("https://drive.google.com/drive/folders/{f}")
+    } else if id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') {
+        format!("https://drive.google.com/file/d/{id}/view")
+    } else {
+        return (false, "ID가 이상해요".into(), false);
+    };
+    let _ = if cfg!(windows) { run(&root, "explorer.exe", &[&url]) } else { run(&root, "xdg-open", &[&url]) };
+    (true, if id == "folder" { "브라우저에서 드라이브 폴더를 열었어요 · 팀원 공유는 거기서 ‘공유’".into() } else { "브라우저에서 열었어요".into() }, false)
+}
+pub fn drive_rm(name: &str) -> R {
+    let (full, root, remote) = match drive_ctx() { Ok(x) => x, Err(e) => return e };
+    if !drive_name_ok(name) {
+        return (false, "파일 이름이 이상해요".into(), false);
+    }
+    let o = rclone(&["deletefile", &format!("{remote}{name}")]);
+    let _ = drive_refresh_inner(&full, &root);
+    if o.ok { (true, format!("드라이브에서 지웠어요 · {name} (드라이브 휴지통에서 되살릴 수 있어요, 로컬 drive\\ 복사본은 그대로)"), true) } else { (false, format!("지우기 실패: {}", first_line(&o.err)), true) }
 }
