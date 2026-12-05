@@ -1318,6 +1318,20 @@ fn commit_files(root: &Path, files: &[&str], msg: &str) -> String {
     if ps.ok { String::new() } else { format!("⚠ 푸시 실패: {}", first_line(&ps.err)) }
 }
 
+fn drive_login() -> Out {
+    let _ = rclone(&["config", "delete", "skillbox"]); // 토큰 없이 남은 칸 지우고 새로
+    rclone(&["config", "create", "skillbox", "drive", "scope=drive"])
+}
+/// 이 창이 띄운 rclone만 끈다 (로그인 포트를 잡고 있을 수 있음)
+fn kill_rclone() {
+    if cfg!(windows) {
+        let p = rclone_exe().to_string_lossy().replace('\'', "''");
+        let ps = format!("Get-Process rclone -EA 0 | Where-Object {{ $_.Path -eq '{p}' }} | Stop-Process -Force");
+        let _ = run(&home(), "powershell", &["-NoProfile", "-Command", &ps]);
+        std::thread::sleep(std::time::Duration::from_millis(500));
+    }
+}
+
 /// 드라이브 연결: rclone 받기 → 브라우저 로그인 → 이 프로젝트 폴더 만들기(또는 팀원이 만든 폴더 쓰기)
 pub fn drive_setup() -> R {
     let Some((full, root, _)) = cur_entry() else { return (false, "프로젝트를 먼저 고르세요".into(), false) };
@@ -1359,9 +1373,20 @@ pub fn drive_setup() -> R {
     }
     // 2) 로그인 (브라우저가 열림, 끝날 때까지 기다림)
     if !drive_logged_in() {
-        let c = rclone(&["config", "create", "skillbox", "drive", "scope=drive"]);
-        if !c.ok || !drive_logged_in() {
-            return (false, format!("구글 로그인을 못 했어요: {} → 다시 ‘드라이브 연결’", first_line(&c.err)), true);
+        let mut c = drive_login();
+        // 로그인용 포트(53682)를 못 열면: ① 남은 rclone 끄기 ② 윈도우가 막아 둔 포트 풀기(관리자 확인 한 번)
+        if !drive_logged_in() && c.err.contains("53682") {
+            kill_rclone();
+            c = drive_login();
+            if !drive_logged_in() && c.err.contains("53682") && cfg!(windows) {
+                let _ = run(&home(), "powershell", &["-NoProfile", "-Command",
+                    "Start-Process powershell -Verb RunAs -Wait -WindowStyle Hidden -ArgumentList '-NoProfile','-Command','net stop winnat; net start winnat'"]);
+                c = drive_login();
+            }
+        }
+        if !drive_logged_in() {
+            let why = if c.err.contains("53682") { "로그인 포트를 윈도우가 막고 있어요 (관리자 창에서 ‘예’를 눌러 주세요)".to_string() } else { first_line(&c.err) };
+            return (false, format!("구글 로그인을 못 했어요: {why} → 다시 ‘드라이브 연결’"), true);
         }
     }
     // 3) 폴더: 저장소에 적힌 폴더가 있으면 그걸 쓰고(팀원), 없으면 내 드라이브에 만든다
