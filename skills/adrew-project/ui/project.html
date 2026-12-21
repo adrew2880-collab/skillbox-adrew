@@ -20,6 +20,7 @@ html.noti .ti-message::before{content:"💬"}html.noti .ti-x::before{content:"�
 </script>
 <style>
 .sbp{color:var(--text-primary);font-size:11px;line-height:1.45;width:320px}
+.sbp.fill{width:100%;min-width:300px}
 .sbp.big{width:auto}
 .sbp *{box-sizing:border-box}
 .sbp button{height:24px;min-height:24px;font:inherit;font-size:11px;padding:0 7px;line-height:1;white-space:nowrap;display:inline-flex;align-items:center;gap:3px;letter-spacing:-0.2px;background:transparent;border:0.5px solid var(--border-strong);border-radius:6px;color:var(--text-primary);cursor:pointer}
@@ -47,7 +48,8 @@ html.noti .ti-message::before{content:"💬"}html.noti .ti-x::before{content:"�
 .sbp .sel .nm{overflow:hidden;text-overflow:ellipsis;flex:1;text-align:left}
 .sbp .menu{position:static;margin-top:4px;background:var(--surface-2);border:0.5px solid var(--border-strong);border-radius:8px;padding:3px;box-shadow:0 6px 20px rgba(0,0,0,.16);display:none;max-height:260px;overflow:auto}
 .sbp .menu.open{display:block}
-.sbp .mi{display:flex;align-items:center;gap:6px;min-height:24px;padding:0 6px;border-radius:5px;cursor:pointer;white-space:nowrap}
+.sbp .mi{display:flex;align-items:center;gap:6px;min-height:24px;padding:0 6px;border-radius:5px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.sbp .menu{overflow-x:hidden}
 .sbp .mi:hover{background:var(--fill-ghost-hover)}
 .sbp .mi .ago{margin-left:auto;color:var(--text-muted)}
 .sbp .mi.hint{color:var(--text-muted);cursor:default;white-space:normal;padding:3px 6px}
@@ -59,7 +61,7 @@ html.noti .ti-message::before{content:"💬"}html.noti .ti-x::before{content:"�
 .sbp .rc{width:12px;height:12px;border-radius:50%;border:1.5px solid var(--text-danger);display:inline-block;flex:none}
 .sbp .rc.on{background:var(--text-danger)}
 /* 칠판 */
-.sbp .board{position:relative;overflow:auto;border:0.5px solid var(--border);border-radius:10px;cursor:grab;scrollbar-width:thin;height:240px;
+.sbp .board{position:relative;overflow:auto;border:0.5px solid var(--border);border-radius:10px;cursor:grab;scrollbar-width:thin;height:var(--board-h,240px);min-height:140px;resize:vertical;
   background-image:radial-gradient(var(--border) 1px,transparent 1px);background-size:14px 14px}
 .sbp.big .board{height:480px}
 .sbp .board.panning{cursor:grabbing}
@@ -220,6 +222,10 @@ var DATA={account:'adrew',big:false,cur:'my-game',owner:'adrew',vis:'private',pa
 var ME=DATA.account||'';
 var ROOT=document.getElementById('sbp');
 if(DATA.big)ROOT.classList.add('big');
+// 창에 넣을 때는 칸 폭을 따라 늘어난다. 로드맵 높이는 아래 모서리를 끌어 바꾸고 기억한다
+if(window.frameElement||/embed/.test(location.hash))ROOT.classList.add('fill');
+(function(){var k='sbp:boardh'+(DATA.big?':big':''),h=+localStorage.getItem(k);if(h)ROOT.style.setProperty('--board-h',h+'px');
+  var b=$('board');if(b&&window.ResizeObserver)new ResizeObserver(function(){var v=Math.round(b.getBoundingClientRect().height);if(v>=140)localStorage.setItem(k,v)}).observe(b)})();
 var $=function(id){return document.getElementById('sbp-'+id)};
 var esc=function(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})};
 var VIS={private:'프라이빗',friends:'친구 전용',public:'퍼블릭'};
@@ -259,7 +265,7 @@ function linSet(){
 }
 function pathOf(id){var a=ancestors(id).filter(function(x){return x.type!=='project'}).map(function(x){return x.name});a.push(N[id].name);return a.join('/')}
 function mdPath(id){var n=N[id];return '.sessions/'+(n.parent&&n.parent!=='p'?pathOf(n.parent)+'/':'')+n.name+'.md'}
-var DIM=DATA.big?{w:132,h:34,gx:16,gy:34,pad:22}:{w:100,h:28,gx:8,gy:24,pad:14};
+var DIM=DATA.big?{w:132,h:34,gx:16,gy:34,pad:22}:{w:120,h:28,gx:10,gy:24,pad:14};
 var BIGW=132;
 function layout(){
   var pos={},wc={};

@@ -18,6 +18,14 @@ html.pbig,html.pbig body{overflow:auto}
 #res.ok b{color:var(--fill-success,#2f8a4c)}
 #res.bad b{color:var(--text-danger,#b3261e)}
 #res.wait b{color:var(--text-muted,#8a8984)}
+html.free,html.free body{overflow:auto}
+html.free #sb{width:auto!important}
+.pane{position:absolute;resize:both;overflow:auto;min-width:220px;min-height:60px;scrollbar-width:thin;border-radius:12px}
+.pane>.grip{height:9px;margin:0 30px 1px;border-radius:5px;cursor:move;opacity:.35;background:repeating-linear-gradient(90deg,var(--text-muted,#8a8984) 0 2px,transparent 2px 5px) center/100% 2px no-repeat}
+.pane>.grip:hover,.pane.moving>.grip{opacity:1}
+.pane.moving{z-index:20;outline:1.5px dashed var(--text-accent,#2f6fd6)}
+.pane>*:not(.grip){width:100%!important;max-width:none!important;box-sizing:border-box}
+#relay{position:fixed;right:132px;bottom:3px;height:20px;font-size:11px;padding:0 6px;border-radius:6px;border:0.5px solid var(--border-strong,rgba(0,0,0,.2));background:transparent;color:var(--text-secondary,#5f5e5a);cursor:pointer;z-index:9}
 #pin{position:fixed;right:8px;bottom:3px;height:20px;font-size:11px;padding:0 6px;border-radius:6px;border:0.5px solid var(--border-strong,rgba(0,0,0,.2));background:transparent;color:var(--text-secondary,#5f5e5a);cursor:pointer;z-index:9}
 #pin.on{color:var(--text-accent,#2f6fd6);border-color:var(--text-accent,#2f6fd6)}
 </style>
@@ -112,13 +120,79 @@ window.sendPrompt = async (text) => {
     new ResizeObserver(fit).observe(document.body); fit();
   } else {
     var last = 0;
-    function fitWin() {
+    function fitWin(once) {
       const win = T.window && T.window.getCurrentWindow ? T.window.getCurrentWindow() : null;
+      if (!win) return;
+      if (view === 'main') {
+        if (!once || localStorage.getItem('sbWinSized')) return;   // 사용자가 정한 창 크기는 건드리지 않는다
+        localStorage.setItem('sbWinSized', '1');
+        const ext = canvasExtent();
+        win.setSize(new T.dpi.LogicalSize(Math.min(ext.w + 30, 1900), Math.min(ext.h + 60, 1100))).catch(() => {});
+        return;
+      }
       const h = Math.ceil(document.body.getBoundingClientRect().height);
-      if (!win || Math.abs(h - last) < 2) return;
+      if (Math.abs(h - last) < 2) return;
       last = h;
-      const w = view === 'main' ? (root.classList.contains('proj') ? 1326 : 976) : 540;
-      win.setSize(new T.dpi.LogicalSize(w, Math.min(h, 1200))).catch(() => {});
+      win.setSize(new T.dpi.LogicalSize(540, Math.min(h, 1200))).catch(() => {});
+    }
+    function canvasExtent() {
+      let w = 0, h = 0;
+      document.querySelectorAll('.pane').forEach((p) => { if (p.style.display === 'none') return; w = Math.max(w, p.offsetLeft + p.offsetWidth); h = Math.max(h, p.offsetTop + p.offsetHeight); });
+      return { w, h };
+    }
+    function sizeCanvas() {
+      const r = document.querySelector('#sb [data-free]');
+      if (!r) return;
+      const e = canvasExtent();
+      r.style.width = e.w + 'px'; r.style.height = e.h + 10 + 'px';
+    }
+    function freeLayout(row) {
+      const saved = JSON.parse(localStorage.getItem('sbLayout') || '{}');
+      const save = () => localStorage.setItem('sbLayout', JSON.stringify(saved));
+      const kids = [...row.children].filter((el) => el.nodeType === 1 && el.tagName !== 'SCRIPT');
+      const rects = kids.map((el) => el.getBoundingClientRect());
+      const top0 = row.getBoundingClientRect().top;
+      const left0 = row.getBoundingClientRect().left;
+      row.dataset.free = '1';
+      row.style.cssText = 'position:relative;display:block';
+      kids.forEach((el, i) => {
+        const id = el.id || 'pane' + i;
+        const r = rects[i];
+        const s = saved[id] || { x: Math.round(r.left - left0), y: Math.round(r.top - top0), w: Math.ceil(r.width) + 4 };
+        const p = document.createElement('div');
+        p.className = 'pane'; p.dataset.pid = id;
+        p.style.left = s.x + 'px'; p.style.top = s.y + 'px'; p.style.width = s.w + 'px';
+        if (s.h) p.style.height = s.h + 'px';
+        if (el.style.display === 'none') p.style.display = 'none';
+        row.appendChild(p);
+        const g = document.createElement('div'); g.className = 'grip'; g.title = '끌어서 옮기기';
+        p.appendChild(g); p.appendChild(el);
+        // 옮기기
+        g.addEventListener('pointerdown', (e) => {
+          e.preventDefault(); g.setPointerCapture(e.pointerId);
+          const sx = e.clientX, sy = e.clientY, ox = p.offsetLeft, oy = p.offsetTop;
+          p.classList.add('moving');
+          const mv = (ev) => { p.style.left = Math.max(0, ox + ev.clientX - sx) + 'px'; p.style.top = Math.max(0, oy + ev.clientY - sy) + 'px'; };
+          const up = () => {
+            g.removeEventListener('pointermove', mv); g.removeEventListener('pointerup', up); p.classList.remove('moving');
+            saved[id] = { ...(saved[id] || {}), x: p.offsetLeft, y: p.offsetTop, w: p.offsetWidth, h: saved[id] && saved[id].h };
+            save(); sizeCanvas();
+          };
+          g.addEventListener('pointermove', mv); g.addEventListener('pointerup', up);
+        });
+        // 크기 (오른쪽 아래 모서리): 사용자가 바꾼 크기만 기억
+        let first = true;
+        new ResizeObserver(() => {
+          if (first) { first = false; return; }
+          if (p.style.height || p.style.width !== (saved[id] && saved[id].w) + 'px') {
+            saved[id] = { x: p.offsetLeft, y: p.offsetTop, w: p.offsetWidth, h: p.style.height ? p.offsetHeight : undefined };
+            save();
+          }
+          sizeCanvas();
+        }).observe(p);
+      });
+      // 칸 안의 iframe은 칸 높이를 따라 내용이 넘치면 칸 안에서 스크롤
+      sizeCanvas();
     }
     if (view === 'main') {
       // 팀원·폴더 | 깃(저장) | 사용할 스킬 — 가로 한 줄
@@ -138,7 +212,7 @@ window.sendPrompt = async (text) => {
         pf.style.cssText = 'display:block;width:340px;height:200px;border:0;flex:none;background:transparent;color-scheme:light dark';
         if (row) row.appendChild(pf); else root.after(pf);
         const on = () => localStorage.getItem('sbProj') === '1';
-        const apply = () => { pf.style.display = on() ? 'block' : 'none'; root.classList.toggle('proj', on()); last = 0; fitWin(); };
+        const apply = () => { pf.style.display = on() ? 'block' : 'none'; if (pf.parentElement && pf.parentElement.classList.contains('pane')) pf.parentElement.style.display = on() ? '' : 'none'; root.classList.toggle('proj', on()); sizeCanvas(); };
         window.sbProjectOn = on;
         window.sbProject = () => { localStorage.setItem('sbProj', on() ? '0' : '1'); apply(); };
         setTimeout(apply, 0);
@@ -153,10 +227,22 @@ window.sendPrompt = async (text) => {
       pin.onclick = async () => { const on = !pin.classList.contains('on'); draw(await invoke('set_top', { on })); };
       document.body.appendChild(pin);
     }
+    if (view === 'main') {
+      // 자유 배치: 각 칸을 위 줄무늬로 끌어 옮기고, 오른쪽 아래 모서리로 크기를 바꾼다 (기억함)
+      document.documentElement.classList.add('free');
+      const row = [...root.children].find((el) => el.tagName === 'DIV' && (el.style.display === 'flex' || el.querySelector('.card')));
+      if (row) freeLayout(row);
+      const rl = document.createElement('button');
+      rl.id = 'relay'; rl.type = 'button'; rl.textContent = '↺ 배치 처음대로'; rl.title = '칸 위치·크기를 처음대로';
+      rl.onclick = () => { localStorage.removeItem('sbLayout'); location.reload(); };
+      document.body.appendChild(rl);
+    }
     if (view === 'main' && DATA.notice) res(DATA.notice, 'ok');   // 자동 업데이트 안내
     // 섹션을 접거나 펴면 창 높이도 내용에 맞춘다
     // (크게 보기 창은 사용자가 크기를 정한다)
-    if (view !== 'project-big') { new ResizeObserver(fitWin).observe(document.body); fitWin(); }
+    // 메인 창은 자유 배치라 사용자가 창 크기를 정한다 (처음 한 번만 내용에 맞춤)
+    if (view === 'main') { setTimeout(() => { fitWin(true); }, 50); }
+    else if (view !== 'project-big') { new ResizeObserver(() => fitWin()).observe(document.body); fitWin(); }
   }
 
   // 3초마다 프로젝트·데이터가 바뀌었는지 보고, 바뀌면 다시 그린다(입력 중이면 기다림).
