@@ -207,13 +207,21 @@ fn load_data(view: String) -> Value {
     let d = read_json(&data_path());
     let acct = account();
     let proj = project();
-    let (_, o_repo) = origin().unwrap_or_default();
+    let (o_owner, o_name) = origin().unwrap_or_default();
+    let o_repo = if o_name.is_empty() || o_owner.eq_ignore_ascii_case(&acct) { o_name } else { format!("{o_owner}/{o_name}") };
     let repos: Vec<Value> = d["repos"]
         .as_array()
         .cloned()
         .unwrap_or_default()
         .into_iter()
         .map(|r| if r.is_string() { json!({"n": r, "v": "private", "d": ""}) } else { r })
+        .map(|mut r| {
+            // 초대받은 남의 저장소는 "주인/이름"으로 보여 준다 (화면이 주인을 알고 그대로 쓴다)
+            if let Some(o) = r["o"].as_str().filter(|o| !o.eq_ignore_ascii_case(&acct)) {
+                r["n"] = json!(format!("{o}/{}", r["n"].as_str().unwrap_or("")));
+            }
+            r
+        })
         .collect();
 
     if view == "save" {
@@ -920,7 +928,7 @@ fn do_browse(full: &str, repo: &str) -> R {
         return (false, format!("파일 목록 실패: {}", first_line(&o.err)), false);
     }
     let files: Vec<&str> = o.out.lines().take(300).collect();
-    let same = origin().map(|(_, r)| r == repo).unwrap_or(false);
+    let same = origin().map(|(o, r)| format!("{o}/{r}").eq_ignore_ascii_case(full)).unwrap_or(false);
     let v = if same { json!({}) } else { json!({"repo": repo, "files": files, "cwd": project().to_string_lossy()}) };
     write_json(&sb().join("cache").join("browse.json"), &v);
     (true, format!("{repo} 파일 목록 불러옴"), true)
@@ -1013,7 +1021,8 @@ fn handle_sync(text: String) -> Value {
     } else if let Some(m) = c(r"^깃허브 ([^/\s]+/[\w.-]+)의 (.+) 파일 받아줘") {
         do_get_file(&m[1], &m[2])
     } else if let Some(m) = c(r"^폴더 탭에 ([^/\s]+)/([\w.-]+) 저장소 파일 목록 보여줘") {
-        do_browse(&format!("{}/{}", &m[1], &m[2]), &m[2])
+        let key = if m[1].eq_ignore_ascii_case(&account()) { m[2].to_string() } else { format!("{}/{}", &m[1], &m[2]) };
+        do_browse(&format!("{}/{}", &m[1], &m[2]), &key)
     } else {
         let r = to_clipboard(t);
         return json!({"ok": r.0, "msg": r.1, "reload": false, "sent": r.0});

@@ -105,6 +105,7 @@ input[type=text]{height:26px;font-size:11px}
   </div>
 </div>
 <script>
+function full(n){return String(n).indexOf('/')>=0?n:DATA.account+'/'+n;}
 var DATA={
  account:'owner',
  team:[{t:'관리',c:'violet',m:[{n:'owner',r:'관리자',p:'/ (전체)'}]}],
@@ -148,11 +149,11 @@ n.f.sort().forEach(function(f){var p=path+f,can=ok.test(f);out+='<div class="tr"
 function renderTree(){document.getElementById('rname').textContent=cur;var t=document.getElementById('tree');t.innerHTML=cur===DATA.repo?draw(root,'',0):'<p class="mt" style="margin:8px 4px">'+cur+' 파일 목록을 불러오면 여기에 보여요</p>';
 var r=document.getElementById('rlist');if(!rOpen){r.innerHTML='';return;}var hh='<div style="border:0.5px solid var(--border);border-radius:var(--radius);padding:4px;margin:4px 0">';repos.forEach(function(n){hh+='<div class="ri'+(n===cur?' cur':'')+'" onclick="pickRepo(\''+n+'\')"><i class="ti '+(n===cur?'ti-circle-check':'ti-brand-github')+'" style="font-size:12px" aria-hidden="true"></i>'+n+'</div>';});hh+='</div>';r.innerHTML=hh;}
 function toggleRepos(){rOpen=!rOpen;document.getElementById('rchev').style.transform=rOpen?'rotate(180deg)':'none';document.getElementById('rbtn').setAttribute('aria-expanded',rOpen);renderTree();}
-function pickRepo(n){var c=n!==cur;cur=n;rOpen=false;document.getElementById('rchev').style.transform='none';open={};renderTree();if(c&&n!==DATA.repo)sendPrompt('폴더 탭에 '+DATA.account+'/'+n+' 저장소 파일 목록 보여줘');}
+function pickRepo(n){var c=n!==cur;cur=n;rOpen=false;document.getElementById('rchev').style.transform='none';open={};renderTree();if(c&&n!==DATA.repo)sendPrompt('폴더 탭에 '+full(n)+' 저장소 파일 목록 보여줘');}
 function fold(k){folded[k]=!folded[k];document.getElementById('b-'+k).style.display=folded[k]?'none':'';document.getElementById('c-'+k).style.transform=folded[k]?'rotate(180deg)':'none';}
 function tg(p){open[p]=!open[p];renderTree();}
-function imp(p){sendPrompt('깃허브 '+DATA.account+'/'+cur+'의 '+p+' 폴더 가져와줘');}
-function dl(p){sendPrompt('깃허브 '+DATA.account+'/'+cur+'의 '+p+' 파일 받아줘');}
+function imp(p){sendPrompt('깃허브 '+full(cur)+'의 '+p+' 폴더 가져와줘');}
+function dl(p){sendPrompt('깃허브 '+full(cur)+'의 '+p+' 파일 받아줘');}
 var info=DATA.info,folders=DATA.folders,presets=DATA.presets,mine=DATA.mine,on=DATA.on,inst=DATA.installed||{};
 var addOpen=false,bodyOpen=true,searchOpen=false,flyOpen=false,openF={},edit=false,pick={},saveOpen=false;
 document.getElementById('presetsrc').textContent=DATA.presetSrc;
