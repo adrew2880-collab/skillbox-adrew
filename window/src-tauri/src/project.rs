@@ -370,10 +370,11 @@ pub fn load_project(big: bool) -> Value {
     }
     for r in d["repos"].as_array().cloned().unwrap_or_default() {
         let n = r["n"].as_str().or_else(|| r.as_str()).unwrap_or("").to_string();
-        if n.is_empty() || acct.is_empty() || seen.contains(&format!("{acct}/{n}").to_lowercase()) {
+        let owner = r["o"].as_str().unwrap_or(&acct).to_string();
+        if n.is_empty() || owner.is_empty() || seen.contains(&format!("{owner}/{n}").to_lowercase()) {
             continue;
         }
-        projects.push(json!({"name": n, "owner": acct, "vis": r["v"].as_str().unwrap_or("private")}));
+        projects.push(json!({"name": n, "owner": owner, "vis": r["v"].as_str().unwrap_or("private")}));
     }
     // 초대할 팀원 후보: 팀원 목록에서 나를 뺀 아이디
     let mut mates: Vec<String> = Vec::new();

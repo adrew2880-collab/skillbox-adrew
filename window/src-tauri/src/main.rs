@@ -161,7 +161,8 @@ fn short_date(iso: &str) -> String {
     }
 }
 fn refresh_repos() {
-    let o = gh(&["repo", "list", "--limit", "50", "--json", "name,visibility,pushedAt"]);
+    // 내 저장소 + 초대받아 들어간 저장소(협업자)까지
+    let o = gh(&["api", "user/repos?affiliation=owner,collaborator,organization_member&sort=pushed&per_page=60"]);
     if !o.ok {
         return;
     }
@@ -171,8 +172,9 @@ fn refresh_repos() {
             .map(|r| {
                 json!({
                     "n": r["name"],
+                    "o": r["owner"]["login"],
                     "v": r["visibility"].as_str().unwrap_or("private").to_lowercase(),
-                    "d": short_date(r["pushedAt"].as_str().unwrap_or(""))
+                    "d": short_date(r["pushed_at"].as_str().unwrap_or(""))
                 })
             })
             .collect();
