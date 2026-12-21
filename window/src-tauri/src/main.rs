@@ -942,6 +942,28 @@ fn to_clipboard(text: &str) -> R {
     }
 }
 
+fn ontop_path() -> PathBuf {
+    sb().join("ontop-off")
+}
+/// 창을 늘 위에 둘지 (끄면 ~/.skillbox/ontop-off 파일로 기억)
+#[tauri::command]
+fn set_top(app: AppHandle, on: bool) -> bool {
+    if on {
+        let _ = fs::remove_file(ontop_path());
+    } else {
+        let _ = fs::write(ontop_path(), "off");
+    }
+    for l in ["main", "save", "project"] {
+        if let Some(w) = app.get_webview_window(l) {
+            let _ = w.set_always_on_top(on);
+        }
+    }
+    on
+}
+#[tauri::command]
+fn get_top() -> bool {
+    !ontop_path().exists()
+}
 /// 프로젝트 칸 디자인(adrew-project 스킬 안의 ui/project.html). 스킬이 없으면 빈 글
 #[tauri::command]
 fn ext_html() -> String {
@@ -1076,11 +1098,14 @@ fn main() {
         .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
             show(app, if argv.iter().any(|a| a == "--save") { "save" } else { "main" });
         }))
-        .invoke_handler(tauri::generate_handler![load_data, handle, stamp, ext_html])
+        .invoke_handler(tauri::generate_handler![load_data, handle, stamp, ext_html, set_top, get_top])
         .setup(|app| {
             for l in ["main", "save", "project"] {
                 if let Some(w) = app.get_webview_window(l) {
                     keep_on_screen(&w);
+                    if ontop_path().exists() {
+                        let _ = w.set_always_on_top(false);
+                    }
                 }
             }
             let main_i = MenuItem::with_id(app, "main", "메인 창", true, None::<&str>)?;

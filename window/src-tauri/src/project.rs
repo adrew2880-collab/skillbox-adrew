@@ -987,12 +987,24 @@ fn build_context(pname: &str, root: &Path, nodes: &Nodes, id: &str) -> (String, 
         let mut mds = String::new();
         let mut owners: Vec<String> = folders.clone();
         owners.push(id.clone());
+        // md 카드는 붙은 세션(parent)과 '함께 읽기'(also)로 더한 세션들이 읽는다
+        let mut md_keys: Vec<String> = Vec::new();
         for f in &owners {
             for k in kids(&nodes, f) {
-                let n = &nodes[k.as_str()];
-                if !is_md(n) {
-                    continue;
+                if is_md(&nodes[k.as_str()]) && !md_keys.contains(&k) {
+                    md_keys.push(k);
                 }
+            }
+        }
+        for (k, n) in nodes.iter() {
+            let also = n["also"].as_array().map(|a| a.iter().any(|x| x.as_str().map(|x| owners.iter().any(|o| o == x)).unwrap_or(false))).unwrap_or(false);
+            if is_md(n) && also && !md_keys.contains(k) {
+                md_keys.push(k.clone());
+            }
+        }
+        {
+            for k in md_keys {
+                let n = &nodes[k.as_str()];
                 let body = md_file(&root, n).and_then(|p| fs::read_to_string(p).ok()).unwrap_or_default();
                 let cut: String = body.chars().take(6000).collect();
                 mds += &format!("### {} ({})\n{}\n", name_of(&nodes, &k), n["file"].as_str().unwrap_or(""), cut);

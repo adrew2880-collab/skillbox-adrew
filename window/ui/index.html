@@ -18,6 +18,8 @@ html.pbig,html.pbig body{overflow:auto}
 #res.ok b{color:var(--fill-success,#2f8a4c)}
 #res.bad b{color:var(--text-danger,#b3261e)}
 #res.wait b{color:var(--text-muted,#8a8984)}
+#pin{position:fixed;right:8px;bottom:3px;height:20px;font-size:11px;padding:0 6px;border-radius:6px;border:0.5px solid var(--border-strong,rgba(0,0,0,.2));background:transparent;color:var(--text-secondary,#5f5e5a);cursor:pointer;z-index:9}
+#pin.on{color:var(--text-accent,#2f6fd6);border-color:var(--text-accent,#2f6fd6)}
 </style>
 </head>
 <body>
@@ -141,6 +143,15 @@ window.sendPrompt = async (text) => {
         window.sbProject = () => { localStorage.setItem('sbProj', on() ? '0' : '1'); apply(); };
         setTimeout(apply, 0);
       }
+    }
+    // 창을 늘 위에: 켜고 끄기 (모든 창에 같이 적용, 다음에 켤 때도 기억)
+    {
+      const pin = document.createElement('button');
+      pin.id = 'pin'; pin.type = 'button';
+      const draw = (on) => { pin.classList.toggle('on', on); pin.textContent = on ? '📌 항상 위 켜짐' : '📌 항상 위 꺼짐'; pin.title = on ? '누르면 다른 창 뒤로 갈 수 있어요' : '누르면 늘 맨 앞에 떠요'; };
+      invoke('get_top').then(draw).catch(() => draw(true));
+      pin.onclick = async () => { const on = !pin.classList.contains('on'); draw(await invoke('set_top', { on })); };
+      document.body.appendChild(pin);
     }
     if (view === 'main' && DATA.notice) res(DATA.notice, 'ok');   // 자동 업데이트 안내
     // 섹션을 접거나 펴면 창 높이도 내용에 맞춘다

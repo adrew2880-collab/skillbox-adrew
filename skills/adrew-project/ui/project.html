@@ -232,8 +232,8 @@ function build(){
   if(!DATA.cur)return;
   N.p={id:'p',name:DATA.cur,type:'project',parent:null,ord:0};
   var t=DATA.tree||{};
-  Object.keys(t).forEach(function(id){var n=t[id];N[id]={id:id,name:n.name,parent:n.parent,owner:n.owner||'',sid:n.sid||'',ord:n.ord||0,ox:n.ox||0,oy:n.oy||0,head:!!n.head,synced:n.synced!==false};if(n.type==='md'||n.type==='drive'){N[id].type=n.type;N[id].file=n.file||'';if(n.drive_id)N[id].drive_id=n.drive_id}ord=Math.max(ord,(n.ord||0)+1)});
-  (DATA.pending||[]).forEach(function(p){var id=newId();N[id]={id:id,name:p.name,parent:null,owner:ME,sid:p.sid,ord:++ord,pending:true,d:p.d};if(p.md){N[id].type='md';N[id].file=p.md}if(p.drive){N[id].type='drive';N[id].file=p.drive}});
+  Object.keys(t).forEach(function(id){var n=t[id];N[id]={id:id,name:n.name,parent:n.parent,owner:n.owner||'',sid:n.sid||'',ord:n.ord||0,ox:n.ox||0,oy:n.oy||0,head:!!n.head,synced:n.synced!==false,at:n.at||'',also:(n.also||[]).slice()};if(n.type==='md'||n.type==='drive'){N[id].type=n.type;N[id].file=n.file||'';if(n.drive_id)N[id].drive_id=n.drive_id}ord=Math.max(ord,(n.ord||0)+1)});
+  (DATA.pending||[]).forEach(function(p){var id=newId();N[id]={id:id,name:p.name,parent:null,owner:ME,sid:p.sid,ord:++ord,pending:true,d:p.d,at:p.at||''};if(p.md){N[id].type='md';N[id].file=p.md}if(p.drive){N[id].type='drive';N[id].file=p.drive}});
 }
 function isCard(n){return n&&(n.type==='md'||n.type==='drive')}
 function newId(){return 'n'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
@@ -273,6 +273,14 @@ function delSet(){var s={};Object.keys(S.chk).forEach(function(id){if(N[id]){s[i
 function cnt(o){return Object.keys(o).length}
 
 // ---------- 그리기 ----------
+function nowStr(){var d=new Date(),p=function(x){return(x<10?'0':'')+x};return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+' '+p(d.getHours())+':'+p(d.getMinutes())}
+function tipOf(n){
+  var t=[n.name];
+  if(n.type!=='project'){t.push(roleOf(n));t.push('만든 때: '+(n.at||n.d||'기록 없음'));if(n.owner)t.push('만든 사람: '+n.owner)}
+  if(n.type==='md'){var rs=(n.parent?[n.parent]:[]).concat(n.also||[]).map(function(x){return N[x]&&N[x].name}).filter(Boolean);if(rs.length)t.push('읽는 세션: '+rs.join(', ')+' (와 그 아래)')}
+  if(n.type!=='project')t.push('우클릭: 이름 바꾸기');
+  return t.join('\n');
+}
 function nodeHTML(n,style){
   var lin=linSet(),ds=S.del?delSet():null,cls=['node'];
   if(n.type==='project')cls.push('project');
@@ -290,7 +298,7 @@ function nodeHTML(n,style){
   var tg=n.type==='project'||isCard(n)?'':n.head?'<span class="tg">헤드</span>':(n.owner&&n.owner!==ME?'<span class="tg" title="'+esc(n.owner)+'">👤'+esc(n.owner)+'</span>':'');
   var top=n.type==='project'?'':'<i class="dot top" data-id="'+n.id+'" data-side="top"></i>';
   var syncb=unsync&&!S.del?'<button class="syncb" data-sync="'+n.id+'" title="위·아래 세션의 md를 이 세션이 읽게 해요">연동하기</button>':'';
-  return '<div class="'+cls.join(' ')+'" data-id="'+n.id+'" style="'+style+'" title="'+esc(n.name)+'">'+syncb+top+'<span class="ck rc'+(S.chk[n.id]?' on':'')+'"></span><span class="nm">'+(n.type==='project'?'📁 ':n.type==='md'?'📄 ':n.type==='drive'?'☁ ':'')+esc(n.name)+'</span>'+tg+fold+(isCard(n)?'':'<i class="dot bot" data-id="'+n.id+'" data-side="bot"></i>')+'</div>';
+  return '<div class="'+cls.join(' ')+'" data-id="'+n.id+'" style="'+style+'" title="'+esc(tipOf(n))+'">'+syncb+top+'<span class="ck rc'+(S.chk[n.id]?' on':'')+'"></span><span class="nm">'+(n.type==='project'?'📁 ':n.type==='md'?'📄 ':n.type==='drive'?'☁ ':'')+esc(n.name)+'</span>'+(n.type==='md'&&n.also&&n.also.length?'<span class="tg" title="함께 읽는 세션 수">+'+n.also.length+'</span>':'')+tg+fold+(isCard(n)?'':'<i class="dot bot" data-id="'+n.id+'" data-side="bot"></i>')+'</div>';
 }
 function renderBoard(){
   var el=$('board');var sl=el.scrollLeft,st=el.scrollTop;
@@ -445,7 +453,7 @@ function send(text){keep();if(typeof sendPrompt==='function'&&DATA.base!=='demo'
 function save(msg){
   var nodes={};
   Object.keys(N).forEach(function(id){var n=N[id];if(n.type==='project'||n.pending)return;
-    var o={name:n.name,parent:n.parent,owner:n.owner,sid:n.sid,ord:n.ord};if(n.head)o.head=true;if(n.synced===false)o.synced=false;if(isCard(n)){o.type=n.type;o.file=n.file;if(n.drive_id)o.drive_id=n.drive_id;delete o.sid}if(n.ox)o.ox=Math.round(n.ox);if(n.oy)o.oy=Math.round(n.oy);nodes[id]=o});
+    var o={name:n.name,parent:n.parent,owner:n.owner,sid:n.sid,ord:n.ord};if(n.head)o.head=true;if(n.synced===false)o.synced=false;if(isCard(n)){o.type=n.type;o.file=n.file;if(n.drive_id)o.drive_id=n.drive_id;delete o.sid}if(n.ox)o.ox=Math.round(n.ox);if(n.oy)o.oy=Math.round(n.oy);if(!n.at)n.at=nowStr();o.at=n.at;if(n.also&&n.also.length){var al=n.also.filter(function(x){return N[x]&&!isCard(N[x])&&x!==n.parent});if(al.length)o.also=al}nodes[id]=o});
   var payload={nodes:nodes,pending:pend().map(function(p){return p.type==='md'?'md:'+p.file:p.type==='drive'?'drive:'+p.file:p.sid})};
   if(!send('/project save '+DATA.base+' '+msg.replace(/\n/g,' ')+'\n'+JSON.stringify(payload))){render();say(msg,'ok')}
   else render();
@@ -461,6 +469,11 @@ function apply(a,b,side){
   if(isCard(A)&&side!=='bot')return warn('파일 카드는 부모가 될 수 없어요','세션 카드의 아래 점에 놓으세요');
   if(isCard(A)&&B.type==='project')return warn('파일 카드는 세션 아래에만 붙어요','헤드나 다른 세션의 아래 점에 놓으세요');
   if(A.head)return warn('헤드 세션은 옮길 수 없어요','다른 카드를 누르고 ‘헤드로 지정’을 쓰세요');
+  if(A.type==='md'&&!A.pending&&A.parent&&side==='bot'&&B.type!=='project'&&b!==A.parent){
+    A.also=A.also||[];
+    if(A.also.indexOf(b)>=0){A.also=A.also.filter(function(x){return x!==b});return save('가계도: md '+A.name+' → '+B.name+' 함께 읽기 해제')}
+    A.also.push(b);return save('가계도: md '+A.name+' → '+B.name+'도 함께 읽기');
+  }
   var wasPend=A.pending,msg;
   if(side==='bot'){
     if(B.type==='project'){if(hasHead())return warn('헤드는 하나만 둘 수 있어요','헤드 카드의 아래 점에 놓으세요');A.head=true}
@@ -645,6 +658,22 @@ ROOT.addEventListener('click',function(e){
       (DATA.projects=DATA.projects||[]).push({name:v2,owner:ME,vis:S.vis});DATA.cur=v2;DATA.vis=S.vis;DATA.tree={};DATA.pending=[];S.newp=false;build();render();say('깃허브에 '+v2+' ('+VIS[S.vis]+') 저장소를 만들었어요','ok');
     }
     return}
+});
+// 카드 우클릭 → 이름 바꾸기 (가계도 파일에 저장되어 팀원 창에도 똑같이 보여요)
+function renameBox(id){
+  var n=N[id];if(!n||n.type==='project')return;
+  var old=ROOT.querySelector('.sbp-ren');if(old)old.remove();
+  var box=document.createElement('div');box.className='sbp-ren';
+  box.style.cssText='position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);z-index:50;background:var(--surface-2);border:0.5px solid var(--border-strong);border-radius:10px;padding:10px;width:260px;box-shadow:0 4px 16px rgba(0,0,0,.25)';
+  box.innerHTML='<p style="margin:0 0 6px;font-size:11px;font-weight:500">이름 바꾸기</p><input type="text" style="width:100%;box-sizing:border-box" maxlength="60"><p class="mt" style="margin:4px 0 0;font-size:11px">팀원 창에도 같은 이름으로 보여요</p><div style="display:flex;gap:4px;justify-content:flex-end;margin-top:8px"><button data-r="no">취소</button><button data-r="ok">바꾸기</button></div>';
+  ROOT.appendChild(box);var inp=box.querySelector('input');inp.value=n.name;inp.focus();inp.select();
+  var done=function(ok){var v=inp.value.trim();box.remove();if(!ok||!v||v===n.name)return;if(/[\\/:*?"<>|]/.test(v))return warn('이름에 \\ / : * ? " < > | 는 못 써요','다른 글자로 바꿔 주세요');var was=n.name;n.name=v;if(n.pending){render();return say('‘'+v+'’로 바꿨어요','ok')}save('가계도: 이름 '+was+' → '+v)};
+  box.querySelector('[data-r=ok]').onclick=function(){done(true)};box.querySelector('[data-r=no]').onclick=function(){done(false)};
+  inp.addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();done(true)}else if(e.key==='Escape')done(false)});
+}
+ROOT.addEventListener('contextmenu',function(e){
+  var nd=e.target.closest('.sbp .node');
+  if(nd&&nd.dataset.id&&nd.dataset.id!=='p'){e.preventDefault();renameBox(nd.dataset.id);return}
 });
 // 프로젝트 목록 우클릭 → ‘목록에서 삭제’
 ROOT.addEventListener('contextmenu',function(e){
