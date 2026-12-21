@@ -27,7 +27,7 @@ if ($need.Count) { Write-Output ("skillbox git: " + ($need -join ", ") + " 가 �
 $cwd = (Get-Location).Path
 $sid = ""
 if ([Console]::IsInputRedirected) {
-  $raw = [Console]::In.ReadToEnd()
+  $raw = (New-Object IO.StreamReader([Console]::OpenStandardInput(), (New-Object Text.UTF8Encoding $false))).ReadToEnd()  # UTF-8로 읽어야 한글 폴더 JSON이 안 깨짐
   if ($raw) { $j = $raw | ConvertFrom-Json; if ($j.cwd) { $cwd = $j.cwd }; if ($j.session_id) { $sid = [string]$j.session_id } }
 }
 # 폴더가 그대로면 다시 쓰지 않는다 (창은 이 파일이 바뀌면 다시 그려서, 자주 쓰면 깜빡인다)

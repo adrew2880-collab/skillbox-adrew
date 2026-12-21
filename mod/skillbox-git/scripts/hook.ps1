@@ -13,7 +13,7 @@ $vf = Join-Path $bin "version.txt"
 $ver = if (Test-Path $vf) { (Get-Content $vf -Raw).Trim() -replace '^window-v', '' } else { "" }
 $ok = $false; try { $ok = ([version]$ver -ge [version]'0.2.0') } catch {}
 if (-not $ok) { exit 0 }
-$raw = ""; if ([Console]::IsInputRedirected) { $raw = [Console]::In.ReadToEnd() }
+$raw = ""; if ([Console]::IsInputRedirected) { $raw = (New-Object IO.StreamReader([Console]::OpenStandardInput(), (New-Object Text.UTF8Encoding $false))).ReadToEnd() }
 if ($raw -notmatch '"session_id"\s*:\s*"([^"]+)"') { exit 0 }
 $sid = $Matches[1]
 New-Item -ItemType Directory -Force (Join-Path $sb "cache") | Out-Null
