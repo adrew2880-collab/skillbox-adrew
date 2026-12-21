@@ -56,12 +56,18 @@ fn edit_json(p: &Path, f: impl FnOnce(&mut Map<String, Value>)) {
     write_json(p, &v);
 }
 /// 지금 Claude Code가 일하는 폴더 (SessionStart 훅이 ~/.skillbox/current.json에 적는다)
+fn is_repo(p: &Path) -> bool {
+    p.ancestors().any(|a| a.join(".git").exists())
+}
+/// 깃 작업 폴더: 세션 폴더가 깃 저장소면 그것, 아니면(임시 폴더 등) 프로젝트 칸에서 고른 프로젝트 폴더
 fn project() -> PathBuf {
-    read_json(&sb().join("current.json"))["cwd"]
-        .as_str()
-        .map(PathBuf::from)
-        .filter(|p| p.exists())
-        .unwrap_or_else(home)
+    let cwd = read_json(&sb().join("current.json"))["cwd"].as_str().map(PathBuf::from).filter(|p| p.exists());
+    if let Some(c) = cwd.as_ref().filter(|c| is_repo(c)) {
+        return c.clone();
+    }
+    let pj = read_json(&sb().join("projects.json"));
+    let picked = pj["cur"].as_str().and_then(|k| pj["list"][k]["path"].as_str()).map(PathBuf::from).filter(|p| is_repo(p));
+    picked.or(cwd).unwrap_or_else(home)
 }
 fn now() -> String {
     chrono::Local::now().format("%H:%M").to_string()
@@ -290,6 +296,10 @@ fn load_data(view: String) -> Value {
         json!([{"t": "관리", "c": "violet", "m": [{"n": acct, "r": "관리자", "p": "/ (전체)"}]}])
     };
     let t = read_json(&team_path());
+    let team = match t["members"].as_array() {
+        Some(ms) if !ms.is_empty() => json!([{"t": "팀원", "c": "violet", "m": ms}]),
+        _ => team,
+    };
     // 뒤에서 받은 업데이트 안내는 한 번만 보여 준다
     let notice = d["notice"].as_str().unwrap_or("").to_string();
     if !notice.is_empty() {
@@ -361,7 +371,20 @@ fn do_refresh() -> R {
         .iter()
         .map(|i| json!({"id": i["id"], "from": i["inviter"]["login"], "repo": i["repository"]["full_name"]}))
         .collect();
-    write_json(&team_path(), &json!({"fetch": fetch, "invites": invites}));
+    // 팀원 목록은 깃허브 저장소 협업자(수락한 사람)와 대기 중인 초대로 만든다
+    let mut members: Vec<Value> = vec![];
+    if let Some((o, r)) = origin() {
+        let c = gh(&["api", &format!("repos/{o}/{r}/collaborators")]);
+        for m in serde_json::from_str::<Value>(&c.out).ok().and_then(|v| v.as_array().cloned()).unwrap_or_default() {
+            let role = match m["role_name"].as_str().unwrap_or("") { "admin" => "관리자", "maintain" => "관리", "write" => "쓰기", _ => "읽기" };
+            members.push(json!({"n": m["login"], "r": role, "p": "/ (전체)"}));
+        }
+        let p = gh(&["api", &format!("repos/{o}/{r}/invitations")]);
+        for m in serde_json::from_str::<Value>(&p.out).ok().and_then(|v| v.as_array().cloned()).unwrap_or_default() {
+            members.push(json!({"n": m["invitee"]["login"], "r": "초대 대기", "p": "수락 전"}));
+        }
+    }
+    write_json(&team_path(), &json!({"fetch": fetch, "invites": invites, "members": members}));
     refresh_repos();
     let n = fetch["n"].as_u64().unwrap_or(0);
     if !fetch["err"].as_str().unwrap_or("").is_empty() {
@@ -410,9 +433,9 @@ fn do_invite(id: &str) -> R {
         return (false, "이 폴더에 연결된 깃허브 저장소가 없어요 → 저장 창에서 먼저 푸시".into(), false);
     };
     let path = format!("repos/{o}/{r}/collaborators/{id}");
-    let x = gh(&["api", "-X", "PUT", &path, "-f", "permission=admin"]);
+    let x = gh(&["api", "-X", "PUT", &path, "-f", "permission=push"]);
     if x.ok {
-        (true, format!("{id} 초대 보냈어요 · 전체 관리자"), false)
+        (true, format!("{id} 초대 보냈어요 · 쓰기 권한 (수락하면 ↻ 후 팀원에 보여요)"), false)
     } else {
         (false, format!("초대 실패: {} → 아이디를 확인해 주세요", first_line(&x.err)), false)
     }
