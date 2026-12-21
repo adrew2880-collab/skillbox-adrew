@@ -20,11 +20,19 @@ html.pbig,html.pbig body{overflow:auto}
 #res.wait b{color:var(--text-muted,#8a8984)}
 html.free,html.free body{overflow:auto}
 html.free #sb{width:auto!important}
-.pane{position:absolute;resize:both;overflow:auto;min-width:220px;min-height:60px;scrollbar-width:thin;border-radius:12px}
+.pane{position:absolute;overflow:auto;min-width:220px;min-height:60px;scrollbar-width:thin;border-radius:12px}
 .pane>.grip{height:9px;margin:0 30px 1px;border-radius:5px;cursor:move;opacity:.35;background:repeating-linear-gradient(90deg,var(--text-muted,#8a8984) 0 2px,transparent 2px 5px) center/100% 2px no-repeat}
 .pane>.grip:hover,.pane.moving>.grip{opacity:1}
+.pane>.eh{position:absolute;z-index:5}
+.pane>.eh.l{left:0;top:0;bottom:0;width:6px;cursor:ew-resize}
+.pane>.eh.r{right:0;top:0;bottom:0;width:6px;cursor:ew-resize}
+.pane>.eh.b{left:0;right:0;bottom:0;height:6px;cursor:ns-resize}
+.pane>.eh.t{left:0;right:0;top:0;height:4px;cursor:ns-resize}
+.pane>.eh.br{right:0;bottom:0;width:12px;height:12px;cursor:nwse-resize}
+.pane>.eh.bl{left:0;bottom:0;width:12px;height:12px;cursor:nesw-resize}
+.pane:hover>.eh.r,.pane:hover>.eh.l{background:linear-gradient(90deg,transparent 2px,var(--border-strong,rgba(0,0,0,.2)) 2px 3px,transparent 3px)}
 .pane.moving{z-index:20;outline:1.5px dashed var(--text-accent,#2f6fd6)}
-.pane>*:not(.grip){width:100%!important;max-width:none!important;box-sizing:border-box}
+.pane>*:not(.grip):not(.eh){width:100%!important;max-width:none!important;box-sizing:border-box}
 #relay{position:fixed;right:132px;bottom:3px;height:20px;font-size:11px;padding:0 6px;border-radius:6px;border:0.5px solid var(--border-strong,rgba(0,0,0,.2));background:transparent;color:var(--text-secondary,#5f5e5a);cursor:pointer;z-index:9}
 #pin{position:fixed;right:8px;bottom:3px;height:20px;font-size:11px;padding:0 6px;border-radius:6px;border:0.5px solid var(--border-strong,rgba(0,0,0,.2));background:transparent;color:var(--text-secondary,#5f5e5a);cursor:pointer;z-index:9}
 #pin.on{color:var(--text-accent,#2f6fd6);border-color:var(--text-accent,#2f6fd6)}
@@ -34,6 +42,20 @@ html.free #sb{width:auto!important}
 <div id="sb"></div>
 <div id="res" role="status"></div>
 <script>
+// 잘린 글자: 마우스를 올리면 전체 글자를 보여 준다 (title이 없고 넘친 요소만)
+document.addEventListener('mouseover', (e) => {
+  let el = e.target;
+  for (let i = 0; el && i < 4; i++, el = el.parentElement) {
+    if (el.nodeType !== 1 || el.title) return;
+    const cs = getComputedStyle(el);
+    if (cs.textOverflow !== 'ellipsis' && cs.overflowX !== 'hidden') continue;   // 스크롤 칸은 빼고 잘린 글자만
+    if (el.scrollWidth > el.clientWidth + 1) {
+      const t = (el.innerText || '').trim();
+      if (t && t.length < 400) el.title = t;
+      return;
+    }
+  }
+}, true);
 // 창 틀: 확정 HTML을 그대로 넣고, sendPrompt(채팅으로 보내기)를 창이 직접 실행하는 것으로 바꾼다.
 
 // #save: 저장 창만 / #save-embed: 메인 창 안의 깃(저장) 카드(iframe)
@@ -180,16 +202,29 @@ window.sendPrompt = async (text) => {
           };
           g.addEventListener('pointermove', mv); g.addEventListener('pointerup', up);
         });
-        // 크기 (오른쪽 아래 모서리): 사용자가 바꾼 크기만 기억
-        let first = true;
-        new ResizeObserver(() => {
-          if (first) { first = false; return; }
-          if (p.style.height || p.style.width !== (saved[id] && saved[id].w) + 'px') {
-            saved[id] = { x: p.offsetLeft, y: p.offsetTop, w: p.offsetWidth, h: p.style.height ? p.offsetHeight : undefined };
-            save();
-          }
-          sizeCanvas();
-        }).observe(p);
+        // 크기: 윈도우 창처럼 왼쪽·오른쪽·위·아래 가장자리와 아래 모서리를 끌어 바꾼다
+        for (const side of ['l', 'r', 't', 'b', 'bl', 'br']) {
+          const h = document.createElement('div'); h.className = 'eh ' + side; p.appendChild(h);
+          h.addEventListener('pointerdown', (e) => {
+            e.preventDefault(); e.stopPropagation(); h.setPointerCapture(e.pointerId);
+            const sx = e.clientX, sy = e.clientY, x0 = p.offsetLeft, y0 = p.offsetTop, w0 = p.offsetWidth, h0 = p.offsetHeight;
+            p.classList.add('moving');
+            const mv = (ev) => {
+              const dx = ev.clientX - sx, dy = ev.clientY - sy;
+              if (side.includes('r')) p.style.width = Math.max(220, w0 + dx) + 'px';
+              if (side.includes('l')) { const w = Math.max(220, w0 - dx); p.style.width = w + 'px'; p.style.left = Math.max(0, x0 + w0 - w) + 'px'; }
+              if (side.includes('b')) p.style.height = Math.max(60, h0 + dy) + 'px';
+              if (side === 't') { const hh = Math.max(60, h0 - dy); p.style.height = hh + 'px'; p.style.top = Math.max(0, y0 + h0 - hh) + 'px'; }
+            };
+            const up = () => {
+              h.removeEventListener('pointermove', mv); h.removeEventListener('pointerup', up); p.classList.remove('moving');
+              saved[id] = { x: p.offsetLeft, y: p.offsetTop, w: p.offsetWidth, h: p.style.height ? p.offsetHeight : undefined };
+              save(); sizeCanvas();
+            };
+            h.addEventListener('pointermove', mv); h.addEventListener('pointerup', up);
+          });
+        }
+        new ResizeObserver(() => sizeCanvas()).observe(p);
       });
       // 칸 안의 iframe은 칸 높이를 따라 내용이 넘치면 칸 안에서 스크롤
       sizeCanvas();
