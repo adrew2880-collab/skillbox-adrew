@@ -61,13 +61,11 @@ fn is_repo(p: &Path) -> bool {
 }
 /// 깃 작업 폴더: 세션 폴더가 깃 저장소면 그것, 아니면(임시 폴더 등) 프로젝트 칸에서 고른 프로젝트 폴더
 fn project() -> PathBuf {
-    let cwd = read_json(&sb().join("current.json"))["cwd"].as_str().map(PathBuf::from).filter(|p| p.exists());
-    if let Some(c) = cwd.as_ref().filter(|c| is_repo(c)) {
-        return c.clone();
-    }
+    // 프로젝트 칸에서 고른 프로젝트가 기준. 없으면 세션 폴더(깃 저장소일 때), 그다음 세션 폴더 그대로
     let pj = read_json(&sb().join("projects.json"));
     let picked = pj["cur"].as_str().and_then(|k| pj["list"][k]["path"].as_str()).map(PathBuf::from).filter(|p| is_repo(p));
-    picked.or(cwd).unwrap_or_else(home)
+    let cwd = read_json(&sb().join("current.json"))["cwd"].as_str().map(PathBuf::from).filter(|p| p.exists());
+    picked.or_else(|| cwd.clone().filter(|c| is_repo(c))).or(cwd).unwrap_or_else(home)
 }
 fn now() -> String {
     chrono::Local::now().format("%H:%M").to_string()
