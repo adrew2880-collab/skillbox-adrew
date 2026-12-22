@@ -43,10 +43,18 @@ fn node_of(nodes: &Nodes, sid: &str) -> Option<String> {
 /// 이름이 바뀐 md 파일은 새 경로로
 fn moved(root: &Path, keys: Vec<String>) -> Vec<String> {
     let m = rename::load(root);
-    keys.into_iter().map(|k| match k.strip_prefix("f:") {
-        Some(f) if !root.join(f).exists() => format!("f:{}", rename::now_path(root, &m, f, 0)),
-        _ => k,
-    }).collect()
+    let mut out: Vec<String> = Vec::new();
+    for k in keys {
+        let k = match k.strip_prefix("f:") {
+            Some(f) if !root.join(f).exists() => format!("f:{}", rename::now_path(root, &m, f, 0)),
+            _ => k,
+        };
+        // 둘을 하나로 합쳤으면 한 번만
+        if !out.contains(&k) {
+            out.push(k);
+        }
+    }
+    out
 }
 /// 이 세션의 목록과 적용했는지
 fn keys_of(sid: &str, full: &str, nodes: &Nodes) -> (Vec<String>, bool) {

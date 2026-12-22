@@ -121,6 +121,71 @@ pub fn do_md_name(path: &str, name: &str) -> R {
     if ps.ok { (true, format!("{done} · 친구 창에도 보여요"), true) } else { (false, format!("이 PC에서는 바꿨는데 올리지 못했어요: {} → 저장소에 올리기를 누르세요", first_line(&ps.err)), true) }
 }
 
+/// 세션 이름 바꾸기 (id: Claude Code 세션 id 또는 목록 id)
+pub fn do_session_name(id: &str, name: &str) -> R {
+    let Some((full, root, _)) = cur_entry() else { return (false, "프로젝트를 먼저 고르세요".into(), true) };
+    let name = name.trim();
+    if name.is_empty() || name.contains(['\\', '/', ':', '*', '?', '"', '<', '>', '|']) {
+        return (false, "이름에 \\ / : * ? \" < > | 는 못 써요".into(), true);
+    }
+    let (mut nodes, base) = read_tree(&root);
+    let Some(k) = nodes.iter().find(|(k, n)| !is_card(n) && (k.as_str() == id || n["sid"].as_str() == Some(id))).map(|(k, _)| k.clone()) else {
+        return (false, "아직 저장한 적 없는 세션이에요 → 저장할 때 이름을 정해요".into(), true);
+    };
+    let old = name_of(&nodes, &k);
+    nodes[k.as_str()]["name"] = json!(name);
+    do_save(&base, &format!("가계도: 이름 {old} → {name}"), &json!({"nodes": nodes, "pending": local_pending(&full)}).to_string())
+}
+/// md 합치기 마무리. 합친 글은 Claude Code가 into에 먼저 써 둔다.
+/// 원본은 이 PC에 보관하고 지운다. 원본을 읽던 세션과 즐겨찾기는 합친 md를 따라간다. 올리지는 않는다
+pub fn do_merge(into: &str, from: &str) -> R {
+    let Some((_, root, _)) = cur_entry() else { return (false, "프로젝트를 먼저 고르세요".into(), true) };
+    let ok = |f: &str| safe_rel(f) && f.to_lowercase().ends_with(".md") && head::allowed(f);
+    let mut src: Vec<&str> = Vec::new();
+    for f in from.lines().map(str::trim).filter(|f| !f.is_empty() && f.to_lowercase() != into.to_lowercase()) {
+        if !src.contains(&f) {
+            src.push(f);
+        }
+    }
+    if src.is_empty() {
+        return (false, "합칠 원본 md를 한 줄에 하나씩 적어 주세요".into(), true);
+    }
+    if let Some(f) = std::iter::once(into).chain(src.iter().copied()).find(|f| !ok(f)).or_else(|| src.iter().copied().find(|f| *f == ".sessions/PROJECT.md")) {
+        return (false, format!("{f}는 합칠 수 없어요 (세션 md, 프로젝트 공통, 규칙 파일은 지우지 않아요)"), true);
+    }
+    let text = |f: &str| fs::read_to_string(root.join(f)).unwrap_or_default();
+    let new: HashSet<String> = share::plain(&text(into)).into_iter().collect();
+    if new.is_empty() {
+        return (false, format!("{into}에 합친 글이 없어요 → 먼저 합친 글을 써 주세요"), true);
+    }
+    if let Some(f) = src.iter().find(|f| !root.join(f).is_file()) {
+        return (false, format!("{f} 파일이 없어요 → 목록을 다시 확인"), true);
+    }
+    let lost = src.iter().flat_map(|f| share::plain(&text(f))).filter(|l| !new.contains(l)).count();
+    // 하나라도 보관하지 못하면 아무것도 지우지 않는다
+    let keep = sb().join("merged").join(chrono::Local::now().format("%Y%m%d-%H%M%S%3f").to_string());
+    for f in &src {
+        let to = keep.join(f);
+        if let Err(e) = fs::create_dir_all(to.parent().unwrap_or(&keep)).and_then(|_| fs::copy(root.join(f), &to).map(|_| ())) {
+            return (false, format!("원본을 보관하지 못해서 그만뒀어요: {e}"), true);
+        }
+    }
+    let mut moves: Vec<(String, String)> = Vec::new();
+    let mut err = String::new();
+    for f in &src {
+        match fs::remove_file(root.join(f)) {
+            Ok(_) => moves.push((f.to_string(), into.to_string())),
+            Err(e) => err = format!("{f}를 지우지 못했어요: {e} → 파일을 닫고 다시"),
+        }
+    }
+    add(&root, &moves);
+    if !err.is_empty() {
+        return (false, err, true);
+    }
+    let note = if lost > 0 { format!(" · 원본에 있던 {lost}줄은 합친 글에 똑같이는 없어요(고쳐 썼거나 빠짐)") } else { String::new() };
+    (true, format!("{}개를 {into}로 합쳤어요{note} · 원본 보관: {} · 아직 이 PC에만 있어요", src.len(), keep.display()), true)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

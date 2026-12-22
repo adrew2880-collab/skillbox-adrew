@@ -82,7 +82,7 @@ fn stale(text: &str) -> bool {
 }
 /// 요약을 써도 되는 md. 세션 md는 저장할 때 따로 쓴다.
 /// 점 폴더(.claude 등)와 Claude·Codex가 규칙으로 읽는 파일은 건드리지 않는다
-fn allowed(f: &str) -> bool {
+pub fn allowed(f: &str) -> bool {
     let own = f == ".sessions/PROJECT.md" || f.starts_with(".sessions/_md/");
     let name = f.rsplit('/').next().unwrap_or(f).to_uppercase();
     (own || !f.split('/').any(|p| p.starts_with('.'))) && !["CLAUDE.MD", "AGENTS.MD", "GEMINI.MD", "SKILL.MD"].contains(&name.as_str())

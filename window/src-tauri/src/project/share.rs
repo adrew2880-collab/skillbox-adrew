@@ -725,6 +725,19 @@ pub fn work() -> Value {
         "dirtyN": dirty.len(), "dirty": dirty.into_iter().take(30).collect::<Vec<_>>()
     })
 }
+/// Claude Code가 읽을 짧은 목록 (--data md)
+pub fn brief() -> Value {
+    let w = work();
+    let pick = |list: &Value, keys: &[&str]| -> Vec<Value> {
+        list.as_array().into_iter().flatten().map(|x| Value::Object(keys.iter().filter(|k| !x[**k].is_null()).map(|k| (k.to_string(), x[*k].clone())).collect())).collect()
+    };
+    json!({
+        "project": w["cur"], "path": w["path"], "vis": w["vis"], "err": w["err"],
+        "sessions": pick(&w["chats"], &["id", "t", "d", "md", "here", "on", "reads"]),
+        "mds": pick(&w["mds"], &["k", "t", "rel", "s", "n", "last", "fav", "by"]),
+        "unsaved": w["dirty"], "unsent": w["out"]
+    })
+}
 /// 오른쪽 칸: 모두가 보는 변경 보드
 pub fn board() -> Value {
     let Some((full, root, _)) = cur_entry().filter(|e| e.1.join(".git").exists()) else {

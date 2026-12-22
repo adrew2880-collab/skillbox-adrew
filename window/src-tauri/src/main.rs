@@ -189,6 +189,9 @@ fn load_data(view: String) -> Value {
     if view == "save" {
         return project::share::work();
     }
+    if view == "md" {
+        return project::share::brief();
+    }
     if view == "board" {
         return project::share::board();
     }
@@ -841,6 +844,10 @@ fn handle_sync(text: String) -> Value {
         project::reads::do_read(&m[1], &m[2])
     } else if let Some(m) = c(r"^/project mdname ([^\n]+)\n(.+)$") {
         project::rename::do_md_name(m[1].trim(), &m[2])
+    } else if let Some(m) = c(r"(?s)^/project merge ([^\n]+)\n(.+)$") {
+        project::rename::do_merge(m[1].trim(), &m[2])
+    } else if let Some(m) = c(r"^/project sesname ([\w:-]+)\n(.+)$") {
+        project::rename::do_session_name(&m[1], &m[2])
     } else if let Some(m) = c(r"^/project star (.+)$") {
         project::reads::do_star(m[1].trim())
     } else if let Some(m) = c(r"^/project mdnew (.+)$") {
@@ -902,6 +909,8 @@ fn handle_sync(text: String) -> Value {
     } else if let Some(m) = c(r"^폴더 탭에 ([^/\s]+)/([\w.-]+) 저장소 파일 목록 보여줘") {
         let key = if m[1].eq_ignore_ascii_case(&account()) { m[2].to_string() } else { format!("{}/{}", &m[1], &m[2]) };
         do_browse(&format!("{}/{}", &m[1], &m[2]), &key)
+    } else if std::env::args().nth(1).as_deref() == Some("--do") {
+        (false, "모르는 명령이에요 → adrew-project 스킬의 명령 표를 확인".into(), false)
     } else {
         let r = to_clipboard(t);
         return json!({"ok": r.0, "msg": r.1, "reload": false, "sent": r.0});
