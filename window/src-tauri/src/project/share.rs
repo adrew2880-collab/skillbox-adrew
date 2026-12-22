@@ -552,6 +552,7 @@ fn keep(id: &str, name: &str) -> Result<Option<Kept>, String> {
         talk.reverse();
         let asks: Vec<String> = msgs.iter().filter(|m| m.me).map(|m| first(&mask(&m.text))).filter(|s| !s.is_empty()).collect();
         let (t, b) = summarize(&talk.join("\n\n")).unwrap_or_else(|| {
+            note += " · Claude가 요약을 못 써서 요청한 말을 그대로 적었어요 → 터미널에서 claude auth login 후 다시";
             let l: Vec<String> = asks.iter().rev().take(5).rev().map(|a| format!("- {a}")).collect();
             (asks.last().cloned().unwrap_or_else(|| "대화 저장".into()), l.join("\n"))
         });
