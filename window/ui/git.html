@@ -10,11 +10,11 @@
 .g .hint.warn{color:var(--mate)}
 .g .link{background:none;border:0;padding:0;color:var(--text-accent);cursor:pointer;font-size:13px;text-align:left;overflow-wrap:anywhere}
 .g .link:hover{text-decoration:underline}
-.g .acts{display:flex;gap:10px;margin-top:14px}
+.g .acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
 .g .acts button{height:56px;border-radius:10px;font-size:17px;font-weight:600;cursor:pointer;min-width:0;padding:0 10px}
-#keep{flex:1;background:transparent;border:1.5px solid var(--border-strong);color:var(--text-primary)}
+#keep{flex:1 1 76px;background:transparent;border:1.5px solid var(--border-strong);color:var(--text-primary)}
 #keep:hover:not(:disabled){background:var(--fill-ghost-hover)}
-#up{flex:2;background:var(--go);border:0;color:#fff}
+#up{flex:2 1 170px;background:var(--go);border:0;color:#fff}
 #up:hover:not(:disabled){background:var(--go-hi)}
 .g .acts button:disabled{opacity:.5;cursor:default}
 .g .state{margin:10px 0 0;font-size:13px;color:var(--text-secondary)}
@@ -45,6 +45,7 @@
 .g .more ul{list-style:none;margin:0;padding:0;font-size:13px;color:var(--text-secondary)}
 .g .more li{display:flex;gap:8px;padding:2px 0;overflow-wrap:anywhere}
 .g .more li i{flex:none;font-style:normal;width:2.6em;color:var(--text-muted)}
+@media(max-height:640px){.g{height:auto}.g .top{max-height:none}.g .feed{overflow:visible}}
 .g .empty{padding:24px 16px;color:var(--text-muted);text-align:center}
 </style>
 <div class="g">

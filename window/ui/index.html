@@ -16,8 +16,9 @@ html.part body{overflow:auto}
 #bar button:hover{background:var(--fill-ghost-hover)}
 #bar button[aria-pressed=true]{background:var(--surface-2);border-color:var(--line);color:var(--text-primary);font-weight:600}
 #tiles{flex:1;min-height:0;display:flex;padding:8px 10px 0}
-#tiles.col{flex-direction:column}
-.tile{flex:1 1 0;min-width:0;min-height:0;border-radius:12px;overflow:hidden;background:var(--surface-2);border:1px solid var(--line)}
+#tiles.col{flex-direction:column;overflow-y:auto}
+#tiles.col .tile{min-width:0;flex-shrink:0;min-height:520px}
+.tile{flex:1 1 0;min-width:240px;min-height:0;border-radius:12px;overflow:hidden;background:var(--surface-2);border:1px solid var(--line)}
 .tile iframe{display:block;width:100%;height:100%;border:0;color-scheme:light dark}
 .split{flex:none;width:10px;cursor:col-resize;position:relative;touch-action:none}
 .split::after{content:"";position:absolute;inset:0;margin:auto;width:3px;height:44px;border-radius:2px;background:var(--border-strong)}
@@ -32,6 +33,11 @@ html.part body{overflow:auto}
 #res.ok b{color:var(--ok)}#res.bad{color:var(--text-danger)}
 /* 팀원·스킬 서랍: 채팅 위젯 디자인을 조금 크게 */
 html.wid #sb{zoom:1.2;padding:4px}
+html.wid button{background:transparent;border:1px solid var(--border-strong);border-radius:6px;cursor:pointer}
+html.wid button:hover{background:var(--fill-ghost-hover)}
+html.wid input{background:transparent;border:1px solid var(--border-strong);border-radius:6px;padding:0 6px;color:var(--text-primary)}
+html.wid .hd{flex-wrap:wrap}
+html.wid .ht{white-space:nowrap}
 html.wid .card{width:100%!important;border:0!important;border-radius:0!important}
 html.wid .fly{left:0!important;right:auto!important;top:62px!important;width:100%!important;z-index:9}
 html.wid .fly:not(.open){display:none}
@@ -41,6 +47,7 @@ html.wid .fly:not(.open){display:none}
 <div id="sb"></div>
 <div id="res" role="status"></div>
 <script>
+(() => {   // 안에 넣는 디자인 파일의 전역 이름(root, open …)과 겹치지 않게 감싼다
 // #main: 틀(깃 칸 + 프로젝트 칸 + 서랍). 각 칸은 이 파일을 iframe으로 다시 연다: #git #project #team #skills
 // #save: 깃 칸만 있는 작은 창 / #project-big: 프로젝트만 있는 큰 창
 const name = (location.hash || '#main').slice(1), embed = window !== window.parent;
@@ -70,7 +77,7 @@ function res(msg, kind) {
   b.textContent = kind === 'ok' ? '✓' : kind === 'bad' ? '!' : kind === 'sent' ? '↗' : '…'; s.textContent = s.title = msg;
   resEl.append(b, s);
 }
-window.sbRes = res;
+window.sbRes = window.res = res; window.invoke = invoke;   // 프로젝트 칸이 쓴다
 
 // 칸 안의 버튼은 채팅 대신 창이 직접 실행한다
 let calling = 0;
@@ -99,7 +106,8 @@ function put(html) {
 
 async function shell() {
   const PANES = [['git', '깃'], ['project', '프로젝트'], ['team', '팀원·폴더'], ['skills', '스킬']];
-  const FIXED = ['git', 'project'];
+  const FIXED = ['git', 'project'], W0 = { git: 1, project: 1.25, team: .65, skills: .65 };
+  const wt = (k) => st.w[k] || W0[k];
   const st = store('sbTiles', { open: [], w: {} });
   root.id = 'shell'; document.body.append(root); root.append(resEl);
   const bar = document.createElement('div'); bar.id = 'bar';
@@ -107,7 +115,7 @@ async function shell() {
   resEl.before(bar, tiles);
   const el = {}, btn = {};
   const shown = () => PANES.map((p) => p[0]).filter((k) => FIXED.includes(k) || st.open.includes(k));
-  const size = () => shown().forEach((k) => { el[k].style.flexGrow = st.w[k] || 1; });
+  const size = () => shown().forEach((k) => { el[k].style.flexGrow = wt(k); });
   function draw() {
     tiles.querySelectorAll('.split').forEach((s) => s.remove());
     const on = shown();
@@ -128,11 +136,11 @@ async function shell() {
   }
   function split(a, b) {
     const s = document.createElement('div'); s.className = 'split'; s.title = '끌어서 크기 조절, 두 번 누르면 똑같이';
-    s.ondblclick = () => { st.w = {}; save('sbTiles', st); size(); };
+    s.ondblclick = () => { st.w = { git: 1, project: 1, team: 1, skills: 1 }; save('sbTiles', st); size(); };
     s.onpointerdown = (e) => {
       e.preventDefault(); s.setPointerCapture(e.pointerId); s.classList.add('on'); tiles.classList.add('drag');
       const col = tiles.classList.contains('col'), P = col ? 'clientY' : 'clientX', S = col ? 'offsetHeight' : 'offsetWidth';
-      const p0 = e[P], a0 = el[a][S], b0 = el[b][S], min = Math.min(260, (a0 + b0) / 3), sum = (st.w[a] || 1) + (st.w[b] || 1);
+      const p0 = e[P], a0 = el[a][S], b0 = el[b][S], min = Math.min(260, (a0 + b0) / 3), sum = wt(a) + wt(b);
       s.onpointermove = (m) => {
         const na = Math.max(min, Math.min(a0 + b0 - min, a0 + m[P] - p0));
         st.w[a] = sum * na / (a0 + b0); st.w[b] = sum - st.w[a]; size();
@@ -152,7 +160,7 @@ async function shell() {
   pin.onclick = async () => drawPin(await invoke('set_top', { on: pin.getAttribute('aria-pressed') !== 'true' }));
   bar.append(pin);
   // 좁으면 위아래로 쌓는다
-  new ResizeObserver(() => tiles.classList.toggle('col', tiles.clientWidth < shown().length * 270)).observe(tiles);
+  new ResizeObserver(() => tiles.classList.toggle('col', tiles.clientWidth < shown().length * 252)).observe(tiles);
   draw();
   drawPin(await invoke('get_top'));
   // 창 크기를 기억한다
@@ -194,6 +202,7 @@ async function pane() {
   }, 3000);
 }
 (view === 'shell' ? shell() : pane()).catch((e) => res('창을 그리지 못했어요: ' + e, 'bad'));
+})();
 </script>
 </body>
 </html>
