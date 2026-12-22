@@ -152,9 +152,9 @@ function session(){
     var o=el('optgroup');o.label=g[0];L.forEach(function(c){o.append(opt(c.id,(!c.nid&&names[c.id]||c.t)+'  ·  '+c.d+(c.on&&c.reads.length?'  ·  md '+c.reads.length+'개 읽음':'')))});s.append(o)});
   s.append(opt('files','세션 없이 바뀐 파일만'));s.value=ses||'';
   var b=$('mdl'),c=cur();b.replaceChildren();$('ren').hidden=!c||(!c.nid&&(isChat(c)||c.id.indexOf('inbox-')===0));$('ren').disabled=!!busy;if(!c)return;
+  if(renSes&&c.nid){var r=renBox(c.t.replace(/^채팅: /,''),function(n){renSes=false;n===c.t?draw():rename(c.nid,c.t,n)},function(){renSes=false;session()});r.style.marginTop='6px';b.append(r)}
   if(isChat(c)){b.append(el('p','hint','일반 채팅은 그 채팅에서 "/project 저장"이라고 말하면 저장돼요.'));return}
-  if(c.md){var h=el('p','hint','기록되는 md: ');h.append(btn('link',c.md,function(){sendPrompt('/git md '+c.md)}));b.append(h);
-    if(renSes&&c.nid){var r=renBox(c.t,function(n){renSes=false;n===c.t?draw():rename(c.nid,c.t,n)},function(){renSes=false;session()});r.style.marginTop='6px';b.append(r)}return}
+  if(c.md){var h=el('p','hint','기록되는 md: ');h.append(btn('link',c.md,function(){sendPrompt('/git md '+c.md)}));b.append(h);return}
   var i=el('input');i.type='text';i.id='nm';i.maxLength=60;i.value=names[c.id]!=null?names[c.id]:c.t;i.setAttribute('aria-label','세션 이름');i.style.marginTop='6px';
   var t=el('p','hint'),w=function(){names[c.id]=i.value;if(i.value!==c.t)put('sbNames',names);t.textContent='저장하면 새로 생길 md: .sessions/'+(safe(i.value)||'새 세션')+'.md'};i.oninput=w;w();
   b.append(i,t);

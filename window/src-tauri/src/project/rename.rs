@@ -90,11 +90,14 @@ pub fn do_md_name(path: &str, name: &str) -> R {
         return (false, format!("{base}.md가 이미 있어요 → 다른 이름을 쓰세요"), true);
     }
     let done = format!("{} → {base}.md로 바꿨어요", path.rsplit('/').next().unwrap_or(path));
-    add(&root, &[(path.into(), to.clone())]);
+    let moved = [(path.to_string(), to.clone())];
     if !git_in(&root, &["ls-files", "--error-unmatch", "--", path]).ok {
         // 아직 올린 적 없는 파일: 다음에 올릴 때 새 이름으로 올라간다
         return match fs::rename(root.join(path), root.join(&to)) {
-            Ok(_) => (true, done, true),
+            Ok(_) => {
+                add(&root, &moved);
+                (true, done, true)
+            }
             Err(e) => (false, format!("이름을 바꾸지 못했어요: {e}"), true),
         };
     }
@@ -104,6 +107,7 @@ pub fn do_md_name(path: &str, name: &str) -> R {
     if !m.ok {
         return (false, format!("이름을 바꾸지 못했어요: {} → 파일이 열려 있으면 닫고 다시", first_line(&m.err)), true);
     }
+    add(&root, &moved);
     git_in(&root, &["add", "--", ".sessions/renames.json"]);
     let msg = format!("가계도: 이름 {} → {base}.md", path.rsplit('/').next().unwrap_or(path));
     let c = git_in(&root, &["commit", "-q", "-m", &msg]);

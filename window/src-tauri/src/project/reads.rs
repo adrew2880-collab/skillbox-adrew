@@ -188,7 +188,7 @@ pub fn view(full: &str, root: &Path, nodes: &Nodes) -> (Vec<Value>, Vec<Value>) 
     let mut ses: Vec<Value> = share::chats_view(root, nodes);
     let has = |v: &[Value], id: &str| v.iter().any(|c| c["id"] == id);
     for (sid, title, at) in chats() {
-        ses.push(json!({"id": sid, "t": format!("채팅: {title}"), "d": short_when(&at), "here": node_of(nodes, &sid).is_some()}));
+        ses.push(json!({"id": sid, "t": node_of(nodes, &sid).map(|n| name_of(nodes, &n)).unwrap_or_else(|| format!("채팅: {title}")), "d": short_when(&at), "here": node_of(nodes, &sid).is_some()}));
     }
     // 방금 연, 아직 말을 걸지 않은 세션도 미리 고를 수 있게
     for s in sessions().iter().take(6).rev() {
