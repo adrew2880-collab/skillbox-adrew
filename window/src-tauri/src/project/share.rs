@@ -39,7 +39,7 @@ fn clean(t: &str) -> String {
     s.replace("<!--", "<!- -").trim().to_string()
 }
 /// 토큰·비밀번호처럼 보이는 글자를 가린다
-fn mask(t: &str) -> String {
+pub fn mask(t: &str) -> String {
     static KEYS: OnceLock<Regex> = OnceLock::new();
     static PAIR: OnceLock<Regex> = OnceLock::new();
     let k = rx(&KEYS, r"(?s)gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|sk-[A-Za-z0-9_-]{20,}|AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{30,}|xox[baprs]-[0-9A-Za-z-]{10,}|eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]+|-----BEGIN [A-Z ]*PRIVATE KEY-----.*?-----END [A-Z ]*PRIVATE KEY-----|\b\d{6}-[1-4]\d{6}\b|\b\d{4}-\d{4}-\d{4}-\d{4}\b");
@@ -328,8 +328,8 @@ fn feed(root: &Path, up: bool) -> (Vec<Value>, usize, usize) {
     (v, inc.len(), unsent.len())
 }
 /// md에서 사람이 읽을 줄만: 대화 기록·숨은 표시·머리 기호를 뺀다
-fn plain(text: &str) -> Vec<String> {
-    let (t, _) = without_records(text.trim_start_matches('\u{feff}'));
+pub fn plain(text: &str) -> Vec<String> {
+    let (t, _) = without_records(head::without(text.trim_start_matches('\u{feff}')));
     t.lines()
         .map(|l| l.trim())
         .filter(|l| !l.starts_with("<!--") && !l.chars().all(|c| "-|:=*_` ".contains(c)))
@@ -557,7 +557,8 @@ fn keep(id: &str, name: &str) -> Result<Option<Kept>, String> {
         });
         let lines: Vec<String> = b.lines().take(5).map(String::from).collect();
         let cur = fs::read_to_string(p).unwrap_or_default();
-        write_text(p, &put_summary(&cur, &lines))?;
+        let top: Vec<String> = std::iter::once(t.clone()).chain(b.lines().take(2).map(String::from)).collect();
+        write_text(p, &head::put(&put_summary(&cur, &lines), &top))?;
         stage(&root);
         (format!("[{session}] {t}"), b)
     } else {
@@ -612,9 +613,13 @@ pub fn do_upload(id: &str, name: &str) -> R {
         }
     }
     let push = || if up { git_in(&root, &["push", "--quiet"]) } else { git_in(&root, &["push", "-q", "-u", "origin", "HEAD"]) };
+    let heads = head::fill(&root, up);
     let mut x = push();
-    if !x.ok && up && sync_pull(&root).ok {
-        x = push(); // 그 사이 친구가 올렸으면 받고 한 번 더
+    if !x.ok {
+        head::undo(&root, &heads);
+        if up && sync_pull(&root).ok {
+            x = push(); // 그 사이 친구가 올렸으면 받고 한 번 더
+        }
     }
     if !x.ok {
         return (false, format!("이 PC에는 저장됐는데 {full}에 올리지 못했어요: {}", first_line(&x.err)), true);
@@ -695,9 +700,20 @@ pub fn work() -> Value {
     // md마다 마지막으로 바꾼 사람과 때
     let me = git_in(&root, &["config", "user.email"]).out;
     let hist = log(&root, &["HEAD"], "-200");
+    let favs = reads::favs(&full, &root);
     for m in mds.iter_mut() {
+        m["fav"] = json!(favs.iter().any(|k| m["k"] == k.as_str()));
         if let Some(c) = hist.iter().find(|c| c.files.iter().any(|f| m["rel"].as_str() == Some(f.1.as_str()))) {
             m["last"] = json!(format!("{} · {}", if c.mail.eq_ignore_ascii_case(&me) { "나" } else { c.by.as_str() }, when(c.ts)));
+            m["ts"] = json!(c.ts);
+        }
+        // 아직 저장하지 않은 수정은 파일을 고친 때로
+        if dirty.iter().any(|f| m["rel"] == f.as_str()) {
+            if let Ok(t) = fs::metadata(root.join(m["rel"].as_str().unwrap_or(""))).and_then(|x| x.modified()) {
+                let ts = chrono::DateTime::<chrono::Local>::from(t).timestamp();
+                m["ts"] = json!(ts);
+                m["last"] = json!(format!("나 · {} · 저장 전", when(ts)));
+            }
         }
     }
     json!({

@@ -10,6 +10,7 @@ use std::hash::{Hash, Hasher};
 
 type R = (bool, String, bool);
 
+pub mod head;
 pub mod reads;
 pub mod rename;
 pub mod share;
@@ -229,10 +230,10 @@ fn tree_keys(nodes: &Nodes) -> HashSet<String> {
 }
 
 fn md_template(name: &str) -> String {
-    format!("# {name}\n\n## 요약\n- 아직 없음\n\n## 진행\n")
+    format!("{}# {name}\n\n## 요약\n- 아직 없음\n\n## 진행\n", head::blank())
 }
 fn project_template(name: &str) -> String {
-    format!("# {name}\n\n## 요약\n- 프로젝트 목표를 여기에 적어요 (모든 세션이 이 칸을 읽어요)\n\n## 로드맵\n")
+    format!("{}# {name}\n\n## 요약\n- 프로젝트 목표를 여기에 적어요 (모든 세션이 이 칸을 읽어요)\n\n## 로드맵\n", head::blank())
 }
 /// md의 "## 요약" 칸 (최대 5줄)
 fn summary(text: &str) -> Vec<String> {
@@ -614,8 +615,9 @@ pub fn do_save(base: &str, msg: &str, payload: &str) -> R {
             moves.push((rename::rel(&root, o), rename::rel(&root, p)));
         }
         let (was, name) = (name_of(&old_nodes, id), name_of(&new_nodes, id));
-        if let Some(rest) = content.get(id).filter(|_| was != name).and_then(|t| t.strip_prefix(&format!("# {was}"))).filter(|r| r.is_empty() || r.starts_with(['\n', '\r'])) {
-            let t = format!("# {name}{rest}");
+        if let Some(rest) = content.get(id).filter(|_| was != name).and_then(|t| head::split(t).1.strip_prefix(&format!("# {was}"))).filter(|r| r.is_empty() || r.starts_with(['\n', '\r'])) {
+            let top = &content[id][..content[id].len() - rest.len() - was.len() - 2]; // 맨 위 요약
+            let t = format!("{top}# {name}{rest}");
             content.insert(id.clone(), t);
         }
     }
@@ -652,7 +654,7 @@ pub fn do_save(base: &str, msg: &str, payload: &str) -> R {
                 if let Some(d) = p.parent() {
                     let _ = fs::create_dir_all(d);
                 }
-                let _ = fs::write(&p, format!("# {}\n\n", f.rsplit('/').next().unwrap_or(f).trim_end_matches(".md")));
+                let _ = fs::write(&p, format!("{}# {}\n\n", head::blank(), f.rsplit('/').next().unwrap_or(f).trim_end_matches(".md")));
             }
         }
     }

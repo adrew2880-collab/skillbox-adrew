@@ -104,7 +104,7 @@ fn resolve(root: &Path, nodes: &Nodes, key: &str) -> Option<(String, String)> {
 }
 fn body_of(root: &Path, rel: &str) -> String {
     let t = fs::read_to_string(root.join(rel)).unwrap_or_default();
-    share::without_records(t.trim_start_matches('\u{feff}')).0.trim().to_string()
+    share::without_records(head::without(t.trim_start_matches('\u{feff}'))).0.trim().to_string()
 }
 
 /// 세션이 읽을 글: (글, 다시 넣을지 판단할 열쇠)
@@ -173,7 +173,7 @@ pub fn context(f: &Found, max: usize) -> (String, String) {
     }
     let key = hash_str(&format!("{t}{seen}")); // 내 md는 뺀다: 내가 고친 걸 다시 넣지 않게
     if let Some(p) = own {
-        let b = share::without_records(&fs::read_to_string(&p).unwrap_or_else(|_| md_template(&name))).0;
+        let b = share::without_records(head::without(&fs::read_to_string(&p).unwrap_or_else(|_| md_template(&name)))).0;
         t += "\n## 내 md\n";
         t += &b.chars().take(OWN).collect::<String>();
         if b.chars().count() > OWN {
@@ -214,10 +214,11 @@ pub fn view(full: &str, root: &Path, nodes: &Nodes) -> (Vec<Value>, Vec<Value>) 
             (0, String::new())
         } else {
             let b = body_of(root, &rel);
-            let s = summary(&b).into_iter().find(|l| l != "아직 없음").or_else(|| if k.starts_with("f:") { md_preview(&b).into_iter().next() } else { None });
+            let top = head::split(&fs::read_to_string(root.join(&rel)).unwrap_or_default()).0.map(|h| h.lines.join("\n")).filter(|t| !t.is_empty());
+            let s = top.or_else(|| summary(&b).into_iter().find(|l| l != "아직 없음")).or_else(|| if k.starts_with("f:") { md_preview(&b).into_iter().next() } else { None });
             (b.chars().count(), s.unwrap_or_default())
         };
-        mds.push(json!({"k": k, "t": t, "rel": rel, "by": by, "n": n, "s": s.chars().take(120).collect::<String>()}));
+        mds.push(json!({"k": k, "t": t, "rel": rel, "by": by, "n": n, "s": s.chars().take(300).collect::<String>()}));
     };
     add("p".into(), "");
     let mut ids: Vec<(i64, &String)> = nodes.iter().filter(|(_, n)| !is_card(n)).map(|(k, n)| (-n["ord"].as_i64().unwrap_or(0), k)).collect();
@@ -256,6 +257,24 @@ pub fn do_read(sid: &str, payload: &str) -> R {
     });
     (true, format!("md {n}개를 적용했어요 → 그 세션에 다음 메시지를 보내면 읽어요"), true)
 }
+fn favs_path() -> PathBuf {
+    sb().join("favs.json")
+}
+/// 이 PC의 즐겨찾기: {"아이디/이름": [열쇠…]}
+pub fn favs(full: &str, root: &Path) -> Vec<String> {
+    moved(root, read_json(&favs_path())[full].as_array().into_iter().flatten().filter_map(|x| x.as_str().map(String::from)).collect())
+}
+/// 즐겨찾기 켜고 끄기
+pub fn do_star(key: &str) -> R {
+    let Some((full, root, _)) = cur_entry() else { return (false, "프로젝트를 먼저 고르세요".into(), true) };
+    let mut l = favs(&full, &root);
+    let on = !l.iter().any(|k| k == key);
+    if on { l.push(key.into()) } else { l.retain(|k| k != key) }
+    edit_json(&favs_path(), |m| {
+        m.insert(full, json!(l));
+    });
+    (true, if on { "즐겨찾기에 넣었어요 → 목록 맨 위에 보여요" } else { "즐겨찾기에서 뺐어요" }.into(), true)
+}
 /// 새 md 만들고 열기. 깃허브에는 [저장소에 올리기] 때 같이 올라간다
 pub fn do_mdnew(name: &str) -> R {
     let Some((_, root, _)) = cur_entry() else { return (false, "프로젝트를 먼저 고르세요".into(), true) };
@@ -266,7 +285,7 @@ pub fn do_mdnew(name: &str) -> R {
     if p.exists() {
         return (false, format!("{nm}.md가 이미 있어요 → 다른 이름을 쓰세요"), true);
     }
-    if let Err(e) = fs::create_dir_all(&dir).and_then(|_| fs::write(&p, format!("# {nm}\n\n"))) {
+    if let Err(e) = fs::create_dir_all(&dir).and_then(|_| fs::write(&p, format!("{}# {nm}\n\n", head::blank()))) {
         return (false, format!("md를 만들지 못했어요: {e}"), true);
     }
     let _ = share::do_md(&format!(".sessions/_md/{nm}.md"));

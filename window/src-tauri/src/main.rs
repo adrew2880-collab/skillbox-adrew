@@ -548,15 +548,25 @@ fn claude_cmd() -> Option<(String, Vec<String>)> {
     }
     None
 }
-/// 대화 기록을 Claude Code(헤드리스)로 요약. 첫 줄 = 커밋 제목, 나머지 = "- " 목록
+/// 대화 기록 요약. 첫 줄 = 커밋 제목, 나머지 = "- " 목록
 fn summarize(transcript: &str) -> Option<(String, String)> {
-    use std::io::Write;
-    let (prog, pre) = claude_cmd()?;
-    let input = format!(
+    let text = ask_claude(&format!(
         "아래는 개발 대화 기록이다. 이 대화에서 실제로 진행된 작업을 한국어로 정리해라. 같이 일하는 친구가 이 글만 보고 무엇이 어떻게 달라졌는지 알 수 있게, 개발 용어보다 쉬운 말로 구체적으로 써라.\n\
          형식(이것만 출력, 다른 말 금지):\n1줄: 커밋 제목 (50자 이내, 무엇을 했는지)\n\
          다음 줄부터: '- '로 시작하는 3~6줄 (한 일, 정한 것, 남은 일 순서)\n\n=== 대화 기록 ===\n{transcript}"
-    );
+    ))?;
+    let mut lines = text.lines().map(str::trim).filter(|l| !l.is_empty());
+    let title = lines.next()?.trim_start_matches(['#', ' ', '*']).chars().take(60).collect::<String>();
+    let body: Vec<String> = lines.filter(|l| l.starts_with('-')).map(String::from).collect();
+    if title.is_empty() || body.is_empty() {
+        return None;
+    }
+    Some((title, body.join("\n")))
+}
+/// Claude Code(헤드리스)에게 한 번 묻기
+fn ask_claude(input: &str) -> Option<String> {
+    use std::io::Write;
+    let (prog, pre) = claude_cmd()?;
     let mut args: Vec<String> = pre;
     args.extend(["-p".into(), "Follow the instructions at the top of the input.".into(), "--model".into(), "haiku".into()]);
     let arg_refs: Vec<&str> = args.iter().map(|s| s.as_str()).collect();
@@ -580,13 +590,7 @@ fn summarize(transcript: &str) -> Option<(String, String)> {
     }
     let out = child.wait_with_output().ok()?;
     let text = String::from_utf8_lossy(&out.stdout).trim().to_string();
-    let mut lines = text.lines().map(str::trim).filter(|l| !l.is_empty());
-    let title = lines.next()?.trim_start_matches(['#', ' ', '*']).chars().take(60).collect::<String>();
-    let body: Vec<String> = lines.filter(|l| l.starts_with('-')).map(String::from).collect();
-    if title.is_empty() || body.is_empty() {
-        return None;
-    }
-    Some((title, body.join("\n")))
+    if out.status.success() && !text.is_empty() { Some(text) } else { None }
 }
 fn do_commit(o: &str, r: &str) -> R {
     if let Err(e) = ensure_remote(o, r) {
@@ -837,6 +841,8 @@ fn handle_sync(text: String) -> Value {
         project::reads::do_read(&m[1], &m[2])
     } else if let Some(m) = c(r"^/project mdname ([^\n]+)\n(.+)$") {
         project::rename::do_md_name(m[1].trim(), &m[2])
+    } else if let Some(m) = c(r"^/project star (.+)$") {
+        project::reads::do_star(m[1].trim())
     } else if let Some(m) = c(r"^/project mdnew (.+)$") {
         project::reads::do_mdnew(&m[1])
     } else if let Some(m) = c(r"^/project note (\S+)$") {

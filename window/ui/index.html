@@ -5,6 +5,11 @@
 <title>skillbox git</title>
 <link rel="stylesheet" href="tabler/tabler-icons.min.css">
 <link rel="stylesheet" href="theme.css">
+<script>
+// 화면 색: 고른 적이 없으면 Windows 설정을 따른다. 다른 칸에서 바꾸면 storage 이벤트로 같이 바뀐다
+function sbTheme(){document.documentElement.style.colorScheme=localStorage.getItem('sbTheme')||''}
+sbTheme();addEventListener('storage',function(e){if(e.key==='sbTheme')sbTheme()});
+</script>
 <style>
 body{overflow:hidden}
 html.part body{overflow:auto}
@@ -12,14 +17,27 @@ html.part body{overflow:auto}
 #shell{height:100%;display:flex;flex-direction:column;background:var(--ground)}
 #bar{flex:none;display:flex;align-items:center;gap:6px;padding:8px 10px 0}
 #bar .sp{flex:1}
-#bar button{height:34px;padding:0 14px;border-radius:8px;border:1px solid transparent;background:transparent;color:var(--text-secondary);font-size:14px;cursor:pointer;white-space:nowrap}
-#bar button:hover{background:var(--fill-ghost-hover)}
-#bar button[aria-pressed=true]{background:var(--surface-2);border-color:var(--line);color:var(--text-primary);font-weight:600}
+#bar .ib{flex:none;width:36px;height:34px;display:grid;place-items:center;border-radius:8px;border:1px solid transparent;background:transparent;color:var(--text-secondary);font-size:20px;cursor:pointer}
+#bar .ib:hover{background:var(--fill-ghost-hover)}
+#bar .ib[aria-pressed=true],#bar .ib[aria-expanded=true]{background:var(--surface-2);border-color:var(--line);color:var(--text-primary)}
+#gear i{transition:transform .28s ease}#gear[aria-expanded=true] i{transform:rotate(-90deg)}
+/* 설정: 톱니바퀴 왼쪽으로 스윽 펼쳐진다 */
+#set{display:grid;grid-template-columns:0fr;opacity:0;visibility:hidden;transition:grid-template-columns .28s ease,opacity .2s ease,visibility 0s .28s;min-width:0}
+#set.on{grid-template-columns:1fr;opacity:1;visibility:visible;transition:grid-template-columns .28s ease,opacity .2s ease,visibility 0s}
+#set>div{min-width:0;overflow:hidden;display:flex;justify-content:flex-end;align-items:center;gap:12px;white-space:nowrap;font-size:13px;color:var(--text-secondary)}
+#set .seg{flex:none;display:flex;padding:2px;border-radius:8px;background:var(--fill-secondary)}
+#set .seg button{height:28px;padding:0 10px;display:flex;align-items:center;gap:5px;border:0;border-radius:6px;background:none;color:var(--text-secondary);font-size:13px;cursor:pointer}
+#set .seg button[aria-pressed=true]{background:var(--surface-2);color:var(--text-primary);font-weight:600}
+#set .sw{flex:none;display:flex;align-items:center;gap:7px;height:32px;padding:0 4px;border:0;background:none;color:var(--text-primary);font-size:13px;cursor:pointer}
+#set .sw i{width:34px;height:20px;border-radius:10px;background:var(--border-stronger);position:relative;transition:background .2s}
+#set .sw i::after{content:"";position:absolute;left:2px;top:2px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .2s}
+#set .sw[aria-checked=true] i{background:var(--go)}#set .sw[aria-checked=true] i::after{transform:translateX(14px)}
+#set :focus-visible{outline-offset:-2px}
 #tiles{flex:1;min-height:0;display:flex;padding:8px 10px 0}
 #tiles.col{flex-direction:column;overflow-y:auto}
 #tiles.col .tile{min-width:0;flex-shrink:0;min-height:520px}
 .tile{flex:1 1 0;min-width:240px;min-height:0;border-radius:12px;overflow:hidden;background:var(--surface-2);border:1px solid var(--line)}
-.tile iframe{display:block;width:100%;height:100%;border:0;color-scheme:light dark}
+.tile iframe{display:block;width:100%;height:100%;border:0}
 .split{flex:none;width:10px;cursor:col-resize;position:relative;touch-action:none}
 .split::after{content:"";position:absolute;inset:0;margin:auto;width:3px;height:44px;border-radius:2px;background:var(--border-strong)}
 .split:hover::after,.split.on::after{background:var(--text-accent);height:100%}
@@ -148,16 +166,33 @@ async function shell() {
     };
     return s;
   }
+  function mk(cls, icon, label, text) {
+    const b = document.createElement('button'), i = document.createElement('i'); b.type = 'button'; b.className = cls;
+    i.className = 'ti ti-' + icon; i.setAttribute('aria-hidden', true); b.append(i, text || '');
+    if (!text) { b.title = label; b.setAttribute('aria-label', label); }
+    return b;
+  }
   for (const [k, label] of PANES.filter((p) => !FIXED.includes(p[0]))) {
-    const b = btn[k] = document.createElement('button'); b.type = 'button'; b.textContent = label;
+    const b = btn[k] = mk('ib', { team: 'users', skills: 'puzzle' }[k], label);
     b.onclick = () => { st.open = st.open.includes(k) ? st.open.filter((x) => x !== k) : [...st.open, k]; save('sbTiles', st); draw(); };
     bar.append(b);
   }
   const sp = document.createElement('div'); sp.className = 'sp'; bar.append(sp);
-  const pin = document.createElement('button'); pin.type = 'button'; pin.textContent = '항상 위'; pin.title = '창을 늘 맨 앞에 둘지 정해요';
-  const drawPin = (on) => pin.setAttribute('aria-pressed', on);
-  pin.onclick = async () => drawPin(await invoke('set_top', { on: pin.getAttribute('aria-pressed') !== 'true' }));
-  bar.append(pin);
+  const set = document.createElement('div'), inn = document.createElement('div'), seg = document.createElement('div'); set.id = 'set'; seg.className = 'seg'; seg.setAttribute('role', 'group'); seg.setAttribute('aria-label', '화면 색');
+  const themes = [['light', 'sun', '화이트'], ['dark', 'moon', '다크']].map(([v, icon, label]) => {
+    const b = mk('', icon, label, label); b.onclick = () => { localStorage.setItem('sbTheme', v); sbTheme(); drawTheme(); }; seg.append(b); return [v, b];
+  });
+  const sys = matchMedia('(prefers-color-scheme: dark)');
+  const drawTheme = () => { const t = localStorage.getItem('sbTheme') || (sys.matches ? 'dark' : 'light'); themes.forEach(([v, b]) => b.setAttribute('aria-pressed', v === t)); };
+  sys.addEventListener('change', drawTheme); drawTheme();
+  const pin = document.createElement('button'); pin.type = 'button'; pin.className = 'sw'; pin.title = '창을 늘 맨 앞에 둘지 정해요'; pin.setAttribute('role', 'switch'); pin.append('항상 위', document.createElement('i'));
+  const drawPin = (on) => pin.setAttribute('aria-checked', on);
+  pin.onclick = async () => drawPin(await invoke('set_top', { on: pin.getAttribute('aria-checked') !== 'true' }));
+  const gear = mk('ib', 'settings', '설정'); gear.id = 'gear';
+  const openSet = (on) => { set.classList.toggle('on', on); gear.setAttribute('aria-expanded', on); };
+  gear.onclick = () => openSet(!set.classList.contains('on')); openSet(false);
+  bar.addEventListener('keydown', (e) => { if (e.key === 'Escape') { openSet(false); gear.focus(); } });
+  inn.append(seg, pin); set.append(inn); bar.append(set, gear);
   // 좁으면 위아래로 쌓는다
   new ResizeObserver(() => tiles.classList.toggle('col', tiles.clientWidth < shown().length * 252)).observe(tiles);
   draw();
