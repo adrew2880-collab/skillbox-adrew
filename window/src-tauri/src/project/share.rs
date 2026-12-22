@@ -221,7 +221,7 @@ fn all_chats() -> HashMap<String, (PathBuf, std::time::SystemTime)> {
 fn rel(root: &Path, p: &Path) -> String {
     p.strip_prefix(root).unwrap_or(p).to_string_lossy().replace('\\', "/")
 }
-fn chats_view(root: &Path, nodes: &Nodes) -> Vec<Value> {
+pub fn chats_view(root: &Path, nodes: &Nodes) -> Vec<Value> {
     let files = all_chats();
     let here: HashSet<String> = chat_files(root).iter().filter_map(|p| p.file_stem().map(|s| s.to_string_lossy().to_string())).collect();
     let node_of = |sid: &str| nodes.iter().find(|(_, n)| n["sid"].as_str() == Some(sid)).map(|(k, _)| k.clone());
@@ -322,6 +322,116 @@ fn feed(root: &Path, up: bool) -> (Vec<Value>, usize, usize) {
     }).collect();
     (v, inc.len(), unsent.len())
 }
+/// md에서 사람이 읽을 줄만: 대화 기록·숨은 표시·머리 기호를 뺀다
+fn plain(text: &str) -> Vec<String> {
+    let (t, _) = without_records(text.trim_start_matches('\u{feff}'));
+    t.lines()
+        .map(|l| l.trim())
+        .filter(|l| !l.starts_with("<!--") && !l.chars().all(|c| "-|:=*_` ".contains(c)))
+        .map(|l| l.trim_start_matches(['#', '-', '*', '>', ' ']).replace("**", "").replace('`', ""))
+        .filter(|l| !l.is_empty() && l != "아직 없음")
+        .collect()
+}
+/// 앞뒤 글에서 (새로 생긴 줄, 빠진 줄). 자리만 바뀐 줄은 세지 않는다
+fn changed(old: &str, new: &str) -> (Vec<String>, Vec<String>) {
+    let (a, b) = (plain(old), plain(new));
+    let left = |x: &[String], y: &[String]| {
+        let mut n: HashMap<&str, i32> = HashMap::new();
+        for l in y {
+            *n.entry(l.as_str()).or_default() += 1;
+        }
+        x.iter().filter(|l| { let c = n.entry(l.as_str()).or_default(); *c -= 1; *c < 0 }).cloned().collect::<Vec<_>>()
+    };
+    (left(&b, &a), left(&a, &b))
+}
+/// 보드에서 기록 하나를 펼쳤을 때: 파일마다 무엇이 달라졌는지
+pub fn detail(h: &str) -> Value {
+    let Some((_, root, _)) = cur_entry() else { return json!([]) };
+    if h.len() < 7 || h.len() > 40 || !h.chars().all(|c| c.is_ascii_hexdigit()) {
+        return json!([]);
+    }
+    let show = |a: &[&str]| { let mut v = vec!["-c", "core.quotepath=false", "show", "--format=", "-M"]; v.extend_from_slice(a); v.push(h); git_in(&root, &v).out };
+    let mut lines: HashMap<String, (i64, i64)> = HashMap::new();
+    // --no-renames: 숫자 줄의 경로가 "a => b"로 묶이지 않게
+    for l in show(&["--numstat", "--no-renames"]).lines() {
+        let p: Vec<&str> = l.splitn(3, '\t').collect();
+        if p.len() == 3 {
+            lines.insert(p[2].into(), (p[0].parse().unwrap_or(-1), p[1].parse().unwrap_or(-1)));
+        }
+    }
+    let mut out: Vec<Value> = Vec::new();
+    for l in show(&["--name-status"]).lines() {
+        let p: Vec<&str> = l.split('\t').collect();
+        if p.len() < 2 || p[1] == ".sessions/tree.json" {
+            continue;
+        }
+        let (kind, old, new) = (p[0].chars().next().unwrap_or('M').to_string(), p[1], p[p.len() - 1]);
+        let mut v = json!({"k": kind, "f": new});
+        if new.to_lowercase().ends_with(".md") && out.len() < 30 {
+            let at = |rev: &str, f: &str| git_in(&root, &["show", &format!("{rev}:{f}")]);
+            let (a, b) = (at(&format!("{h}^"), old), at(h, new));
+            let (add, del) = changed(if a.ok { &a.out } else { "" }, if b.ok { &b.out } else { "" });
+            let cut = |v: Vec<String>| v.into_iter().take(40).map(|l| l.chars().take(300).collect::<String>()).collect::<Vec<_>>();
+            v["addN"] = json!(add.len());
+            v["delN"] = json!(del.len());
+            v["add"] = json!(cut(add));
+            v["del"] = json!(cut(del));
+        } else if let Some((a, d)) = lines.get(new) {
+            v["la"] = json!(a);
+            v["ld"] = json!(d);
+        }
+        out.push(v);
+        if out.len() >= 200 {
+            break;
+        }
+    }
+    json!(out)
+}
+
+// ---------- 같이하는 사람 ----------
+fn members_path() -> PathBuf {
+    sb().join("cache").join("members.json")
+}
+/// 저장소에 들어올 수 있는 사람과 아직 수락하지 않은 초대를 받아 둔다
+pub fn refresh_members() {
+    let Some((full, root, _)) = cur_entry() else { return };
+    let get = |path: String, jq: &str| -> Option<Value> {
+        let o = run(&root, "gh", &["api", &path, "--jq", jq]);
+        if o.ok { serde_json::from_str(o.out.trim()).ok() } else { None }
+    };
+    let Some(m) = get(format!("repos/{full}/collaborators?per_page=100"), "[.[].login]") else { return };
+    // 초대 목록은 저장소 주인만 볼 수 있다
+    let inv = get(format!("repos/{full}/invitations"), "[.[].invitee.login]").unwrap_or(json!([]));
+    let new = json!({"m": m, "inv": inv});
+    if read_json(&members_path())[full.as_str()] != new {
+        edit_json(&members_path(), |o| {
+            o.insert(full.clone(), new);
+        });
+    }
+}
+/// [{이름, 나인지, 마지막으로 올린 때, 초대 중인지}]
+fn members(full: &str, root: &Path, up: bool) -> Vec<Value> {
+    let me = account();
+    let my = git_in(root, &["config", "user.email"]).out;
+    let c = read_json(&members_path())[full].clone();
+    let list = |k: &str| -> Vec<String> { c[k].as_array().into_iter().flatten().filter_map(|x| x.as_str().map(String::from)).collect() };
+    let mut m = list("m");
+    if !m.iter().any(|x| x.eq_ignore_ascii_case(&me)) {
+        m.push(me.clone());
+    }
+    let revs: &[&str] = if up { &["HEAD", "@{u}"] } else { &["HEAD"] };
+    let others: Vec<Commit> = log(root, revs, "-80").into_iter().filter(|c| !c.mail.eq_ignore_ascii_case(&my)).collect();
+    let alone = m.len() == 2; // 상대가 한 명이면 깃 이름이 아이디와 달라도 그 사람이다
+    let mut v: Vec<Value> = m.iter().map(|n| {
+        let mine = n.eq_ignore_ascii_case(&me);
+        let low = n.to_lowercase();
+        let last = others.iter().find(|c| !mine && (alone || c.by.to_lowercase() == low || c.mail.to_lowercase().contains(&low)));
+        json!({"n": n, "me": mine, "d": last.map(|c| when(c.ts)).unwrap_or_default(), "as": last.filter(|c| !c.by.eq_ignore_ascii_case(n)).map(|c| c.by.clone())})
+    }).collect();
+    v.sort_by_key(|x| !x["me"].as_bool().unwrap_or(false));
+    v.extend(list("inv").iter().map(|n| json!({"n": n, "me": false, "inv": true})));
+    v
+}
 /// 세션에 넣을 "팀원이 최근에 한 일"
 pub fn team_news(root: &Path) -> String {
     let me = git_in(root, &["config", "user.email"]).out;
@@ -393,20 +503,7 @@ fn keep(id: &str, name: &str) -> Result<Option<Kept>, String> {
             return Err("이 세션에는 아직 대화가 없어요".into());
         }
         ensure_sessions(&root, &split_full(&full).1);
-        // 가계도에 없던 세션이면 카드를 만든다
-        let (mut nodes, _) = read_tree(&root);
-        let nid = match nodes.iter().find(|(_, n)| n["sid"].as_str() == Some(id)) {
-            Some((k, _)) => k.clone(),
-            None => {
-                let k = format!("n{}", hash_str(&format!("{id}{}", chrono::Local::now().timestamp_millis())));
-                let ord = nodes.values().filter_map(|n| n["ord"].as_i64()).max().unwrap_or(0) + 1;
-                let nm = fname(if name.trim().is_empty() { "새 세션" } else { name });
-                nodes.insert(k.clone(), json!({"name": nm, "parent": "p", "head": true, "owner": account(), "sid": id, "ord": ord, "at": chrono::Local::now().format("%Y-%m-%d %H:%M").to_string()}));
-                uniq_names(&mut nodes);
-                write_json(&tree_file(&root), &json!({"version": 1, "nodes": nodes}));
-                k
-            }
-        };
+        let (nodes, nid) = ensure_node(&root, id, name);
         session = name_of(&nodes, &nid);
         let p = md_of(&nodes, &nid, &root);
         // 퍼블릭 저장소에는 대화 원문을 올리지 않는다
@@ -518,6 +615,7 @@ pub fn do_fetch() -> R {
     if !f.ok {
         return (false, format!("새로고침 실패: {}", first_line(&f.err)), true);
     }
+    refresh_members();
     let n = if has_upstream(&root) { hashes(&root, "HEAD..@{u}").len() } else { 0 };
     (true, if n > 0 { format!("받을 변경이 {n}개 있어요") } else { format!("모두 최신이에요 {}", now()) }, true)
 }
@@ -535,44 +633,75 @@ pub fn do_md(f: &str) -> R {
     let _ = if cfg!(windows) { run(&root, "explorer.exe", &[&s]) } else { run(&root, "xdg-open", &[&s]) };
     (true, format!("열었어요 · {f}"), false)
 }
-/// 창이 켜져 있는 동안 1분마다 친구가 올린 게 있는지 본다
+/// 창이 켜져 있는 동안 1분마다 친구가 올린 게 있는지 본다 (같이하는 사람은 10분마다, 프로젝트를 바꾸면 바로)
 pub fn auto_fetch() {
+    static LAST: std::sync::Mutex<Option<(String, std::time::Instant)>> = std::sync::Mutex::new(None);
+    let cur = cur_entry().map(|e| e.0).unwrap_or_default();
+    let due = LAST.lock().map(|l| l.as_ref().map(|(f, t)| *f != cur || t.elapsed().as_secs() > 600).unwrap_or(true)).unwrap_or(true);
+    if due {
+        refresh_members();
+        if let Ok(mut l) = LAST.lock() {
+            *l = Some((cur, std::time::Instant::now()));
+        }
+    }
     if let Some((_, root, _)) = cur_entry() {
         if has_upstream(&root) {
             let _ = git_in(&root, &["fetch", "--quiet"]);
         }
     }
 }
-/// 깃 칸이 볼 파일들 (저장·받기·올리기를 하면 바뀐다)
+/// 두 칸이 볼 파일들 (저장·받기·올리기를 하면 바뀐다)
 pub fn stamp_files() -> Vec<PathBuf> {
-    let mut v = vec![reg_path(), sessions_path(), data_path(), sb().join("inbox")];
+    let mut v = vec![reg_path(), sessions_path(), data_path(), sb().join("inbox"), reads::path(), members_path()];
     if let Some((_, root, _)) = cur_entry() {
         let logs = root.join(".git").join("logs");
         v.push(logs.join("HEAD"));
         v.push(tree_file(&root));
+        v.push(root.join(".sessions").join("_md"));
         let mut r: Vec<PathBuf> = fs::read_dir(logs.join("refs").join("remotes").join("origin")).into_iter().flatten().flatten().map(|e| e.path()).collect();
         r.sort();
         v.extend(r);
     }
     v
 }
-pub fn view() -> Value {
+/// 왼쪽 칸: 같이하는 사람 · 세션 · 읽을 md · 저장
+pub fn work() -> Value {
     let acct = account();
     let projects = projects_list(&acct);
+    let reg = read_json(&reg_path());
     let Some((full, root, vis)) = cur_entry().filter(|e| e.1.join(".git").exists()) else {
-        return json!({"account": acct, "projects": projects, "cur": "", "chats": [], "feed": [], "in": 0, "out": 0, "dirty": []});
+        let lost = reg["cur"].as_str().filter(|s| !s.is_empty()).map(|s| format!("{s} 폴더를 찾지 못했어요. 프로젝트를 다시 고르면 받아요."));
+        return json!({"account": acct, "projects": projects, "cur": "", "err": lost});
     };
     let up = has_upstream(&root);
-    let (feed, inc, out) = feed(&root, up);
     let dirty: Vec<String> = git_in(&root, &["-c", "core.quotepath=false", "status", "--porcelain", "-uall"]).out.lines()
         .map(|l| l.trim_start().split_once(' ').map(|x| x.1).unwrap_or("").trim().trim_matches('"').rsplit(" -> ").next().unwrap_or("").to_string())
         .filter(|f| !f.is_empty() && !risky(&root, f)).collect();
-    let (nodes, _) = read_tree(&root);
+    let (nodes, base) = read_tree(&root);
+    let (chats, mut mds) = reads::view(&full, &root, &nodes);
+    // md마다 마지막으로 바꾼 사람과 때
+    let me = git_in(&root, &["config", "user.email"]).out;
+    let hist = log(&root, &["HEAD"], "-200");
+    for m in mds.iter_mut() {
+        if let Some(c) = hist.iter().find(|c| c.files.iter().any(|f| m["rel"].as_str() == Some(f.1.as_str()))) {
+            m["last"] = json!(format!("{} · {}", if c.mail.eq_ignore_ascii_case(&me) { "나" } else { c.by.as_str() }, when(c.ts)));
+        }
+    }
     json!({
-        "account": acct, "projects": projects, "cur": full, "vis": vis, "path": root.to_string_lossy(),
-        "chats": chats_view(&root, &nodes), "feed": feed, "in": inc, "out": out,
+        "account": acct, "projects": projects, "cur": full, "vis": vis, "path": root.to_string_lossy(), "ext": ext_installed(),
+        "members": members(&full, &root, up), "chats": chats, "mds": mds, "drive": drive_view(&full, &root),
+        "base": base, "tree": nodes, "pending": local_pending(&full),
+        "out": if up { hashes(&root, "@{u}..HEAD").len() } else { hashes(&root, "HEAD").len() },
         "dirtyN": dirty.len(), "dirty": dirty.into_iter().take(30).collect::<Vec<_>>()
     })
+}
+/// 오른쪽 칸: 모두가 보는 변경 보드
+pub fn board() -> Value {
+    let Some((full, root, _)) = cur_entry().filter(|e| e.1.join(".git").exists()) else {
+        return json!({"cur": "", "feed": [], "in": 0, "out": 0});
+    };
+    let (feed, inc, out) = feed(&root, has_upstream(&root));
+    json!({"cur": full, "feed": feed, "in": inc, "out": out})
 }
 
 #[cfg(test)]
@@ -626,6 +755,14 @@ mod tests {
         assert_eq!(m[1].text, "볼게요\n\n끝");
         assert_eq!(m[1].files, vec!["a.rs"]);
         assert_eq!(split_subject("[전투] 보스"), ("전투".into(), "보스".into()));
+    }
+    #[test]
+    fn board_lines() {
+        let old = "# 전투\n\n## 요약\n<!-- auto:1 -->\n- 체력 100\n- 보스 1마리\n\n## 진행\n";
+        let new = put_record(&old.replace("- 체력 100", "- **체력** 150"), "전투", "k", Some(record(&[msg(true, "비밀 얘기")], "adrew", "k")));
+        // 사람이 볼 줄만: 대화 기록과 표시는 빠진다
+        assert_eq!(changed(old, &new), (vec!["체력 150".to_string()], vec!["체력 100".to_string()]));
+        assert_eq!(changed("- a\n- b", "- b\n- a"), (vec![], vec![]));
     }
     #[test]
     fn risky_names() {

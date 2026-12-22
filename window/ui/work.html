@@ -1,0 +1,253 @@
+<style>
+#sb{height:100%}
+.w{height:100%;display:flex;flex-direction:column;min-width:0}
+.w h2{margin:0;font-size:16px;font-weight:600;white-space:nowrap}
+.w select,.w input[type=text]{width:100%;min-width:0;height:38px;padding:0 10px;font-size:14px;color:var(--text-primary);background:var(--surface-2);border:1px solid var(--border-strong);border-radius:8px;text-overflow:ellipsis}
+.w select option,.w select optgroup{background:var(--surface-2);color:var(--text-primary)}
+.w .sm{flex:none;height:32px;padding:0 11px;font-size:13px;border-radius:7px;border:1px solid var(--border-strong);background:transparent;color:var(--text-primary);cursor:pointer;white-space:nowrap}
+.w .sm:hover:not(:disabled){background:var(--fill-ghost-hover)}
+.w .sm.red{border-color:var(--text-danger);color:var(--text-danger)}
+.w .link{background:none;border:0;padding:0;color:var(--text-accent);cursor:pointer;font-size:13px;text-align:left;overflow-wrap:anywhere}
+.w .link:hover{text-decoration:underline}
+.w .hint{margin:5px 0 0;font-size:13px;color:var(--text-muted);overflow-wrap:anywhere}
+.w .hint.warn{color:var(--mate)}
+.w .row{display:flex;gap:8px;align-items:center}
+.w .top{flex:none;padding:14px 16px 12px;border-bottom:1px solid var(--line)}
+.w .top .row>select{font-weight:600}
+.w .who{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin-top:10px;font-size:13px}
+.w .p{display:flex;align-items:center;gap:7px;min-width:0}
+.w .p small{font-size:13px;color:var(--text-muted)}
+.w .av{flex:none;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:700;background:var(--me-bg);color:var(--text-accent)}
+.w .p.mate .av{background:var(--mate-bg);color:var(--mate)}
+.w .p.inv .av{background:none;border:1px dashed var(--border-strong);color:var(--text-muted)}
+.w .box{margin-top:10px;padding:12px;border:1px solid var(--line);border-radius:10px;display:flex;flex-direction:column;gap:8px}
+.w .box b{font-size:14px;font-weight:600}
+.w .ses{flex:none;padding:12px 16px 10px}
+.w .ses label{display:block;font-size:13px;color:var(--text-secondary);margin:0 0 4px}
+.w .mh{flex:none;display:flex;align-items:center;gap:8px;padding:4px 16px 8px}
+.w .mh h2{flex:1}
+.w .find{flex:none;padding:0 16px 8px}
+.w .find input{height:34px}
+.w .list{flex:1;min-height:0;overflow-y:auto;padding:0 8px 10px;scrollbar-width:thin}
+.w .g{display:flex;align-items:center;gap:6px;margin:10px 8px 2px;font-size:13px;color:var(--text-muted);min-height:32px}
+.w .g span{flex:1}
+.w .m{border-radius:9px}
+.w .m:hover{background:var(--fill-ghost-hover)}
+.w .m>div:first-child{display:flex;align-items:flex-start;gap:4px;padding-right:6px}
+.w .m label{flex:1;min-width:0;display:flex;gap:10px;padding:8px;cursor:pointer}
+.w .m input[type=checkbox]{flex:none;width:18px;height:18px;margin:1px 0 0;accent-color:var(--go)}
+.w .tx{min-width:0;flex:1}
+.w .tt{font-weight:500;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.w .ss{font-size:13px;color:var(--text-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.w .ss b{font-weight:600;color:var(--mate)}
+.w .m .more{flex:none;width:32px;height:32px;margin-top:3px;border:0;border-radius:7px;background:none;color:var(--text-secondary);font-size:16px;cursor:pointer}
+.w .m .more:hover{background:var(--fill-ghost-selected)}
+.w .m .ops{display:flex;flex-wrap:wrap;gap:6px;padding:0 8px 10px 36px}
+.w .ap{flex:none;display:flex;align-items:center;gap:10px;padding:10px 16px;border-top:1px solid var(--line)}
+.w .ap p{flex:1;margin:0;font-size:13px;color:var(--text-secondary)}
+.w .ap p.new{color:var(--mate);font-weight:600}
+.w .ap button{flex:none;height:38px;padding:0 18px;border-radius:9px;border:1.5px solid var(--text-accent);background:transparent;color:var(--text-accent);font-size:14px;font-weight:600;cursor:pointer}
+.w .ap button:hover:not(:disabled){background:var(--me-bg)}
+.w .bot{flex:none;padding:12px 16px 12px;border-top:1px solid var(--line)}
+.w .acts{display:flex;flex-wrap:wrap;gap:10px}
+.w .acts button{height:54px;border-radius:10px;font-size:17px;font-weight:600;cursor:pointer;min-width:0;padding:0 10px}
+#keep{flex:1 1 76px;background:transparent;border:1.5px solid var(--border-strong);color:var(--text-primary)}
+#keep:hover:not(:disabled){background:var(--fill-ghost-hover)}
+#up{flex:2 1 170px;background:var(--go);border:0;color:#fff}
+#up:hover:not(:disabled){background:var(--go-hi)}
+.w button:disabled{opacity:.5;cursor:default}
+.w #files{margin-bottom:8px}.w #files:empty{display:none}
+.w .state{margin:8px 0 0;font-size:13px;color:var(--text-secondary)}.w .state:empty{display:none}
+.w .empty{padding:20px 8px;color:var(--text-muted);text-align:center}
+.w [hidden]{display:none!important}
+@media(max-height:700px){.w{height:auto;min-height:100%}.w .list{overflow:visible;flex:none}.w .bot{position:sticky;bottom:0;background:var(--surface-2)}}
+</style>
+<div class="w">
+  <div class="top">
+    <div class="row"><select id="proj" aria-label="프로젝트"></select><button class="sm" id="mng" type="button" aria-expanded="false">프로젝트 관리</button></div>
+    <div id="mngbox"></div>
+    <div class="who" id="who"></div>
+    <div id="invbox"></div>
+  </div>
+  <div class="ses" id="sesf"><label for="ses">내 세션</label><select id="ses"></select><div id="mdl"></div></div>
+  <div class="mh" id="mh"><h2>이 세션이 읽을 md</h2><button class="sm" id="mdnew" type="button">새 md</button></div>
+  <div class="find" id="find"></div>
+  <div class="list" id="list"></div>
+  <div class="ap" id="ap"><p id="apt"></p><button id="apply" type="button">적용</button></div>
+  <div class="bot">
+    <div id="files"></div>
+    <div class="acts"><button id="keep" type="button" title="이 PC에만 기록해요. 친구에게는 아직 안 보여요">저장</button><button id="up" type="button" title="저장하고, 친구의 변경 보드에 보이게 올려요">저장소에 올리기</button></div>
+    <p class="state" id="state"></p>
+  </div>
+</div>
+<script>
+(function(){
+var D=window.DATA||{},$=function(i){return document.getElementById(i)},busy=false,allFiles=false,names={},draft={},openRow=null,sure=null,box=null,q='',vis="private";
+var get=function(k,d){try{var v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch(e){return d}},put=function(k,v){localStorage.setItem(k,JSON.stringify(v))};
+var ses=null;
+function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
+function btn(c,x,f){var b=el('button',c,x);b.type='button';b.onclick=f;return b}
+function opt(v,t){var o=el('option','',t);o.value=v;return o}
+function inp(ph,label,enter){var i=el('input');i.type='text';i.placeholder=ph;i.setAttribute('aria-label',label);i.onkeydown=function(e){if(e.key==='Enter'){e.preventDefault();enter()}};return i}
+function row(){var r=el('div','row');[].forEach.call(arguments,function(x){r.append(x)});return r}
+function short(f){var a=f.split('/');return a[0]===D.account?a[1]:f}
+function cur(){return (D.chats||[]).filter(function(c){return c.id===ses})[0]}
+function safe(n){return n.replace(/[\\/:*?"<>|]/g,'_').trim()}
+function picks(c){return draft[c.id]||c.reads||[]}
+function dirtyPick(c){var a=draft[c.id];return !!a&&a.slice().sort().join('\n')!==(c.reads||[]).slice().sort().join('\n')}
+function pick(){
+  var L=D.chats||[],k='sbSes:'+D.cur,last=get(k,null);
+  if(ses!=='files'&&!cur())ses=null;
+  if(ses==null&&(last==='files'||L.some(function(c){return c.id===last})))ses=last;
+  // 처음엔 이 프로젝트의 최근 세션. 다른 폴더의 세션은 직접 골라야 올라간다
+  if(ses==null){var h=L.filter(function(c){return c.here})[0];ses=h?h.id:''}
+}
+// ---------- 프로젝트와 같이하는 사람 ----------
+function top(){
+  var p=$('proj');p.replaceChildren();
+  if(!D.cur)p.append(opt('','프로젝트 고르기'));
+  (D.projects||[]).forEach(function(x){var f=x.owner+'/'+x.name;p.append(opt(f,short(f)+(x.vis==='public'?' (퍼블릭)':'')))});
+  p.value=D.cur||'';p.disabled=!!busy;p.title=D.path||'';
+  var w=$('who');w.replaceChildren();w.hidden=!D.cur;
+  (D.members||[]).forEach(function(m){
+    var e=el('div','p'+(m.me?'':m.inv?' inv':' mate')),n=el('span','',m.me?'나':m.n);e.append(el('span','av',m.me?'나':m.n.slice(0,2).toUpperCase()),n);
+    if(m.as)e.title='깃 이름: '+m.as;
+    if(!m.me)e.append(el('small','',m.inv?'초대함, 수락 전':m.d?m.d+'에 올림':'아직 올린 것 없음'));w.append(e)});
+  w.append(btn('link','+ 초대',function(){box=box==='inv'?null:'inv';boxes(true)}));
+}
+function boxes(focus){
+  var m=$('mngbox'),v=$('invbox'),b;m.replaceChildren();v.replaceChildren();$('mng').setAttribute('aria-expanded',box==='mng');
+  if(box==='inv'){
+    var i=inp('깃허브 아이디','초대할 깃허브 아이디',send);b=el('div','box');
+    function send(){var x=i.value.trim();if(!/^[A-Za-z0-9-]+$/.test(x))return sbSay('이메일 말고 깃허브 아이디를 넣어 주세요');box=null;boxes();go('초대를 보내는 중이에요…','/git invite '+x)}
+    b.append(row(i,btn('sm','초대',send)),el('p','hint','초대받은 사람은 이 저장소의 세션 기록을 모두 볼 수 있어요.'));v.append(b);if(focus)i.focus();
+  }
+  if(box!=='mng')return;
+  var n=inp('영문, 숫자, - _ . (예: my-game)','새 프로젝트 이름',make),s=el('select');s.setAttribute('aria-label','공개 범위');
+  s.append(opt('private','나만 보기'),opt('friends','고른 친구와 같이'),opt('public','누구나 보기'));s.value=vis;
+  var fr=el('div');
+  s.onchange=function(){vis=s.value;friends()};
+  function friends(){fr.replaceChildren();if(vis!=='friends')return;var f=inp('친구 깃허브 아이디, 여러 명이면 쉼표로','친구 깃허브 아이디',make);f.id='frs';fr.append(f)}
+  function make(){
+    var nm=n.value.trim(),f=$('frs')?$('frs').value.split(',').map(function(x){return x.trim()}).filter(Boolean):[];
+    if(!/^[A-Za-z0-9._-]+$/.test(nm))return sbSay('프로젝트 이름은 영문, 숫자, - _ . 만 쓸 수 있어요');
+    if(vis==='friends'&&(!f.length||f.some(function(x){return !/^[A-Za-z0-9-]+$/.test(x)})))return sbSay('친구의 깃허브 아이디를 넣어 주세요');
+    box=null;boxes();go('프로젝트를 만드는 중이에요…','/project new '+nm+' '+vis+(vis==='friends'?' '+f.join(','):''))}
+  b=el('div','box');friends();b.append(el('b','','새 프로젝트'),n,s,fr,btn('sm','만들기',make));m.append(b);
+  var o=inp('아이디/저장소 이름','다른 사람 저장소',open);
+  function open(){var x=o.value.trim();if(!/^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/.test(x))return sbSay('아이디/저장소 이름 모양으로 넣어 주세요');box=null;boxes();ses=null;go('저장소를 여는 중이에요…','/project open '+x)}
+  b=el('div','box');b.append(el('b','','초대받은 저장소 열기'),row(o,btn('sm','열기',open)));m.append(b);
+  if(D.cur){b=el('div','box');b.append(btn('sm','‘'+short(D.cur)+'’ 목록에서 빼기',function(){box=null;boxes();go('목록에서 빼는 중이에요…','/project hide '+D.cur)}),el('p','hint','폴더와 깃허브 저장소는 그대로 남아요.'));m.append(b)}
+  if(focus)n.focus();
+}
+function sbSay(t){window.res&&window.res(t,'bad')}
+// ---------- 세션 ----------
+function session(){
+  $('sesf').hidden=!D.cur;
+  var s=$('ses');s.replaceChildren();
+  if(!ses)s.append(opt('','세션 고르기'));
+  [['이 프로젝트의 세션',true],['다른 폴더의 세션',false]].forEach(function(g){
+    var L=(D.chats||[]).filter(function(c){return !!c.here===g[1]});if(!L.length)return;
+    var o=el('optgroup');o.label=g[0];L.forEach(function(c){o.append(opt(c.id,c.t+'  ·  '+c.d+(c.on&&c.reads.length?'  ·  md '+c.reads.length+'개 읽음':'')))});s.append(o)});
+  s.append(opt('files','세션 없이 바뀐 파일만'));s.value=ses||'';
+  var b=$('mdl'),c=cur();b.replaceChildren();if(!c)return;
+  if(isChat(c)){b.append(el('p','hint','일반 채팅은 그 채팅에서 "/project 저장"이라고 말하면 저장돼요.'));return}
+  if(c.md){var h=el('p','hint','기록되는 md: ');h.append(btn('link',c.md,function(){sendPrompt('/git md '+c.md)}));b.append(h);return}
+  var i=el('input');i.type='text';i.id='nm';i.maxLength=60;i.value=names[c.id]!=null?names[c.id]:c.t;i.setAttribute('aria-label','세션 이름');i.style.marginTop='6px';
+  var t=el('p','hint'),w=function(){names[c.id]=i.value;t.textContent='저장하면 새로 생길 md: .sessions/'+(safe(i.value)||'새 세션')+'.md'};i.oninput=w;w();
+  b.append(i,t);
+  if(D.vis!=='public')b.append(el('p','hint warn','처음 올리는 세션이에요. 주고받은 대화 전체를 이 저장소에 들어온 사람이 볼 수 있어요.'));
+}
+function isChat(c){return c.id.indexOf('chat:')===0}
+// ---------- 읽을 md 고르기 ----------
+var KIND={p:'모두가 보는 md',s:'세션 md',f:'md 파일',d:'드라이브 파일'};
+function mds(){
+  var c=cur(),on=!!D.cur&&!!c&&c.id.indexOf('inbox-')!==0,L=$('list'),y=L.scrollTop;
+  ['mh','find','ap'].forEach(function(k){$(k).hidden=!on});L.replaceChildren();
+  if(!on){L.append(el('p','empty',D.err||(!D.cur?'프로젝트를 고르면 시작할 수 있어요.':ses==='files'?'바뀐 파일만 저장해요. md를 읽히려면 세션을 고르세요.':ses?'이 채팅 정리는 저장만 할 수 있어요.':'세션을 고르면 그 세션이 읽을 md를 정할 수 있어요.')));return}
+  var sel=picks(c),all=(D.mds||[]).filter(function(m){return m.k!=='s:'+c.nid});
+  var f=$('find');if(all.length>8&&!f.firstChild){var i=inp('md 찾기','md 찾기',function(){});i.oninput=function(){q=i.value.trim().toLowerCase();mds()};f.append(i)}f.hidden=all.length<=8;
+  if(f.hidden)q='';
+  if(D.ext===false)L.append(el('p','hint warn','md를 읽게 하려면 adrew-project 스킬이 있어야 해요. 위쪽 스킬을 열고 받아 주세요.'));
+  if(c.other)L.append(el('p','hint warn','이 세션은 지금 ‘'+c.other+'’ 프로젝트의 md를 읽어요. 적용하면 이 프로젝트로 바뀌어요.'));
+  ['p','s','f','d'].forEach(function(g){
+    var R=all.filter(function(m){return m.k.charAt(0)===g&&(!q||(m.t+' '+m.rel+' '+m.s+' '+m.by).toLowerCase().indexOf(q)>=0)});
+    // 고른 md가 위로
+    R.sort(function(a,b){return (c.reads.indexOf(b.k)>=0)-(c.reads.indexOf(a.k)>=0)});
+    if(g==='d')return drive(R,sel,c,L);
+    if(!R.length)return;
+    var h=el('div','g');h.append(el('span','',KIND[g]));L.append(h);R.forEach(function(m){L.append(item(m,sel,c))})});
+  if(!all.length)L.append(el('p','empty','아직 고를 md가 없어요.'));
+  L.scrollTop=y;
+  var S=all.filter(function(m){return sel.indexOf(m.k)>=0}),n=S.reduce(function(a,m){return a+m.n},0),ch=dirtyPick(c)||!c.on,t=$('apt');
+  t.className=ch?'new':'';
+  t.textContent='md '+S.length+'개'+(n?', 약 '+n.toLocaleString()+'자':'')+(ch?' · 아직 적용 안 됨':' · 적용됨, 다음 메시지부터 읽어요');
+  $('apply').disabled=!!busy||!ch;
+}
+function item(m,sel,c){
+  var w=el('div','m'),a=el('div'),l=el('label'),i=el('input'),x=el('div','tx'),s=el('div','ss');
+  i.type='checkbox';i.checked=sel.indexOf(m.k)>=0;
+  i.onchange=function(){var p=picks(c).slice(),k=p.indexOf(m.k);if(k<0)p.push(m.k);else p.splice(k,1);draft[c.id]=p;mds()};
+  if(m.by&&m.by!==D.account)s.append(el('b','',m.by),' · ');
+  s.append(m.s||(m.k.charAt(0)==='f'?m.rel:m.k.charAt(0)==='d'?'위치만 알려 줘요':'아직 내용이 없어요'));
+  x.append(el('div','tt',m.t),s);if(m.last)x.append(el('div','ss','마지막 변경: '+m.last));
+  l.append(i,x);a.append(l);
+  var b=btn('more','⋯',function(){openRow=openRow===m.k?null:m.k;sure=null;mds()});b.setAttribute('aria-label',m.t+' 더 보기');b.setAttribute('aria-expanded',openRow===m.k);a.append(b);w.append(a);
+  if(openRow===m.k)w.append(ops(m));
+  return w;
+}
+function ops(m){
+  var o=el('div','ops'),g=m.k.charAt(0),v=m.k.slice(2);
+  if(g==='d'){
+    var f=((D.drive||{}).files||[]).filter(function(x){return x.name===v})[0]||{};
+    o.append(f.local?btn('sm','열기',function(){sendPrompt('/project drive open '+v)}):btn('sm','이 PC로 받기',function(){go('드라이브에서 받는 중이에요…','/project drive get '+v)}));
+    if(f.id)o.append(btn('sm','드라이브에서 보기',function(){sendPrompt('/project drive web '+f.id)}));
+    o.append(btn('sm red',sure===m.k?'정말 지우기':'지우기',function(){if(sure!==m.k){sure=m.k;return mds()}sure=null;go('드라이브에서 지우는 중이에요…','/project drive rm '+v)}));return o}
+  o.append(btn('sm','파일 열기',function(){sendPrompt(g==='p'?'/project note p':'/git md '+m.rel)}));
+  if(g!=='s')return o;
+  if(sure==='ren:'+m.k){
+    var i=inp('새 이름','새 이름',ok);i.value=m.t;i.maxLength=60;
+    function ok(){var n=i.value.trim();if(!n||/[\\/:*?"<>|]/.test(n))return sbSay('이름에 \\ / : * ? " < > | 는 못 써요');sure=null;if(n!==m.t)tree(function(t){t[v].name=n},'이름 '+m.t+' → '+n);else mds()}
+    o.append(i,btn('sm','바꾸기',ok));setTimeout(function(){i.focus();i.select()},0);return o}
+  o.append(btn('sm','이름 바꾸기',function(){sure='ren:'+m.k;mds()}));
+  o.append(btn('sm red',sure===m.k?'정말 지우기 (친구 쪽에서도 사라져요)':'지우기',function(){if(sure!==m.k){sure=m.k;return mds()}sure=null;
+    tree(function(t){var p=t[v].parent;Object.keys(t).forEach(function(k){if(t[k].parent===v){t[k].parent=p;if(p==='p')t[k].head=true}});delete t[v]},m.t+' 삭제')}));
+  return o;
+}
+// 세션 md의 이름·삭제는 팀 모두에게 바로 올라간다
+function tree(f,msg){var t=JSON.parse(JSON.stringify(D.tree||{}));f(t);openRow=null;go('세션 목록을 바꾸는 중이에요…','/project save '+D.base+' 가계도: '+msg.replace(/\n/g,' ')+'\n'+JSON.stringify({nodes:t,pending:D.pending||[]}))}
+function drive(R,sel,c,L){
+  var v=D.drive||{},h=el('div','g');if(q&&!R.length)return;
+  if(!v.ready||!v.folder){h.append(el('span','','그림·영상 같은 큰 파일'),btn('sm','구글 드라이브 연결',function(){go('브라우저에서 구글 로그인을 해 주세요. 처음 한 번은 조금 걸려요.','/project drive setup')}));L.append(h);return}
+  h.append(el('span','',KIND.d),btn('sm','올리기',function(){go('올릴 파일을 골라 주세요…','/project drive upload')}),btn('sm','모두 받기',function(){go('드라이브에서 받는 중이에요…','/project drive getall')}),btn('sm','폴더',function(){sendPrompt('/project drive web folder')}),btn('sm','새로고침',function(){go('드라이브 목록을 받는 중이에요…','/project drive refresh')}));
+  h.style.flexWrap='wrap';L.append(h);R.forEach(function(m){L.append(item(m,sel,c))});
+}
+// ---------- 저장 ----------
+function files(){
+  var b=$('files');b.replaceChildren();var n=D.dirtyN||0;if(!n||!D.cur)return;
+  b.append(btn('link','함께 들어갈 바뀐 파일 '+n+'개 '+(allFiles?'접기':'보기'),function(){allFiles=!allFiles;files()}));
+  if(allFiles){(D.dirty||[]).slice(0,8).forEach(function(f){b.append(el('p','hint',f))});if(n>8)b.append(el('p','hint','그 밖에 '+(n-8)+'개'))}
+}
+function bottom(){
+  files();var c=cur();
+  $('keep').disabled=$('up').disabled=!!busy||!D.cur||!ses||!!(c&&isChat(c));
+  $('mng').disabled=!!busy;
+  $('state').textContent=busy||(D.cur&&D.out?'이 PC에만 저장된 기록 '+D.out+'개가 있어요. 올리면 친구도 볼 수 있어요.':'');
+}
+function draw(){pick();top();session();mds();bottom()}
+function go(msg,cmd){busy=msg;draw();return Promise.resolve(sendPrompt(cmd)).then(function(){busy=false;draw()})}
+function act(a,msg){var c=cur();go(msg,'/git '+a+' '+ses+(c&&!c.md?'\n'+safe(names[c.id]!=null?names[c.id]:c.t):''))}
+$('keep').onclick=function(){act('keep','이 PC에 저장하는 중이에요…')};
+$('up').onclick=function(){act('upload','대화를 정리해서 올리는 중이에요. 길면 1분쯤 걸려요.')};
+$('apply').onclick=function(){var c=cur(),p=picks(c);go('적용하는 중이에요…','/project read '+c.id+'\n'+JSON.stringify(p)).then(function(){var n=cur();if(n&&n.id===c.id&&!dirtyPick(n))delete draft[c.id]})};
+$('mdnew').onclick=function(){var f=$('find');f.hidden=false;f.replaceChildren();q='';
+  var i=inp('새 md 이름 (예: 기획)','새 md 이름',ok);function ok(){var n=i.value.trim();if(!n||/[\\/:*?"<>|]/.test(n))return sbSay('이름에 \\ / : * ? " < > | 는 못 써요');f.replaceChildren();go('md를 만드는 중이에요…','/project mdnew '+n)}
+  f.append(row(i,btn('sm','만들기',ok),btn('sm','취소',function(){f.replaceChildren();mds()})));i.focus()};
+$('ses').onchange=function(){ses=this.value;openRow=sure=null;put('sbSes:'+D.cur,ses);draw()};
+$('proj').onchange=function(){if(this.value){ses=null;go('프로젝트를 여는 중이에요. 처음이면 이 PC로 받아요.','/project open '+this.value)}};
+$('mng').onclick=function(){box=box==='mng'?null:'mng';boxes(true)};
+window.sbGitBusy=function(){var a=document.activeElement||{};return !!busy||/^(SELECT)$/.test(a.tagName||'')&&document.hasFocus()||a.type==='text'&&document.hasFocus()};
+window.sbGitUpdate=function(d){if(d.cur!==D.cur){ses=null;openRow=sure=null;q='';$('find').replaceChildren()}D=window.DATA=d;draw()};
+draw();
+})();
+</script>

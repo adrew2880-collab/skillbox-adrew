@@ -1,18 +1,16 @@
-// 프로젝트 칸 (adrew-project 스킬): 세션 가계도와 세션별 md
+// 프로젝트 칸 (adrew-project 스킬): 세션마다 읽을 md를 고른다 (reads.rs)
 //
 // 저장소 안 구조
-//   .sessions/tree.json        가계도 (노드 id → 이름·부모·주인·세션 id·순서·카드 위치)
-//   .sessions/PROJECT.md       프로젝트 요약 (모든 세션이 읽음)
-//   .sessions/<헤드>.md         각 세션의 md는 "한 단계 위" 폴더에 저장된다
-//   .sessions/<헤드>/<작업>.md
-//   .sessions/<헤드>/<작업>/<세부 작업>.md
-// 세션은 내 폴더 + 위쪽 폴더들 안의 md만 읽는다 (훅이 대화에 넣어 줌).
+//   .sessions/tree.json        세션 md 목록 (id → 이름·주인·세션 id. parent는 예전 가계도의 폴더 위치)
+//   .sessions/PROJECT.md       프로젝트 공통 md
+//   .sessions/<세션>.md         세션 md (예전에 만든 것은 <위 세션>/<세션>.md)
 use super::*;
 use std::collections::{HashMap, HashSet};
 use std::hash::{Hash, Hasher};
 
 type R = (bool, String, bool);
 
+pub mod reads;
 pub mod share;
 
 // ---------- 경로 ----------
@@ -21,9 +19,6 @@ pub fn ext_dir() -> PathBuf {
 }
 pub fn ext_installed() -> bool {
     ext_dir().join("SKILL.md").exists()
-}
-pub fn ext_html() -> String {
-    fs::read_to_string(ext_dir().join("ui").join("project.html")).unwrap_or_default()
 }
 fn reg_path() -> PathBuf {
     sb().join("projects.json")
@@ -43,15 +38,6 @@ fn stash_path(sid: &str) -> PathBuf {
 fn tree_file(root: &Path) -> PathBuf {
     root.join(".sessions").join("tree.json")
 }
-/// 창 도장(stamp)에 넣을 파일들
-pub fn stamp_files() -> Vec<PathBuf> {
-    let mut v = vec![reg_path(), local_path(), sessions_path(), ext_dir().join("ui").join("project.html")];
-    if let Some((_, root, _)) = cur_entry() {
-        v.push(tree_file(&root));
-    }
-    v
-}
-
 fn hash_str(s: &str) -> String {
     let mut h = std::collections::hash_map::DefaultHasher::new();
     s.hash(&mut h);
@@ -380,91 +366,6 @@ fn projects_list(acct: &str) -> Vec<Value> {
     }
     projects
 }
-pub fn load_project(big: bool) -> Value {
-    let acct = account();
-    let d = read_json(&data_path());
-    let projects = projects_list(&acct);
-    // 초대할 팀원 후보: 팀원 목록에서 나를 뺀 아이디
-    let mut mates: Vec<String> = Vec::new();
-    for g in d["team"].as_array().cloned().unwrap_or_default() {
-        for m in g["m"].as_array().cloned().unwrap_or_default() {
-            if let Some(n) = m["n"].as_str() {
-                if n != acct && !n.is_empty() && !mates.iter().any(|x| x == n) {
-                    mates.push(n.to_string());
-                }
-            }
-        }
-    }
-    let empty = json!({"account": acct, "big": big, "projects": projects.clone(), "cur": "", "mates": mates.clone(), "err": ""});
-    let Some((full, root, vis)) = cur_entry() else { return empty };
-    let (owner, name) = split_full(&full);
-    if !root.join(".git").exists() {
-        let mut e = empty;
-        e["err"] = json!(format!("{name} 폴더를 찾지 못했어요 → 프로젝트를 다시 고르면 받아요"));
-        return e;
-    }
-    let (nodes, base) = read_tree(&root);
-    let mut notes = Map::new();
-    notes.insert("p".into(), json!(read_summary(&root.join(".sessions").join("PROJECT.md"))));
-    for (id, n) in &nodes {
-        let v = if is_drive(n) {
-            vec!["구글 드라이브 파일".to_string()]
-        } else if is_md(n) {
-            md_preview(&md_file(&root, n).and_then(|p| fs::read_to_string(p).ok()).unwrap_or_default())
-        } else {
-            read_summary(&md_of(&nodes, id, &root))
-        };
-        notes.insert(id.clone(), json!(v));
-    }
-    let in_tree = tree_keys(&nodes);
-    let pend_ids = local_pending(&full);
-    let all = sessions();
-    let by_sid: HashMap<String, Value> = all.iter().map(|s| (s["sid"].as_str().unwrap_or("").to_string(), s.clone())).collect();
-    let pending: Vec<Value> = pend_ids
-        .iter()
-        .filter(|s| !in_tree.contains(*s))
-        .map(|s| {
-            if s.starts_with("chat:") {
-                let t = chats().into_iter().find(|c| &c.0 == s).map(|c| c.1).unwrap_or_else(|| "채팅".into());
-                return json!({"sid": s, "name": format!("채팅 · {t}"), "d": "일반 채팅"});
-            }
-            if let Some(f) = s.strip_prefix("drive:") {
-                return json!({"sid": s, "name": f, "d": "드라이브", "drive": f});
-            }
-            if let Some(f) = s.strip_prefix("md:") {
-                let nm = f.rsplit('/').next().unwrap_or(f);
-                return json!({"sid": s, "name": nm, "d": "md 파일", "md": f});
-            }
-            by_sid.get(s).map(session_view).unwrap_or_else(|| json!({"sid": s, "name": "세션", "d": ""}))
-        })
-        .collect();
-    let recent: Vec<Value> = all
-        .iter()
-        .filter(|s| {
-            let sid = s["sid"].as_str().unwrap_or("");
-            !sid.is_empty() && !in_tree.contains(sid) && !pend_ids.iter().any(|p| p == sid)
-        })
-        .map(session_view)
-        // 진행 상황 요약기(claude -p)가 연 세션은 빼기
-        .filter(|v| !v["name"].as_str().unwrap_or("").starts_with("Follow the instructions at the top"))
-        .take(8)
-        .collect();
-    // /project 연결로 등록한 일반 채팅
-    let mut recent = recent;
-    for (sid, title, at) in chats() {
-        if !in_tree.contains(&sid) && !pend_ids.iter().any(|p| p == &sid) {
-            recent.insert(0, json!({"sid": sid, "name": format!("채팅 · {title}"), "d": short_when(&at)}));
-        }
-    }
-    json!({
-        "account": acct, "big": big, "projects": projects, "mates": mates, "err": "",
-        "cur": name, "owner": owner, "vis": vis, "path": root.to_string_lossy(),
-        "base": base, "tree": nodes, "notes": notes, "pending": pending, "recent": recent,
-        "mdfiles": list_md(&root),
-        "drive": drive_view(&full, &root)
-    })
-}
-
 // ---------- 버튼 ----------
 fn git_in(root: &Path, args: &[&str]) -> Out {
     run(root, "git", args)
@@ -674,7 +575,7 @@ pub fn do_save(base: &str, msg: &str, payload: &str) -> R {
     }
     let (old_nodes, h) = read_tree(&root);
     if h != base {
-        return (false, "팀원이 가계도를 바꿨어요 → 새로 그렸어요, 한 번 더 해 주세요".into(), true);
+        return (false, "팀원이 세션 목록을 먼저 바꿨어요 → 새로 불러왔으니 한 번 더 해 주세요".into(), true);
     }
     let (_, pname) = split_full(&full);
     ensure_sessions(&root, &pname);
@@ -917,160 +818,26 @@ pub fn do_note(id: &str) -> R {
     (true, format!("열었어요 · {}", p.strip_prefix(&root).unwrap_or(&p).display()), false)
 }
 
-// ---------- 훅: 세션에 직계 md 넣기 ----------
-/// 이 세션이 연결된 노드를 찾아 넣을 글을 만든다: (글, 다시 넣을지 판단할 열쇠)
-/// 세션 id(Code 탭) 또는 "chat:<id>"(일반 채팅)가 붙은 노드 찾기: (프로젝트 이름, 폴더, 가계도, 노드 id)
-fn find_node(sid: &str) -> Option<(String, PathBuf, Nodes, String)> {
-    let reg = read_json(&reg_path());
-    for (full, e) in reg["list"].as_object()? {
-        let Some(path) = e["path"].as_str() else { continue };
-        let root = PathBuf::from(path);
-        let (nodes, _) = read_tree(&root);
-        if let Some(id) = nodes.iter().find(|(_, n)| n["sid"].as_str() == Some(sid)).map(|(k, _)| k.clone()) {
-            return Some((split_full(full).1, root, nodes, id));
-        }
+// ---------- 세션 md ----------
+/// 세션에 md 카드가 없으면 만든다
+fn ensure_node(root: &Path, sid: &str, name: &str) -> (Nodes, String) {
+    let (mut nodes, _) = read_tree(root);
+    if let Some((k, _)) = nodes.iter().find(|(_, n)| n["sid"].as_str() == Some(sid)) {
+        let k = k.clone();
+        return (nodes, k);
     }
-    None
-}
-fn context_for(sid: &str) -> Option<(String, String)> {
-    let (pname, root, nodes, id) = find_node(sid)?;
-    // ‘연동하기’를 누르기 전에는 넣지 않는다
-    if nodes[id.as_str()]["synced"] == json!(false) {
-        return None;
-    }
-    Some(build_context(&pname, &root, &nodes, &id))
-}
-/// 세션이 읽을 글: (글, 다시 넣을지 판단할 열쇠)
-fn build_context(pname: &str, root: &Path, nodes: &Nodes, id: &str) -> (String, String) {
-    let (pname, root, nodes, id) = (pname.to_string(), root.to_path_buf(), nodes.clone(), id.to_string());
-    {
-        let name = name_of(&nodes, &id);
-        let anc = ancestors(&nodes, &id);
-        let mine = md_of(&nodes, &id, &root);
-        let mut loc: Vec<String> = vec![pname.clone()];
-        loc.extend(anc.iter().map(|a| name_of(&nodes, a)));
-        loc.push(name.clone());
-        let mut t = format!(
-            "[adrew-project] 이 대화는 프로젝트 '{pname}'의 '{name}' 세션이에요.\n위치: {}\n내 md: {}\n코드 폴더: {}\n\
-             규칙: 작업을 끝내거나 중요한 걸 정하면 내 md의 '## 요약'(5줄 이내)과 '## 진행'만 고쳐요. \
-             다른 세션의 md는 고치지 않아요. 다른 세션에서 무슨 말이 오갔는지 알아야 하면, 아래에 적힌 그 세션 md의 '## 자세한 기록'에서 필요한 부분만 검색해서 읽어요 (길어서 통째로 읽지 않기). '## 자세한 기록'은 skillbox 창이 쓰니 고치지 않아요.\n",
-            loc.join(" › "),
-            mine.display(),
-            root.display()
-        );
-        let place = |i: &str| { let p = md_of(&nodes, i, &root); p.strip_prefix(&root).unwrap_or(&p).to_string_lossy().replace('\\', "/") };
-        let one = |i: &str| format!("{} (md: {})", read_summary(&md_of(&nodes, i, &root)).into_iter().next().unwrap_or_else(|| "(요약 없음)".into()), place(i));
-        let ps = read_summary(&root.join(".sessions").join("PROJECT.md"));
-        if !ps.is_empty() {
-            t += "\n## 프로젝트 요약\n";
-            for l in ps {
-                t += &format!("- {l}\n");
-            }
-        }
-        let news = share::team_news(&root);
-        if !news.is_empty() {
-            t += "\n## 팀원이 최근에 한 일\n";
-            t += &news;
-        }
-        if !anc.is_empty() {
-            t += "\n## 위 세션 요약\n";
-            for a in &anc {
-                t += &format!("### {} (md: {})\n", name_of(&nodes, a), place(a));
-                for l in read_summary(&md_of(&nodes, a, &root)) {
-                    t += &format!("- {l}\n");
-                }
-            }
-        }
-        // 같은 층: 내 폴더 위쪽 폴더들 안에 있는, 조상이 아닌 세션 (형제·조상의 형제)
-        let anc_set: HashSet<&String> = anc.iter().collect();
-        let mut folders: Vec<String> = vec!["p".into()];
-        folders.extend(anc.iter().cloned());
-        let mut side = String::new();
-        for f in &folders {
-            for k in kids(&nodes, f) {
-                if k != id && !anc_set.contains(&k) && !is_card(&nodes[k.as_str()]) {
-                    side += &format!("- {}: {}\n", name_of(&nodes, &k), one(&k));
-                }
-            }
-        }
-        if !side.is_empty() {
-            t += "\n## 같은 층 세션 (한 줄)\n";
-            t += &side;
-        }
-        // 붙어 있는 md 파일: 내 위쪽 세션들과 나에게 붙은 것만, 내용 전체(길면 앞부분)
-        let mut mds = String::new();
-        let mut owners: Vec<String> = folders.clone();
-        owners.push(id.clone());
-        // md 카드는 붙은 세션(parent)과 '함께 읽기'(also)로 더한 세션들이 읽는다
-        let mut md_keys: Vec<String> = Vec::new();
-        for f in &owners {
-            for k in kids(&nodes, f) {
-                if is_md(&nodes[k.as_str()]) && !md_keys.contains(&k) {
-                    md_keys.push(k);
-                }
-            }
-        }
-        for (k, n) in nodes.iter() {
-            let also = n["also"].as_array().map(|a| a.iter().any(|x| x.as_str().map(|x| owners.iter().any(|o| o == x)).unwrap_or(false))).unwrap_or(false);
-            if is_md(n) && also && !md_keys.contains(k) {
-                md_keys.push(k.clone());
-            }
-        }
-        {
-            for k in md_keys {
-                let n = &nodes[k.as_str()];
-                let body = md_file(&root, n).and_then(|p| fs::read_to_string(p).ok()).unwrap_or_default();
-                let cut: String = body.chars().take(6000).collect();
-                mds += &format!("### {} ({})\n{}\n", name_of(&nodes, &k), n["file"].as_str().unwrap_or(""), cut);
-                if body.chars().count() > 6000 {
-                    mds += "(길어서 앞부분만. 필요하면 파일을 직접 읽어요)\n";
-                }
-            }
-        }
-        if !mds.is_empty() {
-            t += "\n## 연결된 md 파일\n";
-            t += &mds;
-        }
-        // 붙어 있는 드라이브 파일: 이름과 위치만 (그림은 필요할 때 열어 봄)
-        let mut dr = String::new();
-        for f in &owners {
-            for k in kids(&nodes, f) {
-                let n = &nodes[k.as_str()];
-                if !is_drive(n) {
-                    continue;
-                }
-                let file = n["file"].as_str().unwrap_or("");
-                let local = drive_local(&root).join(file);
-                let link = n["drive_id"].as_str().map(|i| format!(" · 드라이브: https://drive.google.com/file/d/{i}/view")).unwrap_or_default();
-                dr += &format!("- {file} — 로컬: {}{}{link}\n", local.display(), if local.exists() { "" } else { " (아직 안 받음: skillbox 창 드라이브 칸에서 ⬇)" });
-            }
-        }
-        if !dr.is_empty() {
-            t += "\n## 연결된 드라이브 파일 (그림·큰 파일, 깃허브 대신 구글 드라이브)\n";
-            t += &dr;
-        }
-        let ch: Vec<String> = kids(&nodes, &id).into_iter().filter(|k| !is_card(&nodes[k.as_str()])).collect();
-        if !ch.is_empty() {
-            t += "\n## 아래 세션 (한 줄)\n";
-            for k in ch {
-                t += &format!("- {}: {}\n", name_of(&nodes, &k), one(&k));
-            }
-        }
-        let key = hash_str(&t); // 내 md는 열쇠에서 뺀다: 내가 고친 걸 다시 넣지 않게
-        let own = fs::read_to_string(&mine).unwrap_or_else(|_| md_template(&name));
-        let (own, more) = share::without_records(&own);
-        t += "\n## 내 md 전체\n";
-        t += &own;
-        if more {
-            t += "\n(이 아래 '## 자세한 기록'에 지난 대화 전체가 있어요. 필요할 때만 검색해서 읽어요)\n";
-        }
-        (t, key)
-    }
+    let k = format!("n{}", hash_str(&format!("{sid}{}", chrono::Local::now().timestamp_millis())));
+    let ord = nodes.values().filter_map(|n| n["ord"].as_i64()).max().unwrap_or(0) + 1;
+    let nm = fname(if name.trim().is_empty() { "새 세션" } else { name });
+    nodes.insert(k.clone(), json!({"name": nm, "parent": "p", "head": true, "owner": account(), "sid": sid, "ord": ord, "at": chrono::Local::now().format("%Y-%m-%d %H:%M").to_string()}));
+    uniq_names(&mut nodes);
+    write_json(&tree_file(root), &json!({"version": 1, "nodes": nodes}));
+    (nodes, k)
 }
 
 // ---------- 일반 채팅 (/project 명령) ----------
 // 일반 채팅은 PC의 ~/.skillbox 폴더만 연결하면 된다. 창이 뒤에서 대신 읽고 쓴다.
-//   chats/<id>.json        /project 연결: 채팅 등록 → ‘새 세션으로 추가’ 목록에 "채팅 · 제목"
+//   chats/<id>.json        /project 연결: 채팅 등록 → 프로젝트 칸 세션 목록에 "채팅: 제목"
 //   context/<id>.md        창이 만들어 둠: /project 이어하기 때 채팅이 읽는 글
 //   chat-out/<id>.md       /project 저장: 채팅이 쓴 새 md → 창이 그 세션 md에 넣고 커밋·푸시
 //   chat-out/<id>.result   창이 남기는 결과 한 줄
@@ -1103,15 +870,9 @@ pub fn chat_sync() {
     for (sid, _, _) in chats() {
         let id = sid.trim_start_matches("chat:").to_string();
         let path = cdir.join(format!("{id}.md"));
-        let text = match find_node(&sid) {
-            None => "[adrew-project] 이 채팅은 아직 가계도에 연결되지 않았어요. skillbox 창 프로젝트 칸 → ‘새 세션으로 추가’에서 이 채팅을 골라 부모 세션에 붙이고 ‘연동하기’를 누르세요.\n".to_string(),
-            Some((_, _, nodes, nid)) if nodes[nid.as_str()]["synced"] == json!(false) => {
-                "[adrew-project] 가계도에 연결됐지만 아직 연동 전이에요. skillbox 창에서 이 채팅 카드 옆 ‘연동하기’를 누르세요.\n".to_string()
-            }
-            Some((pname, root, nodes, nid)) => {
-                let (t, _) = build_context(&pname, &root, &nodes, &nid);
-                t + "\n---\n일반 채팅에서는 md 파일을 직접 고치지 않고 `/project 저장`으로 보내요 (창이 넣고 커밋해요).\n"
-            }
+        let text = match reads::find(&sid) {
+            None => "[adrew-project] 이 채팅에 적용된 md가 아직 없어요. skillbox 창 프로젝트 칸에서 이 채팅을 고르고, 읽을 md를 체크한 뒤 ‘적용’을 누르세요.\n".to_string(),
+            Some(f) => reads::context(&f, reads::CHAT_MAX).0 + "\n---\n일반 채팅에서는 md 파일을 직접 고치지 않고 `/project 저장`으로 보내요 (창이 넣고 커밋해요).\n",
         };
         if fs::read_to_string(&path).map(|o| o != text).unwrap_or(true) {
             let _ = fs::write(&path, &text);
@@ -1132,9 +893,12 @@ pub fn chat_sync() {
         let out = if !chat_id_ok(&id) || body.trim().is_empty() {
             "⚠ 내용이 비었거나 채팅 ID가 이상해요".to_string()
         } else {
-            match find_node(&format!("chat:{id}")) {
-                None => "⚠ 이 채팅이 가계도에 없어요 → 창에서 먼저 연결하세요".to_string(),
-                Some((_, root, nodes, nid)) => {
+            match reads::find(&format!("chat:{id}")) {
+                None => "⚠ 이 채팅이 프로젝트에 없어요 → 창 프로젝트 칸에서 이 채팅을 고르고 ‘적용’을 누르세요".to_string(),
+                Some(reads::Found { full, root, .. }) => {
+                    ensure_sessions(&root, &split_full(&full).1);
+                    let title = chats().into_iter().find(|c| c.0 == format!("chat:{id}")).map(|c| c.1).unwrap_or_default();
+                    let (nodes, nid) = ensure_node(&root, &format!("chat:{id}"), &title);
                     let mdp = md_of(&nodes, &nid, &root);
                     if let Some(d) = mdp.parent() {
                         let _ = fs::create_dir_all(d);
@@ -1199,7 +963,8 @@ pub fn hook(kind: &str, sid: &str, cwd: Option<&str>) {
     if !ext_installed() {
         return;
     }
-    let Some((text, key)) = context_for(sid) else { return };
+    let Some(f) = reads::find(sid) else { return };
+    let (text, key) = reads::context(&f, reads::HOOK_MAX);
     if read_json(&injected_path())[sid].as_str() == Some(key.as_str()) {
         return; // 바뀐 게 없으면 넣지 않는다 (토큰 절약)
     }

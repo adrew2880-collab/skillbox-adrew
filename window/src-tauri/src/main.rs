@@ -186,11 +186,14 @@ fn refresh_repos() {
 
 #[tauri::command]
 fn load_data(view: String) -> Value {
-    if view.starts_with("project") {
-        return project::load_project(view == "project-big");
-    }
     if view == "save" {
-        return project::share::view();
+        return project::share::work();
+    }
+    if view == "board" {
+        return project::share::board();
+    }
+    if let Some(h) = view.strip_prefix("diff:") {
+        return project::share::detail(h);
     }
     if view == "shell" {
         // adrew-project 스킬 자동 업데이트 (창이 켜질 때 한 번, 뒤에서)
@@ -263,7 +266,7 @@ fn load_data(view: String) -> Value {
     };
 
     let inst = installed();
-    let mut info = json!({"adrew-project":"프로젝트 가계도","git":"/git 명령·창","codex-duo":"코덱스 모드","codex-duo-code":"코덱스 코딩","codex-duo-art":"코덱스 그림","github-hub":"깃허브 연동·팀","codex-gpt-game-team":"예전 게임팀 방식","dtn-walkframe-making":"걷기 프레임","ponytail":"최소 코드 모드","ponytail-review":"단순화 리뷰"});
+    let mut info = json!({"adrew-project":"세션별 md 고르기","git":"/git 명령·창","codex-duo":"코덱스 모드","codex-duo-code":"코덱스 코딩","codex-duo-art":"코덱스 그림","github-hub":"깃허브 연동·팀","codex-gpt-game-team":"예전 게임팀 방식","dtn-walkframe-making":"걷기 프레임","ponytail":"최소 코드 모드","ponytail-review":"단순화 리뷰"});
     if let Some(m) = d["info"].as_object() {
         for (k, v) in m {
             info[k] = v.clone();
@@ -319,12 +322,8 @@ fn load_data(view: String) -> Value {
 /// 프로젝트나 데이터 파일이 바뀌었는지 알아보는 도장
 #[tauri::command]
 fn stamp(view: Option<String>) -> String {
-    // 프로젝트 칸은 자기 파일만, 나머지 칸은 프로젝트 파일을 보지 않는다 (프로젝트를 만질 때 창 전체가 깜빡이지 않게)
-    let files = if view.as_deref().map(|v| v.starts_with("project")).unwrap_or(false) {
-        let mut f = project::stamp_files();
-        f.push(data_path());
-        f
-    } else if view.as_deref() == Some("save") {
+    // 서랍 칸은 프로젝트 파일을 보지 않는다 (프로젝트를 만질 때 창 전체가 깜빡이지 않게)
+    let files = if matches!(view.as_deref(), Some("save" | "board")) {
         project::share::stamp_files()
     } else {
         vec![sb().join("current.json"), sb().join("projects.json"), data_path(), team_path(), sb().join("presets.json")]
@@ -433,7 +432,8 @@ fn do_invite(id: &str) -> R {
     let path = format!("repos/{o}/{r}/collaborators/{id}");
     let x = gh(&["api", "-X", "PUT", &path, "-f", "permission=push"]);
     if x.ok {
-        (true, format!("{id} 초대 보냈어요 · 쓰기 권한 (수락하면 ↻ 후 팀원에 보여요)"), false)
+        project::share::refresh_members();
+        (true, format!("{id} 초대 보냈어요 · 쓰기 권한 (수락하면 같이하는 사람에 보여요)"), true)
     } else {
         (false, format!("초대 실패: {} → 아이디를 확인해 주세요", first_line(&x.err)), false)
     }
@@ -553,7 +553,7 @@ fn summarize(transcript: &str) -> Option<(String, String)> {
     use std::io::Write;
     let (prog, pre) = claude_cmd()?;
     let input = format!(
-        "아래는 개발 대화 기록이다. 이 대화에서 실제로 진행된 작업을 한국어로 정리해라.\n\
+        "아래는 개발 대화 기록이다. 이 대화에서 실제로 진행된 작업을 한국어로 정리해라. 같이 일하는 친구가 이 글만 보고 무엇이 어떻게 달라졌는지 알 수 있게, 개발 용어보다 쉬운 말로 구체적으로 써라.\n\
          형식(이것만 출력, 다른 말 금지):\n1줄: 커밋 제목 (50자 이내, 무엇을 했는지)\n\
          다음 줄부터: '- '로 시작하는 3~6줄 (한 일, 정한 것, 남은 일 순서)\n\n=== 대화 기록 ===\n{transcript}"
     );
@@ -820,26 +820,9 @@ fn set_top(app: AppHandle, on: bool) -> bool {
 fn get_top() -> bool {
     !ontop_path().exists()
 }
-/// 프로젝트 칸 디자인(adrew-project 스킬 안의 ui/project.html). 스킬이 없으면 빈 글
 #[tauri::command]
-fn ext_html() -> String {
-    project::ext_html()
-}
-
-#[tauri::command]
-async fn handle(app: AppHandle, text: String) -> Value {
-    if text.trim().starts_with("/project big") {
-        show(&app, "project");
-        return json!({"ok": true, "msg": "프로젝트 창을 열었어요", "reload": false});
-    }
-    let t = text.trim().to_string();
-    let mut v = handle_sync(text);
-    // 프로젝트 칸의 명령은 칸을 새로 불러오지 않고 새 데이터만 돌려준다 (깜빡임 없음)
-    if t.starts_with("/project ") && !t.starts_with("/project note") {
-        v["reload"] = json!(false);
-        v["data"] = project::load_project(false);
-    }
-    v
+async fn handle(text: String) -> Value {
+    handle_sync(text)
 }
 fn handle_sync(text: String) -> Value {
     let t = text.trim();
@@ -850,6 +833,10 @@ fn handle_sync(text: String) -> Value {
         project::do_open(&m[1])
     } else if let Some(m) = c(r"^/project new ([A-Za-z0-9._-]+) (private|friends|public)(?: ([A-Za-z0-9,-]+))?$") {
         project::do_new(&m[1], &m[2], m.get(3).map(|x| x.as_str()).unwrap_or(""))
+    } else if let Some(m) = c(r"(?s)^/project read ([\w:-]+)\n(.+)$") {
+        project::reads::do_read(&m[1], &m[2])
+    } else if let Some(m) = c(r"^/project mdnew (.+)$") {
+        project::reads::do_mdnew(&m[1])
     } else if let Some(m) = c(r"^/project note (\S+)$") {
         project::do_note(&m[1])
     } else if let Some(m) = c(r"^/project hide ([A-Za-z0-9-]+/[A-Za-z0-9._-]+)$") {
@@ -960,7 +947,7 @@ fn main() {
         .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
             show(app, if argv.iter().any(|a| a == "--save") { "save" } else { "main" });
         }))
-        .invoke_handler(tauri::generate_handler![load_data, handle, stamp, ext_html, set_top, get_top])
+        .invoke_handler(tauri::generate_handler![load_data, handle, stamp, set_top, get_top])
         .setup(|app| {
             for l in ["main", "save", "project"] {
                 if let Some(w) = app.get_webview_window(l) {
@@ -972,7 +959,7 @@ fn main() {
             }
             let main_i = MenuItem::with_id(app, "main", "메인 창", true, None::<&str>)?;
             let save_i = MenuItem::with_id(app, "save", "저장 창", true, None::<&str>)?;
-            let proj_i = MenuItem::with_id(app, "project", "프로젝트 창", true, None::<&str>)?;
+            let proj_i = MenuItem::with_id(app, "project", "변경 보드 창", true, None::<&str>)?;
             let quit_i = MenuItem::with_id(app, "quit", "끝내기", true, None::<&str>)?;
             let menu = Menu::with_items(app, &[&main_i, &save_i, &proj_i, &quit_i])?;
             let mut tray = TrayIconBuilder::new().menu(&menu).tooltip("skillbox git");
