@@ -224,8 +224,8 @@ var ROOT=document.getElementById('sbp');
 if(DATA.big)ROOT.classList.add('big');
 // 창에 넣을 때는 칸 폭을 따라 늘어난다. 로드맵 높이는 아래 모서리를 끌어 바꾸고 기억한다
 if(window.frameElement||/embed/.test(location.hash))ROOT.classList.add('fill');
-(function(){var k='sbp:boardh'+(DATA.big?':big':''),h=+localStorage.getItem(k);if(h)ROOT.style.setProperty('--board-h',h+'px');
-  var b=$('board');if(b&&window.ResizeObserver)new ResizeObserver(function(){var v=Math.round(b.getBoundingClientRect().height);if(v>=140)localStorage.setItem(k,v)}).observe(b)})();
+setTimeout(function(){var k='sbp:boardh'+(DATA.big?':big':''),h=+localStorage.getItem(k);if(h)ROOT.style.setProperty('--board-h',h+'px');
+  var b=$('board');if(b&&window.ResizeObserver)new ResizeObserver(function(){var v=Math.round(b.getBoundingClientRect().height);if(v>=140)localStorage.setItem(k,v)}).observe(b)},0);
 var $=function(id){return document.getElementById('sbp-'+id)};
 var esc=function(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})};
 var VIS={private:'프라이빗',friends:'친구 전용',public:'퍼블릭'};
