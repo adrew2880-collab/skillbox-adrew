@@ -27,7 +27,7 @@ Claude를 머리(대화·설계·리뷰)로, Codex CLI를 몸(코딩·빌드·�
 | `github-hub` | 깃허브: 연결·자동 업로드·자동 불러오기, 팀 협업, 스킬 배포/불러오기 |
 | `codex-gpt-game-team` | Day to Night 때 쓴 원래 팀 운영 방식 |
 | `dtn-walkframe-making` | 뼈대+IK로 걷기·달리기 프레임 만들기 |
-| `adrew-project` | 프로젝트 가계도: 일을 여러 세션으로 나누고 세션마다 직계 md만 읽게 해서 토큰 절약 (창에 프로젝트 칸 추가) |
+| `adrew-project` | 세션마다 읽을 md를 골라 적용하고, 팀원과 변경 보드로 달라진 점을 함께 본다 |
 
 ## 다른 프로젝트·채팅에서 다시 쓰기
 한 번 저장한 스킬은 `/git use 스킬이름`(또는 프리셋 이름, `all`)으로 바로 불러온다. 기본 스킬 저장소는 `sources.json`(skillbox-adrew, DietrichGebert/ponytail)이다.
@@ -67,12 +67,12 @@ PowerShell로 irm https://raw.githubusercontent.com/adrew2880-collab/skillbox-ad
 - 필요한 것: [Git](https://git-scm.com/download/win), [GitHub CLI](https://cli.github.com/) — 없으면 창 실행 때 알려 줘요. PowerShell 한 줄: `winget install Git.Git GitHub.cli`
 - 팀에 들어가기: 대표자가 창의 **팀원 초대**에 내 깃허브 아이디를 넣으면, 내 창의 맨 위에 초대가 떠요 → **수락**.
 
-### 프로젝트 칸 (adrew-project) 추가
+### 세션이 읽을 md 고르기 (adrew-project) 추가
 1. 위 순서로 skillbox git 창을 띄워요.
-2. 창 오른쪽 **사용할 스킬** 칸 → **+ 추가** → **skillbox-adrew** 펼치기 → **adrew-project** 옆 ⬇.
-3. 깃 칸 아래에 **프로젝트 ▸** 버튼이 생겨요. 누르면 맨 오른쪽에 프로젝트 칸이 열려요.
-4. 프로젝트 고르기 → 같이 할 저장소를 고르거나(친구 저장소는 `아이디/이름`으로 열기), **+ 새 프로젝트**.
-5. Code 탭에서 새 세션을 열고 → 프로젝트 칸 **새 세션으로 추가** → 대기 칸 카드의 점을 끌어 위치를 정해요.
+2. 창 위쪽 **스킬** → **+ 추가** → **skillbox-adrew** 펼치기 → **adrew-project** 옆 ⬇.
+3. 왼쪽 **내 작업**에서 프로젝트를 골라요. 친구 저장소를 열거나 새로 만들려면 **프로젝트 관리**.
+4. **내 세션**에서 Code 탭 세션을 고르고, 읽을 md를 체크한 뒤 **적용**. 그 세션의 다음 메시지부터 읽어요.
+5. **저장소에 올리기**를 누르면 무엇이 달라졌는지 친구의 **변경 보드**에도 보여요.
 - 이미 깔았던 사람은 위 3번(업데이트) 한 번.
 - Avast 등 백신이 창 exe를 검사하면 기다리거나, `%USERPROFILE%\.skillbox\bin\` 폴더를 예외에 추가해요.
 

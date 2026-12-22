@@ -62,7 +62,7 @@ if (-not $started) {
   Start-Process -FilePath $exe -ArgumentList $args2 -WindowStyle Normal
 }
 
-# adrew-project: 이 세션을 기록하고(‘새 세션으로 추가’ 목록), 가계도에 연결된 세션이면 직계 md를 대화에 넣는다.
+# adrew-project: 이 세션을 기록하고(창의 ‘내 세션’ 목록), md를 적용한 세션이면 고른 md를 대화에 넣는다.
 # skillbox-git 플러그인 훅(scripts\launch.ps1)에서만, 창 0.2.0 이상일 때만 (옛 창은 --hook을 모른다)
 $ver = if (Test-Path $verFile) { (Get-Content $verFile -Raw).Trim() -replace '^window-v', '' } else { "" }
 $newExe = $false; try { $newExe = ([version]$ver -ge [version]'0.2.0') } catch {}

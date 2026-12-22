@@ -13,13 +13,13 @@ description: '"/git" 명령어 모음. "/git command"로 목록을 보고, /git 
 
 Windows에서는 패널·위젯보다 **창 앱**을 먼저 쓴다. 창은 버튼을 채팅 없이 바로 실행한다.
 - `/git` 또는 "깃 창 열어줘" → **0절 1단계 명령이 창까지 띄운다**(끝에 `WINDOW=yes`). 고정 패널은 없어졌으니 "패널"이라고 말하지 않는다.
-- "진행 상황 커밋해줘", "저장 창", `/git save` (Code 탭) → 아래 한 줄로 창을 띄우고 `창 왼쪽 깃 칸에서 세션을 고르고 [저장소에 올리기]를 누르면 돼요` 한 줄.
+- "진행 상황 커밋해줘", "저장 창", `/git save` (Code 탭) → 아래 한 줄로 창을 띄우고 `창 왼쪽 내 작업에서 세션을 고르고 [저장소에 올리기]를 누르면 돼요` 한 줄.
   `powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$(cygpath -w ~/.skillbox/bin/launch.ps1)" </dev/null`
-- 창이 하는 일: 고른 세션의 대화 전체를 그 세션의 md(`.sessions/<세션>.md`의 `## 자세한 기록`)에 적는다. **[저장]**은 이 PC에만 기록(커밋), **[저장소에 올리기]**는 저장하고 친구 것과 합쳐 깃허브에 올리기(커밋+푸시). 아래 **변경 기록**에 누가·언제·어느 세션에서·무엇을 바꿨는지 쌓인다. 비밀번호·토큰 모양은 가리고, 퍼블릭 저장소에는 요약만 넣는다.
+- 창이 하는 일: 고른 세션의 대화 전체를 그 세션의 md(`.sessions/<세션>.md`의 `## 자세한 기록`)에 적는다. **[저장]**은 이 PC에만 기록(커밋), **[저장소에 올리기]**는 저장하고 친구 것과 합쳐 깃허브에 올리기(커밋+푸시). 오른쪽 **변경 보드**에 누가·언제·어느 세션에서·무엇을 바꿨는지 시간순으로 쌓이고, 펼치면 md의 달라진 줄이 보인다. 세션이 읽을 md는 **내 작업**에서 체크하고 **적용**한다. 비밀번호·토큰 모양은 가리고, 퍼블릭 저장소에는 요약만 넣는다.
 - **일반 채팅**(claude.ai·데스크톱 Chat, Code 탭이 아닌 곳)에서 "진행 상황 커밋해줘" / `/git save`:
   1. 이 대화에서 실제로 한 일을 **제목 1줄(50자 이내) + `- `로 시작하는 3~6줄**(한 일 → 정한 것 → 남은 일)로 정리한다.
   2. PC 연결 도구(device_*)가 있으면 `~/.skillbox` 폴더 접근을 한 번 요청하고, `~/.skillbox/inbox/<YYYYMMDD-HHMMSS>.json`에 UTF-8로 `{"t":"제목","body":"- …\n- …","d":"오늘 HH:MM"}`를 써넣는다(device_commit_files).
-  3. 답은 한 줄: `저장 창 › 저장할 대화에서 "채팅 · <제목>"을 고르고 커밋 → 푸시하면 돼요`. PC 연결이 없으면 정리한 요약만 보여 주고 `PC가 연결된 데스크톱 앱에서 다시 말해 주세요` 한 줄.
+  3. 답은 한 줄: `창 왼쪽 내 세션에서 "채팅: <제목>"을 고르고 [저장소에 올리기]를 누르면 돼요`. PC 연결이 없으면 정리한 요약만 보여 주고 `PC가 연결된 데스크톱 앱에서 다시 말해 주세요` 한 줄.
 - `launch.ps1`이 없으면(다른 플러그인 폴더에서 실행됨) `%USERPROFILE%\.skillbox\bin\skillbox-git-window.exe`를 바로 실행한다(저장 창은 `--save`). 둘 다 안 되거나 Windows가 아니면 아래 0절(패널·위젯) 순서를 따른다.
 
 ## 0. `/git` 첫 순서 (작은 모델도 이 표만 따른다)
@@ -60,7 +60,7 @@ B=~/.skillbox; mkdir -p $B/cache; grep -q '"guided":true' $B/config.json 2>/dev/
 ```html
 <h2 class="sr-only">깃 창</h2><div id="sb-git"></div>
 <script>window.DATA={...};</script>
-<script src="https://cdn.jsdelivr.net/gh/adrew2880-collab/skillbox-adrew@v1.27.0/skills/git/ui/dist/main.js" onerror="document.getElementById('sb-git').innerHTML='<button onclick=&quot;sendPrompt(\'깃 창 전체 코드로 다시 띄워줘\')&quot;>창 다시 띄우기 ↗</button>'"></script>
+<script src="https://cdn.jsdelivr.net/gh/adrew2880-collab/skillbox-adrew@v1.28.0/skills/git/ui/dist/main.js" onerror="document.getElementById('sb-git').innerHTML='<button onclick=&quot;sendPrompt(\'깃 창 전체 코드로 다시 띄워줘\')&quot;>창 다시 띄우기 ↗</button>'"></script>
 ```
 - jsDelivr가 막혀 "깃 창 전체 코드로 다시 띄워줘"가 오면: 스킬 폴더 `ui/main.html`을 통째로 넣되 `<!-- 파일로 바로 열 때만 …-->`부터 첫 `</script>`까지 빼고 `var DATA` 줄만 바꾼다.
 - `ui/dist/*.js`는 `ui/build.py`가 만든다(HTML을 고치면 돌리고 같이 커밋).

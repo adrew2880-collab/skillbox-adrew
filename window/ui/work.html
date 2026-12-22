@@ -12,7 +12,7 @@
 .w .hint{margin:5px 0 0;font-size:13px;color:var(--text-muted);overflow-wrap:anywhere}
 .w .hint.warn{color:var(--mate)}
 .w .row{display:flex;gap:8px;align-items:center}
-.w .top{flex:none;padding:14px 16px 12px;border-bottom:1px solid var(--line)}
+.w .top{flex:none;padding:12px 16px 10px;border-bottom:1px solid var(--line)}
 .w .top .row>select{font-weight:600}
 .w .who{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin-top:10px;font-size:13px}
 .w .p{display:flex;align-items:center;gap:7px;min-width:0}
@@ -22,35 +22,36 @@
 .w .p.inv .av{background:none;border:1px dashed var(--border-strong);color:var(--text-muted)}
 .w .box{margin-top:10px;padding:12px;border:1px solid var(--line);border-radius:10px;display:flex;flex-direction:column;gap:8px}
 .w .box b{font-size:14px;font-weight:600}
-.w .ses{flex:none;padding:12px 16px 10px}
+.w .ses{flex:none;padding:10px 16px 8px}
 .w .ses label{display:block;font-size:13px;color:var(--text-secondary);margin:0 0 4px}
-.w .mh{flex:none;display:flex;align-items:center;gap:8px;padding:4px 16px 8px}
+.w .mh{flex:none;display:flex;align-items:center;gap:8px;padding:2px 16px 4px}
 .w .mh h2{flex:1}
 .w .find{flex:none;padding:0 16px 8px}
 .w .find input{height:34px}
 .w .list{flex:1;min-height:0;overflow-y:auto;padding:0 8px 10px;scrollbar-width:thin}
-.w .g{display:flex;align-items:center;gap:6px;margin:10px 8px 2px;font-size:13px;color:var(--text-muted);min-height:32px}
+.w .g{display:flex;align-items:center;gap:6px;margin:8px 8px 0;font-size:13px;color:var(--text-muted)}
 .w .g span{flex:1}
 .w .m{border-radius:9px}
 .w .m:hover{background:var(--fill-ghost-hover)}
 .w .m>div:first-child{display:flex;align-items:flex-start;gap:4px;padding-right:6px}
-.w .m label{flex:1;min-width:0;display:flex;gap:10px;padding:8px;cursor:pointer}
+.w .m label{flex:1;min-width:0;display:flex;gap:10px;padding:6px 8px;cursor:pointer}
 .w .m input[type=checkbox]{flex:none;width:18px;height:18px;margin:1px 0 0;accent-color:var(--go)}
 .w .tx{min-width:0;flex:1}
-.w .tt{font-weight:500;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.w .th{display:flex;gap:10px;align-items:baseline}.w .th small{flex:none;font-size:12px;color:var(--text-muted)}
+.w .tt{flex:1;min-width:0;font-weight:500;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .w .ss{font-size:13px;color:var(--text-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .w .ss b{font-weight:600;color:var(--mate)}
 .w .m .more{flex:none;width:32px;height:32px;margin-top:3px;border:0;border-radius:7px;background:none;color:var(--text-secondary);font-size:16px;cursor:pointer}
 .w .m .more:hover{background:var(--fill-ghost-selected)}
 .w .m .ops{display:flex;flex-wrap:wrap;gap:6px;padding:0 8px 10px 36px}
-.w .ap{flex:none;display:flex;align-items:center;gap:10px;padding:10px 16px;border-top:1px solid var(--line)}
+.w .ap{flex:none;display:flex;align-items:center;gap:10px;padding:8px 16px;border-top:1px solid var(--line)}
 .w .ap p{flex:1;margin:0;font-size:13px;color:var(--text-secondary)}
 .w .ap p.new{color:var(--mate);font-weight:600}
 .w .ap button{flex:none;height:38px;padding:0 18px;border-radius:9px;border:1.5px solid var(--text-accent);background:transparent;color:var(--text-accent);font-size:14px;font-weight:600;cursor:pointer}
 .w .ap button:hover:not(:disabled){background:var(--me-bg)}
-.w .bot{flex:none;padding:12px 16px 12px;border-top:1px solid var(--line)}
+.w .bot{flex:none;padding:10px 16px;border-top:1px solid var(--line)}
 .w .acts{display:flex;flex-wrap:wrap;gap:10px}
-.w .acts button{height:54px;border-radius:10px;font-size:17px;font-weight:600;cursor:pointer;min-width:0;padding:0 10px}
+.w .acts button{height:48px;border-radius:10px;font-size:17px;font-weight:600;cursor:pointer;min-width:0;padding:0 10px}
 #keep{flex:1 1 76px;background:transparent;border:1.5px solid var(--border-strong);color:var(--text-primary)}
 #keep:hover:not(:disabled){background:var(--fill-ghost-hover)}
 #up{flex:2 1 170px;background:var(--go);border:0;color:#fff}
@@ -60,7 +61,7 @@
 .w .state{margin:8px 0 0;font-size:13px;color:var(--text-secondary)}.w .state:empty{display:none}
 .w .empty{padding:20px 8px;color:var(--text-muted);text-align:center}
 .w [hidden]{display:none!important}
-@media(max-height:700px){.w{height:auto;min-height:100%}.w .list{overflow:visible;flex:none}.w .bot{position:sticky;bottom:0;background:var(--surface-2)}}
+@media(max-height:600px){.w{height:auto;min-height:100%}.w .list{overflow:visible;flex:none}.w .bot{position:sticky;bottom:0;background:var(--surface-2)}}
 </style>
 <div class="w">
   <div class="top">
@@ -190,7 +191,7 @@ function item(m,sel,c){
   i.onchange=function(){var p=picks(c).slice(),k=p.indexOf(m.k);if(k<0)p.push(m.k);else p.splice(k,1);draft[c.id]=p;mds()};
   if(m.by&&m.by!==D.account)s.append(el('b','',m.by),' · ');
   s.append(m.s||(m.k.charAt(0)==='f'?m.rel:m.k.charAt(0)==='d'?'위치만 알려 줘요':'아직 내용이 없어요'));
-  x.append(el('div','tt',m.t),s);if(m.last)x.append(el('div','ss','마지막 변경: '+m.last));
+  var h=el('div','th');h.append(el('div','tt',m.t));if(m.last){var z=el('small','',m.last);z.title='마지막으로 바꾼 사람과 때';h.append(z)}x.append(h,s);
   l.append(i,x);a.append(l);
   var b=btn('more','⋯',function(){openRow=openRow===m.k?null:m.k;sure=null;mds()});b.setAttribute('aria-label',m.t+' 더 보기');b.setAttribute('aria-expanded',openRow===m.k);a.append(b);w.append(a);
   if(openRow===m.k)w.append(ops(m));
