@@ -124,4 +124,4 @@ SB --do "$(printf '/project mdname docs/a.md\n새 이름')"
 - `사용자 : 세션` 아래에 요약이 최대 3줄 보인다. [상세]를 누르면 어떤 md가 바뀌었는지, 그 md의 [세부]를 누르면 빠진 줄과 추가된 줄이 보인다.
 - 1분마다 팀원이 올린 것을 확인하고, [받기]를 누르면 이 PC로 가져온다.
 
-필요한 것: Windows, skillbox git 창 0.4.1 이상, skillbox-git 플러그인 0.17.1 이상 (훅).
+필요한 것: Windows, skillbox git 창 0.4.1 이상(Claude Code가 창을 직접 다루려면 0.4.3 이상), skillbox-git 플러그인 0.17.1 이상 (훅).
