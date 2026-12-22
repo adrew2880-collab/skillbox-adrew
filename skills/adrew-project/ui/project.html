@@ -161,6 +161,36 @@ html.noti .ti-message::before{content:"💬"}html.noti .ti-x::before{content:"�
 .sbp .pres{margin-top:8px;height:18px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--text-muted)}
 .sbp .pres.ok{color:var(--fill-success)}.sbp .pres.bad{color:var(--text-danger)}
 .sbp .hidden{display:none!important}
+.sbp .drv-h .t{cursor:pointer}
+.sbp .drvoff .drv-h button,.sbp .drvoff .drvlist{display:none}
+/* 새 창(0.3부터): 칸을 가득 채우고 글자와 버튼을 키운다 */
+html.part #sb,html.part .sbp{height:100%}
+html.part .sbp{width:auto;min-width:0;font-size:13px;line-height:1.5}
+html.part .sbp>.card{height:100%;display:flex;flex-direction:column;border:0;border-radius:0;padding:14px 16px 10px}
+html.part .sbp .hd .t{font-size:16px;font-weight:600}
+html.part .sbp button{height:32px;min-height:32px;font-size:13px;padding:0 10px;border-radius:7px}
+html.part .sbp button .ti{font-size:15px}
+html.part .sbp .ib{width:32px;padding:0}
+html.part .sbp input[type=text]{height:34px;font-size:14px}
+html.part .sbp .mi{min-height:32px}
+html.part .sbp .menu{max-height:300px;overflow-y:auto}
+html.part .sbp .vis,html.part .sbp .role,html.part .sbp .chip,html.part .sbp .node .tg,html.part .sbp .more,html.part .sbp .tray::before{font-size:12px;line-height:18px}
+html.part .sbp .syncb{height:26px;min-height:26px;font-size:12px;padding:0 10px}
+html.part .sbp .fold{width:20px;height:20px;font-size:12px}
+html.part .sbp .dot{width:12px;height:12px;margin-left:-6px}
+html.part .sbp .dot.top{top:-6px}html.part .sbp .dot.bot{bottom:-6px}
+html.part .sbp .node.pend{height:36px;max-width:220px}
+html.part .sbp .ih b{font-size:15px}
+html.part .sbp .path{margin:0 0 8px}
+html.part .sbp .delrow{margin:0}
+html.part #sbp-body{flex:1;min-height:0;display:flex}
+html.part .sbp .bigwrap{flex:1;min-width:0;display:flex;flex-direction:column;overflow-y:auto;gap:0;align-items:stretch}
+html.part .sbp .bigmain{flex:1 0 auto;display:flex;flex-direction:column}
+html.part .sbp .board{flex:1 0 220px;height:auto;resize:none}
+html.part .sbp .info{height:auto;max-height:260px;flex:none;padding:12px}
+html.part .sbp.big .bigwrap{flex-direction:row;gap:12px}
+html.part .sbp.big .bigside{width:300px;overflow-y:auto}
+html.part .sbp.big .info{max-height:none}
 </style>
 <div class="sbp" id="sbp">
   <div class="card">
@@ -197,13 +227,13 @@ html.noti .ti-message::before{content:"💬"}html.noti .ti-x::before{content:"�
               <div class="menu" id="sbp-mdmenu"></div>
             </div>
           </div>
-          <div class="drv-h"><span class="t">☁ 드라이브 · 그림·큰 파일</span>
+          <div id="sbp-drvbox"><div class="drv-h"><span class="t" data-a="drvfold" id="sbp-drvt" role="button" tabindex="0"></span>
             <button class="ib" data-a="drvref" title="드라이브 목록 새로"><i class="ti ti-refresh" aria-hidden="true"></i></button>
             <button data-a="drvup" title="파일 골라 드라이브에 올리기"><i class="ti ti-plus" aria-hidden="true"></i>올리기</button>
             <button data-a="drvall" title="드라이브 파일 모두 이 PC로 받기">⬇ 전부</button>
             <button class="ib" data-a="drvweb" title="브라우저에서 드라이브 폴더 열기 (팀원 공유)">↗</button>
           </div>
-          <div class="drvlist" id="sbp-drv"></div>
+          <div class="drvlist" id="sbp-drv"></div></div>
           <div class="legend">
             <span>위 점에 놓기 → 내가 그 세션의 부모</span><span>아래 점에 놓기 → 내가 그 세션의 자식</span><span>파란 테두리 = 읽을 수 있는 md</span>
           </div>
@@ -253,6 +283,8 @@ build();
 // ---------- 가계도 계산 ----------
 function kids(id){return Object.keys(N).map(function(k){return N[k]}).filter(function(n){return n.parent===id&&!n.pending}).sort(function(a,b){return a.ord-b.ord})}
 function pend(){return Object.keys(N).map(function(k){return N[k]}).filter(function(n){return n.pending}).sort(function(a,b){return a.ord-b.ord})}
+// 헤드는 여러 개 둘 수 있다 (팀원마다 하나씩). 마지막 하나만 못 지운다
+function lastHead(n){return n.head&&Object.keys(N).filter(function(k){return N[k].head}).length<2}
 function hasHead(){return Object.keys(N).some(function(k){return N[k].head})}
 function isAnc(x,y){var n=N[y];while(n&&n.parent){if(n.parent===x)return true;n=N[n.parent]}return false}
 function ancestors(id){var a=[];var n=N[id];while(n&&n.parent){n=N[n.parent];if(n)a.unshift(n)}return a}
@@ -265,7 +297,7 @@ function linSet(){
 }
 function pathOf(id){var a=ancestors(id).filter(function(x){return x.type!=='project'}).map(function(x){return x.name});a.push(N[id].name);return a.join('/')}
 function mdPath(id){var n=N[id];return '.sessions/'+(n.parent&&n.parent!=='p'?pathOf(n.parent)+'/':'')+n.name+'.md'}
-var DIM=DATA.big?{w:132,h:34,gx:16,gy:34,pad:22}:{w:120,h:28,gx:10,gy:24,pad:14};
+var DIM=DATA.big?{w:132,h:34,gx:16,gy:34,pad:22}:document.documentElement.classList.contains('part')?{w:168,h:36,gx:14,gy:30,pad:18}:{w:120,h:28,gx:10,gy:24,pad:14};
 var BIGW=132;
 function layout(){
   var pos={},wc={};
@@ -295,7 +327,7 @@ function nodeHTML(n,style){
   if(n.head)cls.push('head');
   if(n.pending)cls.push('pend');
   if(lin){if(n.id===S.sel)cls.push('cur');else if(lin[n.id])cls.push('lin');else cls.push('dim')}else if(S.sel===n.id)cls.push('cur');
-  if(n.type==='project'||n.head)cls.push('nodel');
+  if(n.type==='project'||lastHead(n))cls.push('nodel');
   var unsync=!n.pending&&n.type!=='project'&&!isCard(n)&&n.synced===false;
   if(unsync)cls.push('unsync');
   if(ds&&ds[n.id])cls.push('ckd');
@@ -384,14 +416,16 @@ function infoHTML(){
     '<div class="tok">'+(n.pending?'아직 넣는 md 없음':'예상 주입 ≈ <b>'+tok.toLocaleString()+'</b> 토큰')+'</div>'+
     '<div class="acts">'+(!n.pending&&!n.head?'<button data-act="head">헤드로 지정</button>':'')+
     (!n.pending?'<button data-act="open">md 열기</button><button data-act="take">내 세션으로 이어받기 ▾</button>':'')+
-    (!n.pending&&!n.head?'<button data-act="unlink">연결 끊기</button>':'')+'</div>';
+    (!n.pending&&!lastHead(n)?'<button data-act="unlink">연결 끊기</button>':'')+'</div>';
   if(S.take===n.id)h+='<div class="lbl">이어받을 내 세션 (Code 탭에서 새로 연 것)</div>'+(recent.length?recent.map(function(x,i){return '<div class="mi" data-takeby="'+i+'">💬 '+esc(x.name)+'<span class="ago">'+esc(x.d)+'</span></div>'}).join(''):'<div class="mi hint">연결 안 된 세션이 없어요</div>');
   return h;
 }
 var drvDel=null;
 function sizeTxt(b){b=+b||0;return b>1048576?(b/1048576).toFixed(1)+'MB':b>1024?Math.round(b/1024)+'KB':b+'B'}
 function extIcon(n){var e=(n.split('.').pop()||'').toLowerCase();return /^(png|jpe?g|gif|webp|psd|bmp|tga|aseprite|svg)$/.test(e)?'🖼':/^(mp4|mov|webm|gif|avi)$/.test(e)?'🎬':/^(wav|mp3|ogg|flac)$/.test(e)?'🎵':'📦'}
+function drvOpen(){var v=localStorage.getItem('sbp:drv');return v==null?!!((DATA.drive||{}).folder):v==='1'}
 function renderDrive(){
+  $('drvbox').classList.toggle('drvoff',!drvOpen());$('drvt').textContent=(drvOpen()?'▾':'▸')+' ☁ 드라이브 · 그림·큰 파일';
   var el=$('drv');if(!el)return;var dv=DATA.drive||{};
   if(!dv.ready||!dv.folder){el.innerHTML='<div class="drvempty">'+(dv.ready?'이 프로젝트는 아직 드라이브 폴더가 없어요.':'구글 드라이브를 연결하면 그림·영상 같은 큰 파일을 깃허브 대신 드라이브에 둬요.')+'<br><button data-a="drvsetup" style="margin-top:4px">☁ 드라이브 연결 (처음 한 번 구글 로그인)</button></div>';return}
   var used={};Object.keys(N).forEach(function(k){if(N[k].type==='drive')used[N[k].file]=1});
@@ -402,7 +436,7 @@ function renderDrive(){
     (used[n]?'':'<button data-dcard="'+esc(n)+'" data-did="'+esc(f.id||'')+'" title="대기 칸에 카드로">＋카드</button>')+
     '<button data-drm="'+esc(n)+'" class="'+(drvDel===n?'warn':'')+'" title="드라이브에서 지우기">'+(drvDel===n?'지우기?':'🗑')+'</button></div>'}).join(''):'<div class="drvempty">드라이브 폴더가 비었어요. ‘올리기’로 파일을 넣으세요.</div>';
 }
-function deletable(){return Object.keys(N).filter(function(k){return N[k].type!=='project'&&!N[k].head})}
+function deletable(){return Object.keys(N).filter(function(k){return N[k].type!=='project'&&!lastHead(N[k])})}
 function renderHeader(){
   var pb=$('projbtn');
   pb.innerHTML=DATA.cur?'<i class="ti ti-chevron-down" aria-hidden="true"></i>📁 <span class="nm">'+esc(DATA.cur)+'</span><span class="vis '+esc(DATA.vis)+'">'+VIS[DATA.vis]+'</span>':'<i class="ti ti-chevron-down" aria-hidden="true"></i><span class="nm">프로젝트 고르기</span>';
@@ -474,7 +508,7 @@ function apply(a,b,side){
   if(isCard(B))return warn('파일 카드 아래·위에는 붙일 수 없어요','세션 카드의 아래 점에 놓으세요');
   if(isCard(A)&&side!=='bot')return warn('파일 카드는 부모가 될 수 없어요','세션 카드의 아래 점에 놓으세요');
   if(isCard(A)&&B.type==='project')return warn('파일 카드는 세션 아래에만 붙어요','헤드나 다른 세션의 아래 점에 놓으세요');
-  if(A.head)return warn('헤드 세션은 옮길 수 없어요','다른 카드를 누르고 ‘헤드로 지정’을 쓰세요');
+  if(lastHead(A)&&side==='bot'&&B.type!=='project')return warn('하나뿐인 헤드는 다른 세션 아래로 옮길 수 없어요','다른 카드를 누르고 ‘헤드로 지정’을 먼저 쓰세요');
   if(A.type==='md'&&!A.pending&&A.parent&&side==='bot'&&B.type!=='project'&&b!==A.parent){
     A.also=A.also||[];
     if(A.also.indexOf(b)>=0){A.also=A.also.filter(function(x){return x!==b});return save('가계도: md '+A.name+' → '+B.name+' 함께 읽기 해제')}
@@ -482,8 +516,8 @@ function apply(a,b,side){
   }
   var wasPend=A.pending,msg;
   if(side==='bot'){
-    if(B.type==='project'){if(hasHead())return warn('헤드는 하나만 둘 수 있어요','헤드 카드의 아래 점에 놓으세요');A.head=true}
     if(isAnc(a,b))return warn('자기 아래 세션에는 붙일 수 없어요','다른 세션을 고르세요');
+    A.head=B.type==='project';
     A.parent=b;A.ord=++ord;A.pending=false;delete S.col[b];
     msg=A.head?'가계도: '+A.name+' → 헤드 세션':'가계도: '+A.name+' → '+B.name+' 아래';
     if(isCard(A))msg='가계도: '+(A.type==='md'?'md ':'드라이브 ')+A.name+' → '+B.name;
@@ -491,7 +525,7 @@ function apply(a,b,side){
     if(B.type==='project'||B.head)return warn('헤드 위에는 붙일 수 없어요','헤드의 아래 점에 놓으세요');
     if(isAnc(b,a))return warn('자기 위 세션의 부모가 될 수는 없어요','다른 세션을 고르세요');
     if(isAnc(a,b)){B.parent=a;B.ord=++ord;msg='가계도: '+B.name+' → '+A.name+' 바로 아래'}
-    else{A.parent=B.parent;A.ord=B.ord;A.pending=false;B.parent=a;B.ord=++ord;msg='가계도: '+A.name+' → '+B.name+' 위에 끼움'}
+    else{if(lastHead(A))return warn('하나뿐인 헤드는 옮길 수 없어요','다른 카드를 ‘헤드로 지정’한 뒤 옮기세요');A.head=false;A.parent=B.parent;A.ord=B.ord;A.pending=false;B.parent=a;B.ord=++ord;msg='가계도: '+A.name+' → '+B.name+' 위에 끼움'}
   }
   A.ox=A.oy=0;B.ox=B.oy=0;
   if(wasPend&&!A.pending){if(!A.owner)A.owner=ME;if(!isCard(A))A.synced=false}
@@ -500,10 +534,10 @@ function apply(a,b,side){
 function unlink(id){
   var n=N[id];
   if(n.type==='project')return warn('프로젝트 카드는 대기 칸에 넣을 수 없어요','세션 카드를 끌어 주세요');
-  if(n.head)return warn('헤드 세션은 연결을 끊을 수 없어요','다른 카드를 누르고 ‘헤드로 지정’을 먼저 쓰세요');
+  if(lastHead(n))return warn('하나뿐인 헤드는 연결을 끊을 수 없어요','다른 카드를 누르고 ‘헤드로 지정’을 먼저 쓰세요');
   if(isCard(n)){n.parent=null;n.pending=true;n.ord=++ord;n.ox=n.oy=0;S.sel=null;return save('가계도: '+n.name+' 연결 끊음 (대기)')}
-  kids(id).forEach(function(k){k.parent=n.parent;k.ord=++ord});
-  n.parent=null;n.pending=true;n.ord=++ord;n.ox=n.oy=0;S.sel=null;
+  kids(id).forEach(function(k){k.parent=n.parent;k.ord=++ord;if(n.head&&!isCard(k))k.head=true});
+  n.head=false;n.parent=null;n.pending=true;n.ord=++ord;n.ox=n.oy=0;S.sel=null;
   save('가계도: '+n.name+' 연결 끊음 (대기)');
 }
 
@@ -621,7 +655,7 @@ ROOT.addEventListener('click',function(e){
   if(!t.closest('.mw'))closeMenus();
   var node=t.closest('.node');
   if(node){var nid=node.dataset.id,n=N[nid];
-    if(S.del){if(n.type==='project'||n.head)return warn('프로젝트와 헤드는 여기서 못 지워요','헤드는 ‘헤드로 지정’으로 바꾼 뒤 지우세요');
+    if(S.del){if(n.type==='project'||lastHead(n))return warn('프로젝트와 하나뿐인 헤드는 못 지워요','다른 카드를 ‘헤드로 지정’한 뒤 지우세요');
       if(S.chk[nid])delete S.chk[nid];else S.chk[nid]=1;render();return}
     S.sel=S.sel===nid?null:nid;S.take=null;keep();render();return}
   var act=t.closest('[data-act]');
@@ -629,9 +663,7 @@ ROOT.addEventListener('click',function(e){
     if(k==='open'){if(!send('/project note '+(m.type==='project'?'p':m.id)))say('md를 열었어요 · '+(m.type==='project'?'.sessions/PROJECT.md':mdPath(m.id)),'ok');return}
     if(k==='unlink')return unlink(m.id);
     if(k==='take'){S.take=S.take===m.id?null:m.id;render();return}
-    if(k==='head'){var old=Object.keys(N).map(function(x){return N[x]}).filter(function(x){return x.head})[0];if(!old)return;
-      m.parent='p';old.parent=m.id;old.head=false;m.head=true;m.ox=m.oy=0;old.ox=old.oy=0;m.ord=++ord;
-      save('가계도: '+m.name+' → 새 헤드 ('+old.name+'은 그 아래로)');return}
+    if(k==='head'){m.parent='p';m.head=true;m.ox=m.oy=0;m.ord=++ord;save('가계도: '+m.name+' → 헤드로 지정');return}
   }
   if(a==='del'){S.del=true;S.sel=null;S.chk={};render();return}
   if(a==='delcancel'){S.del=false;S.chk={};render();return}
@@ -639,6 +671,7 @@ ROOT.addEventListener('click',function(e){
   if(a==='delgo'){var ds=delSet(),c=cnt(ds);if(!c)return warn('고른 세션이 없어요','지울 카드를 누르세요');
     Object.keys(ds).forEach(function(id){delete N[id]});S.del=false;S.chk={};S.sel=null;save('가계도: 세션 '+c+'개 삭제');return}
   if(a==='fold'){S.fold=!S.fold;keep();render();return}
+  if(a==='drvfold'){localStorage.setItem('sbp:drv',drvOpen()?'0':'1');renderDrive();return}
   if(a==='drvsetup'){if(!send('/project drive setup'))say('드라이브 연결은 skillbox 창에서 돼요','ok');else say('브라우저에서 구글 로그인을 해 주세요 (처음 한 번은 rclone을 받느라 조금 걸려요)','ok');return}
   if(a==='drvref'){if(!send('/project drive refresh'))say('skillbox 창에서 돼요','ok');return}
   if(a==='drvup'){if(!send('/project drive upload'))say('올리기는 skillbox 창에서 돼요 (파일 고르는 창이 떠요)','ok');return}

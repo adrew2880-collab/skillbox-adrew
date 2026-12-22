@@ -189,7 +189,10 @@ fn load_data(view: String) -> Value {
     if view.starts_with("project") {
         return project::load_project(view == "project-big");
     }
-    if view == "main" {
+    if view == "save" {
+        return project::share::view();
+    }
+    if view == "shell" {
         // adrew-project 스킬 자동 업데이트 (창이 켜질 때 한 번, 뒤에서)
         static ONCE: std::sync::Once = std::sync::Once::new();
         ONCE.call_once(|| {
@@ -202,7 +205,19 @@ fn load_data(view: String) -> Value {
                 project::chat_sync();
                 std::thread::sleep(std::time::Duration::from_secs(10));
             });
+            std::thread::spawn(|| loop {
+                project::share::auto_fetch();
+                std::thread::sleep(std::time::Duration::from_secs(60));
+            });
         });
+        // 뒤에서 받은 업데이트 안내는 한 번만 보여 준다
+        let n = read_json(&data_path())["notice"].as_str().unwrap_or("").to_string();
+        if !n.is_empty() {
+            edit_json(&data_path(), |m| {
+                m.remove("notice");
+            });
+        }
+        return json!({"notice": n, "invites": read_json(&team_path())["invites"].as_array().map(|a| a.len()).unwrap_or(0)});
     }
     let d = read_json(&data_path());
     let acct = account();
@@ -223,24 +238,6 @@ fn load_data(view: String) -> Value {
             r
         })
         .collect();
-
-    if view == "save" {
-        let mut sel = json!({"public": null, "private": null});
-        for r in &repos {
-            let v = r["v"].as_str().unwrap_or("private").to_string();
-            if sel[&v].is_null() {
-                sel[&v] = r["n"].clone();
-            }
-        }
-        if let Some(r) = repos.iter().find(|r| r["n"] == o_repo.as_str()) {
-            let v = r["v"].as_str().unwrap_or("private").to_string();
-            sel[&v] = r["n"].clone();
-        }
-        let name = proj.file_name().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
-        // 지금 폴더의 저장소 공개 범위에서 시작 (없으면 프라이빗)
-        let vis = repos.iter().find(|r| r["n"] == o_repo.as_str()).and_then(|r| r["v"].as_str()).unwrap_or("private").to_string();
-        return json!({"skill": "skillbox git", "project": name, "account": acct, "repos": repos, "sel": sel, "vis": vis, "chats": list_chats(&proj), "projectExt": project::ext_installed()});
-    }
 
     // 메인 창
     let mut names: Vec<Value> = repos.iter().map(|r| r["n"].clone()).collect();
@@ -308,14 +305,6 @@ fn load_data(view: String) -> Value {
         Some(ms) if !ms.is_empty() => json!([{"t": "팀원", "c": "violet", "m": ms}]),
         _ => team,
     };
-    // 뒤에서 받은 업데이트 안내는 한 번만 보여 준다
-    let notice = d["notice"].as_str().unwrap_or("").to_string();
-    if !notice.is_empty() {
-        edit_json(&data_path(), |m| {
-            m.remove("notice");
-        });
-    }
-
     json!({
         "account": acct, "team": team, "repos": names, "repo": repo, "files": files,
         "info": info, "folders": folders, "presets": presets(), "presetSrc": "skillbox-adrew/presets",
@@ -323,8 +312,7 @@ fn load_data(view: String) -> Value {
         "invites": t["invites"].as_array().cloned().unwrap_or_default(),
         "fetch": t["fetch"].clone(),
         "failed": d["failed"].clone(),
-        "projectExt": project::ext_installed(),
-        "notice": notice
+        "projectExt": project::ext_installed()
     })
 }
 
@@ -336,8 +324,10 @@ fn stamp(view: Option<String>) -> String {
         let mut f = project::stamp_files();
         f.push(data_path());
         f
+    } else if view.as_deref() == Some("save") {
+        project::share::stamp_files()
     } else {
-        vec![sb().join("current.json"), data_path(), team_path(), sb().join("presets.json")]
+        vec![sb().join("current.json"), sb().join("projects.json"), data_path(), team_path(), sb().join("presets.json")]
     };
     let mut s = String::new();
     for f in files {
@@ -513,104 +503,37 @@ fn msg_text(v: &Value) -> String {
     let re = Regex::new(r"(?s)<(system-reminder|local-command-[a-z]+|command-[a-z]+)>.*?</[a-z-]+>").unwrap();
     re.replace_all(&t, "").trim().to_string()
 }
-fn read_chat(path: &Path) -> Vec<(bool, String)> {
-    let mut out = Vec::new();
-    for line in fs::read_to_string(path).unwrap_or_default().lines() {
-        let Ok(v) = serde_json::from_str::<Value>(line) else { continue };
-        let ty = v["type"].as_str().unwrap_or("");
-        if (ty != "user" && ty != "assistant") || v["isMeta"] == true || v["isSidechain"] == true {
+/// 앱에서 보이는 세션 이름. 없으면 첫 요청의 첫 줄. (기록이 수십 MB라 끝·앞부분만 읽는다)
+fn chat_title(path: &Path) -> String {
+    use std::io::{Read, Seek, SeekFrom};
+    let Ok(mut f) = fs::File::open(path) else { return String::new() };
+    let len = f.metadata().map(|m| m.len()).unwrap_or(0);
+    let mut part = |from: u64, n: u64| {
+        let mut b = Vec::new();
+        let _ = f.seek(SeekFrom::Start(from));
+        let _ = f.by_ref().take(n).read_to_end(&mut b);
+        String::from_utf8_lossy(&b).to_string()
+    };
+    let tail = part(len.saturating_sub(600_000), 600_000);
+    for l in tail.lines().rev().filter(|l| l.contains("\"custom-title\"")) {
+        if let Some(t) = serde_json::from_str::<Value>(l).ok().and_then(|v| v["customTitle"].as_str().map(String::from)) {
+            if !t.trim().is_empty() {
+                return t.trim().chars().take(40).collect();
+            }
+        }
+    }
+    for l in part(0, 2_000_000).lines() {
+        let Ok(v) = serde_json::from_str::<Value>(l) else { continue };
+        if v["type"] != "user" || v["isMeta"] == true {
             continue;
         }
         let t = msg_text(&v);
         if !t.is_empty() {
-            out.push((ty == "user", t));
+            return t.lines().next().unwrap_or("").chars().take(40).collect();
         }
     }
-    out
+    String::new()
 }
-fn chat_title(path: &Path) -> String {
-    for line in fs::read_to_string(path).unwrap_or_default().lines().rev() {
-        if let Ok(v) = serde_json::from_str::<Value>(line) {
-            if v["type"] == "summary" {
-                if let Some(s) = v["summary"].as_str() {
-                    return s.chars().take(40).collect();
-                }
-            }
-        }
-    }
-    read_chat(path)
-        .into_iter()
-        .find(|(u, _)| *u)
-        .map(|(_, t)| t.lines().next().unwrap_or("").chars().take(40).collect())
-        .unwrap_or_default()
-}
-fn list_chats(proj: &Path) -> Vec<Value> {
-    let mut items: Vec<(u128, Value)> = chat_files(proj)
-        .into_iter()
-        .filter_map(|p| {
-            let t = fs::metadata(&p).and_then(|m| m.modified()).ok()?;
-            let title = chat_title(&p);
-            // 진행 상황 요약기(claude -p)가 만든 세션은 사용자의 대화가 아니다
-            if title.starts_with("Follow the instructions at the top") {
-                return None;
-            }
-            if title.is_empty() {
-                return None;
-            }
-            let ms = t.duration_since(UNIX_EPOCH).ok()?.as_millis();
-            let dt: chrono::DateTime<chrono::Local> = t.into();
-            let d = if dt.date_naive() == chrono::Local::now().date_naive() { dt.format("오늘 %H:%M").to_string() } else { dt.format("%m-%d").to_string() };
-            let id = p.file_stem()?.to_string_lossy().to_string();
-            Some((ms, json!({"id": id, "t": title, "d": d})))
-        })
-        .collect();
-    // 일반 채팅에서 Claude가 넣어 둔 요약 (~/.skillbox/inbox/*.json)
-    if let Ok(rd) = fs::read_dir(sb().join("inbox")) {
-        for f in rd.flatten() {
-            let p = f.path();
-            if p.extension().map(|e| e != "json").unwrap_or(true) {
-                continue;
-            }
-            let v = read_json(&p);
-            let Some(t) = v["t"].as_str() else { continue };
-            let ms = fs::metadata(&p).and_then(|m| m.modified()).ok().and_then(|t| t.duration_since(UNIX_EPOCH).ok()).map(|d| d.as_millis()).unwrap_or(0);
-            let stem = p.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
-            let d = v["d"].as_str().unwrap_or("").to_string();
-            items.push((ms + 1, json!({"id": format!("inbox-{stem}"), "t": format!("채팅 · {t}"), "d": d})));
-        }
-    }
-    items.sort_by(|a, b| b.0.cmp(&a.0));
-    items.into_iter().take(8).map(|x| x.1).collect()
-}
-/// 일반 채팅 요약(inbox)을 PROGRESS.md에 쓰고 커밋한다
-fn do_commit_inbox(o: &str, r: &str, id: &str) -> R {
-    if let Err(e) = ensure_remote(o, r) {
-        return (false, e, false);
-    }
-    let stem = id.trim_start_matches("inbox-");
-    let path = sb().join("inbox").join(format!("{stem}.json"));
-    let v = read_json(&path);
-    let (Some(title), Some(body)) = (v["t"].as_str(), v["body"].as_str()) else {
-        return (false, "채팅 요약 파일을 읽지 못했어요 → 채팅에서 다시 \"진행 상황 커밋해줘\"".into(), true);
-    };
-    if let Err(e) = write_progress(id, title, body) {
-        return (false, format!("PROGRESS.md 쓰기 실패: {e}"), false);
-    }
-    git(&["add", "-A"]);
-    if git(&["diff", "--cached", "--quiet"]).ok {
-        return (false, "커밋할 변경이 없어요 → 파일을 고친 뒤 다시".into(), false);
-    }
-    let x = git(&["commit", "-m", title, "-m", body]);
-    if x.ok {
-        let done = sb().join("inbox").join("done");
-        let _ = fs::create_dir_all(&done);
-        let _ = fs::rename(&path, done.join(format!("{stem}.json")));
-        (true, format!("커밋 완료 {} · {}", now(), title), true)
-    } else {
-        (false, format!("커밋 실패: {} → 커밋 이름·이메일을 확인", first_line(&x.err)), false)
-    }
-}
-/// 컴퓨터에 깔린 Claude Code 명령(claude) 찾기
 fn claude_cmd() -> Option<(String, Vec<String>)> {
     let local = home().join(".local").join("bin").join(if cfg!(windows) { "claude.exe" } else { "claude" });
     if local.exists() {
@@ -648,7 +571,7 @@ fn summarize(transcript: &str) -> Option<(String, String)> {
     loop {
         match child.try_wait() {
             Ok(Some(_)) => break,
-            Ok(None) if start.elapsed().as_secs() < 150 => std::thread::sleep(std::time::Duration::from_millis(300)),
+            Ok(None) if start.elapsed().as_secs() < 60 => std::thread::sleep(std::time::Duration::from_millis(300)),
             _ => {
                 let _ = child.kill();
                 return None;
@@ -665,73 +588,6 @@ fn summarize(transcript: &str) -> Option<(String, String)> {
     }
     Some((title, body.join("\n")))
 }
-/// 대화 진행 상황을 PROGRESS.md에 적는다 (같은 대화는 덮어씀, 최신이 위)
-fn write_progress(id: &str, title: &str, body: &str) -> Result<(), String> {
-    let path = project().join("PROGRESS.md");
-    let old = fs::read_to_string(&path).unwrap_or_default();
-    let inbox = id.starts_with("inbox-");
-    let short: String = if inbox { id.to_string() } else { id.chars().take(8).collect() };
-    let label = if inbox { "일반 채팅".to_string() } else { format!("Claude Code 대화 {short}") };
-    let block = format!(
-        "<!-- skillbox:chat:{short} -->\n## {title}\n_{}_ · {label}\n\n{body}\n<!-- /skillbox:chat:{short} -->",
-        chrono::Local::now().format("%Y-%m-%d %H:%M")
-    );
-    let re = Regex::new(&format!(r"(?s)<!-- skillbox:chat:{} -->.*?<!-- /skillbox:chat:{} -->\n*", regex::escape(&short), regex::escape(&short))).unwrap();
-    let rest = re.replace(&old, "").to_string();
-    let rest = rest.trim_start_matches("# 진행 상황").trim_start().to_string();
-    let new = format!("# 진행 상황\n\n{block}\n\n{}", rest);
-    fs::write(&path, new.trim_end().to_string() + "\n").map_err(|e| e.to_string())
-}
-
-fn do_commit_chat(o: &str, r: &str, id: &str) -> R {
-    if let Err(e) = ensure_remote(o, r) {
-        return (false, e, false);
-    }
-    let Some(path) = chat_files(&project()).into_iter().find(|p| p.file_stem().map(|s| s == id).unwrap_or(false)) else {
-        return (false, "고른 대화를 찾지 못했어요 → 창을 닫았다 다시 열어 주세요".into(), false);
-    };
-    let msgs = read_chat(&path);
-    if msgs.is_empty() {
-        return (false, "대화 내용이 비어 있어요".into(), false);
-    }
-    // 최근 대화 위주로 4만 자까지
-    let mut parts: Vec<String> = Vec::new();
-    let mut total = 0;
-    for (u, t) in msgs.iter().rev() {
-        let t: String = t.chars().take(800).collect();
-        let line = format!("{}: {}", if *u { "사용자" } else { "Claude" }, t);
-        total += line.len();
-        if total > 40_000 {
-            break;
-        }
-        parts.push(line);
-    }
-    parts.reverse();
-    let (title, body, ai) = match summarize(&parts.join("\n\n")) {
-        Some((t, b)) => (t, b, true),
-        None => {
-            // Claude Code 명령이 없거나 실패하면: 사용자 요청 목록으로 정리
-            let reqs: Vec<String> = msgs.iter().filter(|(u, _)| *u).rev().take(6).collect::<Vec<_>>().into_iter().rev()
-                .map(|(_, t)| format!("- {}", t.lines().next().unwrap_or("").chars().take(80).collect::<String>()))
-                .collect();
-            (format!("대화 정리: {}", chat_title(&path)), reqs.join("\n"), false)
-        }
-    };
-    if let Err(e) = write_progress(id, &title, &body) {
-        return (false, format!("PROGRESS.md 쓰기 실패: {e}"), false);
-    }
-    git(&["add", "-A"]);
-    if git(&["diff", "--cached", "--quiet"]).ok {
-        return (false, "커밋할 변경이 없어요 → 파일을 고친 뒤 다시".into(), false);
-    }
-    let x = git(&["commit", "-m", &title, "-m", &body]);
-    if x.ok {
-        (true, format!("커밋 완료 {} · {}{}", now(), title, if ai { "" } else { " (요청 목록으로 정리)" }), false)
-    } else {
-        (false, format!("커밋 실패: {} → 커밋 이름·이메일을 확인", first_line(&x.err)), false)
-    }
-}
-
 fn do_commit(o: &str, r: &str) -> R {
     if let Err(e) = ensure_remote(o, r) {
         return (false, e, false);
@@ -1024,8 +880,14 @@ fn handle_sync(text: String) -> Value {
         do_invite_answer(&m[1] == "accept", &m[2])
     } else if let Some(m) = c(r"^/git invite ([A-Za-z0-9-]+)$") {
         do_invite(&m[1])
-    } else if let Some(m) = c(r"^/git commit --repo ([^/\s]+)/([\w.-]+) --chat ([\w-]+)") {
-        if m[3].starts_with("inbox-") { do_commit_inbox(&m[1], &m[2], &m[3]) } else { do_commit_chat(&m[1], &m[2], &m[3]) }
+    } else if let Some(m) = c(r"^/git keep ([\w-]+)(?:\n(.*))?$") {
+        project::share::do_keep(&m[1], m.get(2).map(|x| x.as_str()).unwrap_or(""))
+    } else if let Some(m) = c(r"^/git upload ([\w-]+)(?:\n(.*))?$") {
+        project::share::do_upload(&m[1], m.get(2).map(|x| x.as_str()).unwrap_or(""))
+    } else if t.starts_with("/git fetch") {
+        project::share::do_fetch()
+    } else if let Some(m) = c(r"^/git md (.+)$") {
+        project::share::do_md(m[1].trim())
     } else if let Some(m) = c(r"^/git (commit|push) --repo ([^/\s]+)/([\w.-]+)") {
         if &m[1] == "commit" { do_commit(&m[2], &m[3]) } else { do_push(&m[2], &m[3]) }
     } else if let Some(m) = c(r"^/git new ([\w.-]+) (public|private)") {

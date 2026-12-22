@@ -4,305 +4,196 @@
 <meta charset="utf-8">
 <title>skillbox git</title>
 <link rel="stylesheet" href="tabler/tabler-icons.min.css">
+<link rel="stylesheet" href="theme.css">
 <style>
-html,body{margin:0;background:Canvas;color-scheme:light dark;overflow:hidden}
-html.emb,html.emb body{background:transparent}
-body{font-family:system-ui,"Malgun Gothic",sans-serif;font-size:13px;padding:10px 10px 0}
-#sb{position:relative}
-#sb.main{width:956px}
-#sb.main.proj{width:1306px}
-html.pbig,html.pbig body{overflow:auto}
-#res{font-size:11px;height:26px;display:flex;align-items:center;gap:6px;padding:0 2px;color:var(--text-secondary,#5f5e5a);white-space:nowrap;overflow:hidden}
+body{overflow:hidden}
+html.part body{overflow:auto}
+/* 메인 틀 */
+#shell{height:100%;display:flex;flex-direction:column;background:var(--ground)}
+#bar{flex:none;display:flex;align-items:center;gap:6px;padding:8px 10px 0}
+#bar .sp{flex:1}
+#bar button{height:34px;padding:0 14px;border-radius:8px;border:1px solid transparent;background:transparent;color:var(--text-secondary);font-size:14px;cursor:pointer;white-space:nowrap}
+#bar button:hover{background:var(--fill-ghost-hover)}
+#bar button[aria-pressed=true]{background:var(--surface-2);border-color:var(--line);color:var(--text-primary);font-weight:600}
+#tiles{flex:1;min-height:0;display:flex;padding:8px 10px 0}
+#tiles.col{flex-direction:column}
+.tile{flex:1 1 0;min-width:0;min-height:0;border-radius:12px;overflow:hidden;background:var(--surface-2);border:1px solid var(--line)}
+.tile iframe{display:block;width:100%;height:100%;border:0;color-scheme:light dark}
+.split{flex:none;width:10px;cursor:col-resize;position:relative;touch-action:none}
+.split::after{content:"";position:absolute;inset:0;margin:auto;width:3px;height:44px;border-radius:2px;background:var(--border-strong)}
+.split:hover::after,.split.on::after{background:var(--text-accent);height:100%}
+#tiles.col>.split{width:auto;height:10px;cursor:row-resize}
+#tiles.col>.split::after{width:44px;height:3px}
+#tiles.col>.split:hover::after,#tiles.col>.split.on::after{width:100%}
+#tiles.drag iframe{pointer-events:none}
+[hidden]{display:none!important}
+#res{flex:none;height:34px;display:flex;align-items:center;gap:8px;padding:0 14px;font-size:13px;color:var(--text-secondary);white-space:nowrap;overflow:hidden}
 #res span{overflow:hidden;text-overflow:ellipsis}
-#res b{font-weight:700}
-#res.ok b{color:var(--fill-success,#2f8a4c)}
-#res.bad b{color:var(--text-danger,#b3261e)}
-#res.wait b{color:var(--text-muted,#8a8984)}
-html.free,html.free body{overflow:auto}
-html.free #sb{width:auto!important}
-.pane{position:absolute;overflow:auto;min-width:220px;min-height:60px;scrollbar-width:thin;border-radius:12px}
-.pane>.grip{height:9px;margin:0 30px 1px;border-radius:5px;cursor:move;opacity:.35;background:repeating-linear-gradient(90deg,var(--text-muted,#8a8984) 0 2px,transparent 2px 5px) center/100% 2px no-repeat}
-.pane>.grip:hover,.pane.moving>.grip{opacity:1}
-.pane>.eh{position:absolute;z-index:5}
-.pane>.eh.l{left:0;top:0;bottom:0;width:6px;cursor:ew-resize}
-.pane>.eh.r{right:0;top:0;bottom:0;width:6px;cursor:ew-resize}
-.pane>.eh.b{left:0;right:0;bottom:0;height:6px;cursor:ns-resize}
-.pane>.eh.t{left:0;right:0;top:0;height:4px;cursor:ns-resize}
-.pane>.eh.br{right:0;bottom:0;width:12px;height:12px;cursor:nwse-resize}
-.pane>.eh.bl{left:0;bottom:0;width:12px;height:12px;cursor:nesw-resize}
-.pane:hover>.eh.r,.pane:hover>.eh.l{background:linear-gradient(90deg,transparent 2px,var(--border-strong,rgba(0,0,0,.2)) 2px 3px,transparent 3px)}
-.pane.moving{z-index:20;outline:1.5px dashed var(--text-accent,#2f6fd6)}
-.pane>*:not(.grip):not(.eh){width:100%!important;max-width:none!important;box-sizing:border-box}
-#relay{position:fixed;right:132px;bottom:3px;height:20px;font-size:11px;padding:0 6px;border-radius:6px;border:0.5px solid var(--border-strong,rgba(0,0,0,.2));background:transparent;color:var(--text-secondary,#5f5e5a);cursor:pointer;z-index:9}
-#pin{position:fixed;right:8px;bottom:3px;height:20px;font-size:11px;padding:0 6px;border-radius:6px;border:0.5px solid var(--border-strong,rgba(0,0,0,.2));background:transparent;color:var(--text-secondary,#5f5e5a);cursor:pointer;z-index:9}
-#pin.on{color:var(--text-accent,#2f6fd6);border-color:var(--text-accent,#2f6fd6)}
+#res.ok b{color:var(--ok)}#res.bad{color:var(--text-danger)}
+/* 팀원·스킬 서랍: 채팅 위젯 디자인을 조금 크게 */
+html.wid #sb{zoom:1.2;padding:4px}
+html.wid .card{width:100%!important;border:0!important;border-radius:0!important}
+html.wid .fly{left:0!important;right:auto!important;top:62px!important;width:100%!important;z-index:9}
+html.wid .fly:not(.open){display:none}
 </style>
 </head>
 <body>
 <div id="sb"></div>
 <div id="res" role="status"></div>
 <script>
-// 잘린 글자: 마우스를 올리면 전체 글자를 보여 준다 (title이 없고 넘친 요소만)
+// #main: 틀(깃 칸 + 프로젝트 칸 + 서랍). 각 칸은 이 파일을 iframe으로 다시 연다: #git #project #team #skills
+// #save: 깃 칸만 있는 작은 창 / #project-big: 프로젝트만 있는 큰 창
+const name = (location.hash || '#main').slice(1), embed = window !== window.parent;
+const view = { git: 'save', save: 'save', project: 'project', 'project-big': 'project-big', team: 'main', skills: 'main' }[name] || 'shell';
+const T = window.__TAURI__ || window.parent.__TAURI__;
+const invoke = (...a) => T.core.invoke(...a);
+const resEl = document.getElementById('res'), root = document.getElementById('sb');
+
+// 잘린 글자: 마우스를 올리면 전체 글자를 보여 준다
 document.addEventListener('mouseover', (e) => {
-  let el = e.target;
-  for (let i = 0; el && i < 4; i++, el = el.parentElement) {
-    if (el.nodeType !== 1 || el.title) return;
+  for (let el = e.target, i = 0; el && el.nodeType === 1 && i < 4; i++, el = el.parentElement) {
+    if (el.title) return;
     const cs = getComputedStyle(el);
-    if (cs.textOverflow !== 'ellipsis' && cs.overflowX !== 'hidden') continue;   // 스크롤 칸은 빼고 잘린 글자만
-    if (el.scrollWidth > el.clientWidth + 1) {
+    if ((cs.textOverflow === 'ellipsis' || cs.webkitLineClamp !== 'none') && (el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 2)) {
       const t = (el.innerText || '').trim();
       if (t && t.length < 400) el.title = t;
       return;
     }
   }
 }, true);
-// 창 틀: 확정 HTML을 그대로 넣고, sendPrompt(채팅으로 보내기)를 창이 직접 실행하는 것으로 바꾼다.
-
-// #save: 저장 창만 / #save-embed: 메인 창 안의 깃(저장) 카드(iframe)
-// #project-embed: 메인 창 오른쪽 프로젝트 칸(iframe) / #project-big: 크게 보기 창 / 그 외: 메인(팀원·폴더·스킬)
-const hash = location.hash;
-const embed = /-embed$/.test(hash);
-if (embed) document.documentElement.classList.add('emb');
-const view = hash.startsWith('#save') ? 'save' : hash === '#project-big' ? 'project-big' : hash.startsWith('#project') ? 'project' : 'main';
-if (view === 'project-big') document.documentElement.classList.add('pbig');
-const T = window.__TAURI__ || (window.parent && window.parent.__TAURI__);
-const invoke = (...a) => T.core.invoke(...a);
-const resEl = document.getElementById('res');
 
 function res(msg, kind) {
-  if (embed && window.parent.sbRes) return window.parent.sbRes(msg, kind);
-  resEl.className = kind || '';
-  resEl.innerHTML = msg ? '<b>' + (kind === 'ok' ? '✓' : kind === 'bad' ? '⚠' : kind === 'sent' ? '↗' : '…') + '</b><span></span>' : '';
-  if (msg) { const sp = resEl.querySelector('span'); sp.textContent = msg; sp.title = msg; }
+  if (embed) { if (window.parent.sbRes) window.parent.sbRes(msg, kind); return; }
+  resEl.className = kind || ''; resEl.replaceChildren();
+  if (!msg) return;
+  const b = document.createElement('b'), s = document.createElement('span');
+  b.textContent = kind === 'ok' ? '✓' : kind === 'bad' ? '!' : kind === 'sent' ? '↗' : '…'; s.textContent = s.title = msg;
+  resEl.append(b, s);
 }
+window.sbRes = res;
 
-if (!embed) window.sbRes = res;   // 저장 카드(iframe)의 결과도 맨 아래 한 줄로
-
+// 칸 안의 버튼은 채팅 대신 창이 직접 실행한다
+let calling = 0;
 window.sendPrompt = async (text) => {
-  res('처리 중…', 'wait');
+  res('처리 중이에요…', 'wait'); calling++;
   try {
     const r = await invoke('handle', { text });
-    const kind = r.sent ? 'sent' : r.ok ? 'ok' : 'bad';
-    if (r.data && window.sbProjectUpdate) {
-      // 프로젝트 칸: 다시 불러오지 않고 바뀐 데이터만 넣는다
-      window.sbProjectUpdate(r.data);
-      res(r.msg, kind);
-    } else if (r.reload) {
-      sessionStorage.setItem('res', JSON.stringify([r.msg, kind]));
-      if (embed && window.parent.sbRes) window.parent.sbRes(r.msg, kind);
-      location.reload();
-    } else {
-      res(r.msg, kind);
-    }
-  } catch (e) {
-    res(String(e), 'bad');
-  }
+    res(r.msg, r.sent ? 'sent' : r.ok ? 'ok' : 'bad');
+    if (window.sbGitUpdate) { if (r.reload || r.data) window.sbGitUpdate(await invoke('load_data', { view })); }
+    else if (r.data && window.sbProjectUpdate) window.sbProjectUpdate(r.data);
+    else if (r.reload) location.reload();
+  } catch (e) { res(String(e), 'bad'); } finally { calling--; }
 };
 
-(async () => {
-  const saved = sessionStorage.getItem('res');
-  if (saved) { sessionStorage.removeItem('res'); const [m, k] = JSON.parse(saved); res(m, k); }
+const store = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+const save = (k, v) => localStorage.setItem(k, JSON.stringify(v));
 
-  window.DATA = await invoke('load_data', { view });
-  let html;
-  if (view.startsWith('project')) {
-    // 프로젝트 칸은 adrew-project 스킬 안의 디자인을 그대로 쓴다 (스킬을 받으면 생김)
-    html = await invoke('ext_html');
-    if (!html) html = '<p style="font-size:11px;color:var(--text-muted,#8a8984);margin:8px">adrew-project 스킬을 설치하면 프로젝트 칸이 생겨요 → 사용할 스킬 칸의 + 추가에서 받기</p>';
-  } else {
-    html = await (await fetch(view === 'save' ? 'thread-save.html' : 'main.html')).text();
-  }
-  html = html.replace(/var DATA=\{[\s\S]*?\};\r?\n/, '');   // 예시 DATA 대신 실제 DATA
-  html = html.replace(/ ↗/g, '');                          // 창이 직접 실행하므로 ↗ 표시는 뺀다
-
-  const root = document.getElementById('sb');
-  root.className = view;
+function put(html) {
   const tpl = document.createElement('template');
   tpl.innerHTML = html;
   for (const node of [...tpl.content.childNodes]) {
-    if (node.nodeName === 'SCRIPT') {
-      const s = document.createElement('script');
-      s.textContent = node.textContent;
-      root.appendChild(s);              // 순서대로 바로 실행된다
-    } else {
-      root.appendChild(node);
-    }
+    if (node.nodeName === 'SCRIPT') { const s = document.createElement('script'); s.textContent = node.textContent; root.appendChild(s); }
+    else root.appendChild(node);
   }
+}
 
-  if (embed) {
-    // 부모 창 안의 저장 카드: 내 높이를 부모에게 알려 준다
-    document.body.style.padding = '0';
-    resEl.style.display = 'none';
-    const frId = view === 'save' ? 'savefr' : 'projfr';
-    const fit = () => {
-      const f = window.parent.document.getElementById(frId);
-      const px = Math.ceil(document.body.getBoundingClientRect().height) + 'px';
-      if (f && f.style.height !== px) f.style.height = px;
+async function shell() {
+  const PANES = [['git', '깃'], ['project', '프로젝트'], ['team', '팀원·폴더'], ['skills', '스킬']];
+  const FIXED = ['git', 'project'];
+  const st = store('sbTiles', { open: [], w: {} });
+  root.id = 'shell'; document.body.append(root); root.append(resEl);
+  const bar = document.createElement('div'); bar.id = 'bar';
+  const tiles = document.createElement('div'); tiles.id = 'tiles';
+  resEl.before(bar, tiles);
+  const el = {}, btn = {};
+  const shown = () => PANES.map((p) => p[0]).filter((k) => FIXED.includes(k) || st.open.includes(k));
+  const size = () => shown().forEach((k) => { el[k].style.flexGrow = st.w[k] || 1; });
+  function draw() {
+    tiles.querySelectorAll('.split').forEach((s) => s.remove());
+    const on = shown();
+    for (const [k, label] of PANES) {
+      if (on.includes(k) && !el[k]) {
+        const d = el[k] = document.createElement('div'); d.className = 'tile';
+        const f = document.createElement('iframe'); f.src = 'index.html#' + k; f.title = label; d.append(f);
+        // 순서를 지켜 넣는다 (iframe은 옮기면 다시 불러와지므로 한 번 넣은 뒤엔 옮기지 않는다)
+        const i = PANES.findIndex((p) => p[0] === k);
+        const next = PANES.slice(i + 1).map((p) => el[p[0]]).find((x) => x && x.isConnected);
+        tiles.insertBefore(d, next || null);
+      }
+      if (el[k]) el[k].hidden = !on.includes(k);
+      if (btn[k]) btn[k].setAttribute('aria-pressed', on.includes(k));
+    }
+    on.slice(1).forEach((k, i) => tiles.insertBefore(split(on[i], k), el[k]));
+    size();
+  }
+  function split(a, b) {
+    const s = document.createElement('div'); s.className = 'split'; s.title = '끌어서 크기 조절, 두 번 누르면 똑같이';
+    s.ondblclick = () => { st.w = {}; save('sbTiles', st); size(); };
+    s.onpointerdown = (e) => {
+      e.preventDefault(); s.setPointerCapture(e.pointerId); s.classList.add('on'); tiles.classList.add('drag');
+      const col = tiles.classList.contains('col'), P = col ? 'clientY' : 'clientX', S = col ? 'offsetHeight' : 'offsetWidth';
+      const p0 = e[P], a0 = el[a][S], b0 = el[b][S], min = Math.min(260, (a0 + b0) / 3), sum = (st.w[a] || 1) + (st.w[b] || 1);
+      s.onpointermove = (m) => {
+        const na = Math.max(min, Math.min(a0 + b0 - min, a0 + m[P] - p0));
+        st.w[a] = sum * na / (a0 + b0); st.w[b] = sum - st.w[a]; size();
+      };
+      s.onpointerup = s.onpointercancel = () => { s.onpointermove = s.onpointerup = s.onpointercancel = null; s.classList.remove('on'); tiles.classList.remove('drag'); save('sbTiles', st); };
     };
-    new ResizeObserver(fit).observe(document.body); fit();
-  } else {
-    var last = 0;
-    function fitWin(once) {
-      const win = T.window && T.window.getCurrentWindow ? T.window.getCurrentWindow() : null;
-      if (!win) return;
-      if (view === 'main') {
-        if (!once || localStorage.getItem('sbWinSized')) return;   // 사용자가 정한 창 크기는 건드리지 않는다
-        localStorage.setItem('sbWinSized', '1');
-        const ext = canvasExtent();
-        win.setSize(new T.dpi.LogicalSize(Math.min(ext.w + 30, 1900), Math.min(ext.h + 60, 1100))).catch(() => {});
-        return;
-      }
-      const h = Math.ceil(document.body.getBoundingClientRect().height);
-      if (Math.abs(h - last) < 2) return;
-      last = h;
-      win.setSize(new T.dpi.LogicalSize(540, Math.min(h, 1200))).catch(() => {});
-    }
-    function canvasExtent() {
-      let w = 0, h = 0;
-      document.querySelectorAll('.pane').forEach((p) => { if (p.style.display === 'none') return; w = Math.max(w, p.offsetLeft + p.offsetWidth); h = Math.max(h, p.offsetTop + p.offsetHeight); });
-      return { w, h };
-    }
-    function sizeCanvas() {
-      const r = document.querySelector('#sb [data-free]');
-      if (!r) return;
-      const e = canvasExtent();
-      r.style.width = e.w + 'px'; r.style.height = e.h + 10 + 'px';
-    }
-    function freeLayout(row) {
-      const saved = JSON.parse(localStorage.getItem('sbLayout') || '{}');
-      const save = () => localStorage.setItem('sbLayout', JSON.stringify(saved));
-      const kids = [...row.children].filter((el) => el.nodeType === 1 && el.tagName !== 'SCRIPT');
-      const rects = kids.map((el) => el.getBoundingClientRect());
-      const top0 = row.getBoundingClientRect().top;
-      const left0 = row.getBoundingClientRect().left;
-      row.dataset.free = '1';
-      row.style.cssText = 'position:relative;display:block';
-      kids.forEach((el, i) => {
-        const id = el.id || 'pane' + i;
-        const r = rects[i];
-        const s = saved[id] || { x: Math.round(r.left - left0), y: Math.round(r.top - top0), w: Math.ceil(r.width) + 4 };
-        const p = document.createElement('div');
-        p.className = 'pane'; p.dataset.pid = id;
-        p.style.left = s.x + 'px'; p.style.top = s.y + 'px'; p.style.width = s.w + 'px';
-        if (s.h) p.style.height = s.h + 'px';
-        if (el.style.display === 'none') p.style.display = 'none';
-        row.appendChild(p);
-        const g = document.createElement('div'); g.className = 'grip'; g.title = '끌어서 옮기기';
-        p.appendChild(g); p.appendChild(el);
-        // 옮기기
-        g.addEventListener('pointerdown', (e) => {
-          e.preventDefault(); g.setPointerCapture(e.pointerId);
-          const sx = e.clientX, sy = e.clientY, ox = p.offsetLeft, oy = p.offsetTop;
-          p.classList.add('moving');
-          const mv = (ev) => { p.style.left = Math.max(0, ox + ev.clientX - sx) + 'px'; p.style.top = Math.max(0, oy + ev.clientY - sy) + 'px'; };
-          const up = () => {
-            g.removeEventListener('pointermove', mv); g.removeEventListener('pointerup', up); p.classList.remove('moving');
-            saved[id] = { ...(saved[id] || {}), x: p.offsetLeft, y: p.offsetTop, w: p.offsetWidth, h: saved[id] && saved[id].h };
-            save(); sizeCanvas();
-          };
-          g.addEventListener('pointermove', mv); g.addEventListener('pointerup', up);
-        });
-        // 크기: 윈도우 창처럼 왼쪽·오른쪽·위·아래 가장자리와 아래 모서리를 끌어 바꾼다
-        for (const side of ['l', 'r', 't', 'b', 'bl', 'br']) {
-          const h = document.createElement('div'); h.className = 'eh ' + side; p.appendChild(h);
-          h.addEventListener('pointerdown', (e) => {
-            e.preventDefault(); e.stopPropagation(); h.setPointerCapture(e.pointerId);
-            const sx = e.clientX, sy = e.clientY, x0 = p.offsetLeft, y0 = p.offsetTop, w0 = p.offsetWidth, h0 = p.offsetHeight;
-            p.classList.add('moving');
-            const mv = (ev) => {
-              const dx = ev.clientX - sx, dy = ev.clientY - sy;
-              if (side.includes('r')) p.style.width = Math.max(220, w0 + dx) + 'px';
-              if (side.includes('l')) { const w = Math.max(220, w0 - dx); p.style.width = w + 'px'; p.style.left = Math.max(0, x0 + w0 - w) + 'px'; }
-              if (side.includes('b')) p.style.height = Math.max(60, h0 + dy) + 'px';
-              if (side === 't') { const hh = Math.max(60, h0 - dy); p.style.height = hh + 'px'; p.style.top = Math.max(0, y0 + h0 - hh) + 'px'; }
-            };
-            const up = () => {
-              h.removeEventListener('pointermove', mv); h.removeEventListener('pointerup', up); p.classList.remove('moving');
-              saved[id] = { x: p.offsetLeft, y: p.offsetTop, w: p.offsetWidth, h: p.style.height ? p.offsetHeight : undefined };
-              save(); sizeCanvas();
-            };
-            h.addEventListener('pointermove', mv); h.addEventListener('pointerup', up);
-          });
-        }
-        new ResizeObserver(() => sizeCanvas()).observe(p);
-      });
-      // 칸 안의 iframe은 칸 높이를 따라 내용이 넘치면 칸 안에서 스크롤
-      sizeCanvas();
-    }
-    if (view === 'main') {
-      // 팀원·폴더 | 깃(저장) | 사용할 스킬 — 가로 한 줄
-      const fr = document.createElement('iframe');
-      fr.id = 'savefr'; fr.src = 'index.html#save-embed'; fr.title = '저장';
-      fr.setAttribute('scrolling', 'no');
-      fr.style.cssText = 'display:block;width:340px;height:180px;border:0;flex:none;background:transparent;color-scheme:light dark';
-      const row = [...root.children].find((el) => el.tagName === 'DIV' && el.style.display === 'flex');
-      const first = row && [...row.children].find((el) => el.classList.contains('card'));
-      if (first) { row.style.justifyContent = 'flex-start'; first.after(fr); }
-      else { fr.style.width = '680px'; fr.style.marginTop = '8px'; root.after(fr); }
-      // 프로젝트 칸: adrew-project 스킬이 있을 때만, 깃 칸의 ‘프로젝트’ 버튼으로 열고 닫는다 (맨 오른쪽)
-      if (DATA.projectExt) {
-        const pf = document.createElement('iframe');
-        pf.id = 'projfr'; pf.src = 'index.html#project-embed'; pf.title = '프로젝트';
-        pf.setAttribute('scrolling', 'no');
-        pf.style.cssText = 'display:block;width:340px;height:200px;border:0;flex:none;background:transparent;color-scheme:light dark';
-        if (row) row.appendChild(pf); else root.after(pf);
-        const on = () => localStorage.getItem('sbProj') === '1';
-        const apply = () => { pf.style.display = on() ? 'block' : 'none'; if (pf.parentElement && pf.parentElement.classList.contains('pane')) pf.parentElement.style.display = on() ? '' : 'none'; root.classList.toggle('proj', on()); sizeCanvas(); };
-        window.sbProjectOn = on;
-        window.sbProject = () => { localStorage.setItem('sbProj', on() ? '0' : '1'); apply(); };
-        setTimeout(apply, 0);
-      }
-    }
-    // 창을 늘 위에: 켜고 끄기 (모든 창에 같이 적용, 다음에 켤 때도 기억)
-    {
-      const pin = document.createElement('button');
-      pin.id = 'pin'; pin.type = 'button';
-      const draw = (on) => { pin.classList.toggle('on', on); pin.textContent = on ? '📌 항상 위 켜짐' : '📌 항상 위 꺼짐'; pin.title = on ? '누르면 다른 창 뒤로 갈 수 있어요' : '누르면 늘 맨 앞에 떠요'; };
-      invoke('get_top').then(draw).catch(() => draw(true));
-      pin.onclick = async () => { const on = !pin.classList.contains('on'); draw(await invoke('set_top', { on })); };
-      document.body.appendChild(pin);
-    }
-    if (view === 'main') {
-      // 자유 배치: 각 칸을 위 줄무늬로 끌어 옮기고, 오른쪽 아래 모서리로 크기를 바꾼다 (기억함)
-      document.documentElement.classList.add('free');
-      const row = [...root.children].find((el) => el.tagName === 'DIV' && (el.style.display === 'flex' || el.querySelector('.card')));
-      if (row) freeLayout(row);
-      const rl = document.createElement('button');
-      rl.id = 'relay'; rl.type = 'button'; rl.textContent = '↺ 배치 처음대로'; rl.title = '칸 위치·크기를 처음대로';
-      rl.onclick = () => { localStorage.removeItem('sbLayout'); location.reload(); };
-      document.body.appendChild(rl);
-    }
-    if (view === 'main' && DATA.notice) res(DATA.notice, 'ok');   // 자동 업데이트 안내
-    // 섹션을 접거나 펴면 창 높이도 내용에 맞춘다
-    // (크게 보기 창은 사용자가 크기를 정한다)
-    // 메인 창은 자유 배치라 사용자가 창 크기를 정한다 (처음 한 번만 내용에 맞춤)
-    if (view === 'main') { setTimeout(() => { fitWin(true); }, 50); }
-    else if (view !== 'project-big') { new ResizeObserver(() => fitWin()).observe(document.body); fitWin(); }
+    return s;
   }
+  for (const [k, label] of PANES.filter((p) => !FIXED.includes(p[0]))) {
+    const b = btn[k] = document.createElement('button'); b.type = 'button'; b.textContent = label;
+    b.onclick = () => { st.open = st.open.includes(k) ? st.open.filter((x) => x !== k) : [...st.open, k]; save('sbTiles', st); draw(); };
+    bar.append(b);
+  }
+  const sp = document.createElement('div'); sp.className = 'sp'; bar.append(sp);
+  const pin = document.createElement('button'); pin.type = 'button'; pin.textContent = '항상 위'; pin.title = '창을 늘 맨 앞에 둘지 정해요';
+  const drawPin = (on) => pin.setAttribute('aria-pressed', on);
+  pin.onclick = async () => drawPin(await invoke('set_top', { on: pin.getAttribute('aria-pressed') !== 'true' }));
+  bar.append(pin);
+  // 좁으면 위아래로 쌓는다
+  new ResizeObserver(() => tiles.classList.toggle('col', tiles.clientWidth < shown().length * 270)).observe(tiles);
+  draw();
+  drawPin(await invoke('get_top'));
+  // 창 크기를 기억한다
+  const win = T.window && T.window.getCurrentWindow ? T.window.getCurrentWindow() : null, sz = store('sbSize', null);
+  if (win && sz) win.setSize(new T.dpi.LogicalSize(sz[0], sz[1])).catch(() => {});
+  let t;
+  addEventListener('resize', () => { clearTimeout(t); t = setTimeout(async () => { if (win && (await win.isMaximized().catch(() => false))) return; if (innerWidth > 300) save('sbSize', [innerWidth, innerHeight]); }, 400); });
+  const d = await invoke('load_data', { view: 'shell' });
+  if (d.notice) res(d.notice, 'ok');
+  else if (d.invites) res('받은 초대가 ' + d.invites + '개 있어요. 팀원·폴더를 열어 보세요.', 'ok');
+}
 
-  // 3초마다 프로젝트·데이터가 바뀌었는지 보고, 바뀌면 다시 그린다(입력 중이면 기다림).
-  // 메인 창 안의 깃 칸(iframe)은 따로 보지 않는다: 메인 창이 다시 그릴 때 같이 그려진다.
-  // 프로젝트 칸은 자기 파일만 보고, 바뀌면 다시 불러오지 않고 데이터만 바꿔 넣는다.
-  if (view.startsWith('project')) {
-    let ps = await invoke('stamp', { view });
-    setInterval(async () => {
-      const s = await invoke('stamp', { view });
-      if (s === ps || (window.sbProjectBusy && window.sbProjectBusy())) return;
-      // 4번째 칸 = 프로젝트 칸 디자인(project.html) 파일: 스킬이 새로 받아졌으면 칸을 새로 불러와 새 디자인을 쓴다
-      if (s.split('|')[3] !== ps.split('|')[3]) { location.reload(); return; }
-      ps = s;
-      if (window.sbProjectUpdate) window.sbProjectUpdate(await invoke('load_data', { view }));
-    }, 3000);
-    return;
+async function pane() {
+  document.documentElement.classList.add('part');
+  if (view === 'main') document.documentElement.classList.add('wid');
+  if (embed) resEl.remove(); else { document.body.style.cssText = 'display:flex;flex-direction:column'; root.style.cssText = 'flex:1;min-height:0;overflow:auto'; }
+  window.DATA = await invoke('load_data', { view });
+  let html;
+  if (view === 'save') html = await (await fetch('git.html')).text();
+  else if (view === 'main') html = await (await fetch('main.html')).text();
+  else html = (await invoke('ext_html')) || '<p style="margin:24px 16px;color:var(--text-muted)">프로젝트 칸은 adrew-project 스킬이 있어야 보여요. 위쪽 스킬을 열고 + 추가에서 받아 주세요.</p>';
+  put(html.replace(/var DATA=\{[\s\S]*?\};\r?\n/, '').replace(/ ↗/g, ''));   // 예시 DATA 대신 실제 DATA
+  if (view === 'main') {
+    const row = [...root.children].find((x) => x.tagName === 'DIV' && x.style.display === 'flex');
+    if (row) { row.style.display = 'block'; [...row.children].forEach((c, i) => { c.style.width = '100%'; c.hidden = (i === 0) !== (name === 'team'); }); }
   }
-  if (embed) return;
-  let stamp = await invoke('stamp', { view });
+  // 3초마다 바뀐 게 있는지 보고 이 칸만 다시 그린다 (입력 중이면 기다림)
+  let last = await invoke('stamp', { view });
   setInterval(async () => {
     const s = await invoke('stamp', { view });
-    const busy = (d) => { try { const a = d.activeElement; return a && (a.matches('input,textarea') || (a.tagName === 'IFRAME' && busy(a.contentDocument))); } catch (e) { return false; } };
-    if (s !== stamp && !busy(document)) location.reload();
+    if (s === last || calling) return;
+    if (view === 'save') { if (window.sbGitBusy()) return; last = s; window.sbGitUpdate(await invoke('load_data', { view })); return; }
+    if (view === 'main') { if (!/^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName || '')) location.reload(); return; }
+    if (window.sbProjectBusy && window.sbProjectBusy()) return;
+    // 4번째 = 프로젝트 칸 디자인 파일: 새로 받아졌으면 칸을 새로 연다
+    if (s.split('|')[3] !== last.split('|')[3]) return location.reload();
+    last = s;
+    if (window.sbProjectUpdate) window.sbProjectUpdate(await invoke('load_data', { view }));
   }, 3000);
-})();
+}
+(view === 'shell' ? shell() : pane()).catch((e) => res('창을 그리지 못했어요: ' + e, 'bad'));
 </script>
 </body>
 </html>

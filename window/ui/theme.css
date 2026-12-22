@@ -1,0 +1,17 @@
+/* 창 전체가 같이 쓰는 색과 글자. 라이트·다크 모두 */
+:root{color-scheme:light dark;
+--ground:light-dark(#e9eae7,#121312);--surface-2:light-dark(#fff,#1d1f1e);--line:light-dark(#d4d6d1,#343735);
+--text-primary:light-dark(#171918,#f1f3f0);--text-secondary:light-dark(#4a4f4b,#b9beb9);--text-muted:light-dark(#6b716c,#8f9690);
+--text-accent:light-dark(#0b57c4,#8db8ff);--go:light-dark(#0b57c4,#2f74e6);--go-hi:light-dark(#0a4aa8,#4585ef);
+--mate:light-dark(#b4480f,#ff9d66);--mate-bg:light-dark(#fde8dc,#43271a);--me-bg:light-dark(#dfeafc,#1b2f4f);
+--text-danger:light-dark(#b3261e,#ff9b92);--ok:light-dark(#1d7a42,#6fd394);
+--border:var(--line);--border-strong:light-dark(#b4b8b2,#4c514d);--border-stronger:light-dark(#8c918b,#6d736e);--border-danger:var(--text-danger);
+--fill-secondary:light-dark(#e6e8e4,#2c2f2d);--fill-ghost-hover:light-dark(rgba(0,0,0,.05),rgba(255,255,255,.07));--fill-ghost-selected:light-dark(rgba(0,0,0,.09),rgba(255,255,255,.12));
+--fill-success:light-dark(#1d7a42,#3f9d63);--fill-danger:#c0392b;--fill-pro:var(--go);--on-danger:#fff;--bg-accent:var(--me-bg);--radius:8px;
+--font:"Segoe UI Variable Text","Segoe UI","Malgun Gothic",system-ui,sans-serif}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{font:14px/1.5 var(--font);color:var(--text-primary);background:var(--surface-2);scrollbar-width:thin;scrollbar-color:var(--border-strong) transparent}
+button,select,input{font-family:inherit}
+:focus-visible{outline:2px solid var(--text-accent);outline-offset:1px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}

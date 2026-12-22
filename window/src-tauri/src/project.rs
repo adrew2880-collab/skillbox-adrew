@@ -13,6 +13,8 @@ use std::hash::{Hash, Hasher};
 
 type R = (bool, String, bool);
 
+pub mod share;
+
 // ---------- 경로 ----------
 pub fn ext_dir() -> PathBuf {
     home().join(".claude").join("skills").join("adrew-project")
@@ -349,8 +351,8 @@ fn set_pending(full: &str, list: &[String]) {
 }
 
 // ---------- 화면 데이터 ----------
-pub fn load_project(big: bool) -> Value {
-    let acct = account();
+fn projects_list(acct: &str) -> Vec<Value> {
+    let acct = acct.to_string();
     let reg = read_json(&reg_path());
     let d = read_json(&data_path());
     // 프로젝트 목록: 여기서 열었던 것 + 내 저장소
@@ -376,6 +378,12 @@ pub fn load_project(big: bool) -> Value {
         }
         projects.push(json!({"name": n, "owner": owner, "vis": r["v"].as_str().unwrap_or("private")}));
     }
+    projects
+}
+pub fn load_project(big: bool) -> Value {
+    let acct = account();
+    let d = read_json(&data_path());
+    let projects = projects_list(&acct);
     // 초대할 팀원 후보: 팀원 목록에서 나를 뺀 아이디
     let mut mates: Vec<String> = Vec::new();
     for g in d["team"].as_array().cloned().unwrap_or_default() {
@@ -945,12 +953,13 @@ fn build_context(pname: &str, root: &Path, nodes: &Nodes, id: &str) -> (String, 
         let mut t = format!(
             "[adrew-project] 이 대화는 프로젝트 '{pname}'의 '{name}' 세션이에요.\n위치: {}\n내 md: {}\n코드 폴더: {}\n\
              규칙: 작업을 끝내거나 중요한 걸 정하면 내 md의 '## 요약'(5줄 이내)과 '## 진행'만 고쳐요. \
-             다른 세션의 md는 고치지 않고, 아래에 없는 .sessions 안의 md는 읽지 않아요.\n",
+             다른 세션의 md는 고치지 않아요. 다른 세션에서 무슨 말이 오갔는지 알아야 하면, 아래에 적힌 그 세션 md의 '## 자세한 기록'에서 필요한 부분만 검색해서 읽어요 (길어서 통째로 읽지 않기). '## 자세한 기록'은 skillbox 창이 쓰니 고치지 않아요.\n",
             loc.join(" › "),
             mine.display(),
             root.display()
         );
-        let one = |i: &str| read_summary(&md_of(&nodes, i, &root)).into_iter().next().unwrap_or_else(|| "(요약 없음)".into());
+        let place = |i: &str| { let p = md_of(&nodes, i, &root); p.strip_prefix(&root).unwrap_or(&p).to_string_lossy().replace('\\', "/") };
+        let one = |i: &str| format!("{} (md: {})", read_summary(&md_of(&nodes, i, &root)).into_iter().next().unwrap_or_else(|| "(요약 없음)".into()), place(i));
         let ps = read_summary(&root.join(".sessions").join("PROJECT.md"));
         if !ps.is_empty() {
             t += "\n## 프로젝트 요약\n";
@@ -958,10 +967,15 @@ fn build_context(pname: &str, root: &Path, nodes: &Nodes, id: &str) -> (String, 
                 t += &format!("- {l}\n");
             }
         }
+        let news = share::team_news(&root);
+        if !news.is_empty() {
+            t += "\n## 팀원이 최근에 한 일\n";
+            t += &news;
+        }
         if !anc.is_empty() {
             t += "\n## 위 세션 요약\n";
             for a in &anc {
-                t += &format!("### {}\n", name_of(&nodes, a));
+                t += &format!("### {} (md: {})\n", name_of(&nodes, a), place(a));
                 for l in read_summary(&md_of(&nodes, a, &root)) {
                     t += &format!("- {l}\n");
                 }
@@ -1044,8 +1058,12 @@ fn build_context(pname: &str, root: &Path, nodes: &Nodes, id: &str) -> (String, 
         }
         let key = hash_str(&t); // 내 md는 열쇠에서 뺀다: 내가 고친 걸 다시 넣지 않게
         let own = fs::read_to_string(&mine).unwrap_or_else(|_| md_template(&name));
+        let (own, more) = share::without_records(&own);
         t += "\n## 내 md 전체\n";
         t += &own;
+        if more {
+            t += "\n(이 아래 '## 자세한 기록'에 지난 대화 전체가 있어요. 필요할 때만 검색해서 읽어요)\n";
+        }
         (t, key)
     }
 }
@@ -1109,7 +1127,7 @@ pub fn chat_sync() {
         }
         let id = p.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
         let res = p.with_extension("result");
-        let body = fs::read_to_string(&p).unwrap_or_default();
+        let mut body = fs::read_to_string(&p).unwrap_or_default();
         let _ = fs::remove_file(&p);
         let out = if !chat_id_ok(&id) || body.trim().is_empty() {
             "⚠ 내용이 비었거나 채팅 ID가 이상해요".to_string()
@@ -1121,6 +1139,7 @@ pub fn chat_sync() {
                     if let Some(d) = mdp.parent() {
                         let _ = fs::create_dir_all(d);
                     }
+                    body = share::keep_records(&body, &fs::read_to_string(&mdp).unwrap_or_default());
                     if fs::write(&mdp, &body).is_err() {
                         "⚠ md 쓰기 실패".to_string()
                     } else {

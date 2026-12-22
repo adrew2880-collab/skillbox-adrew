@@ -30,6 +30,8 @@ jobs:
       - run: npm install
       - run: npx tauri icon app-icon.png
       - run: npx tauri build --no-bundle
+      - run: cargo test
+        working-directory: window/src-tauri
       - name: 실행 파일 모으기
         shell: pwsh
         run: |

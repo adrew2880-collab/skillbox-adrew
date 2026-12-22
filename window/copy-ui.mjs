@@ -2,7 +2,7 @@
 import { cpSync, mkdirSync, existsSync, readdirSync } from 'node:fs';
 
 const ui = new URL('./ui/', import.meta.url);
-for (const f of ['main.html', 'thread-save.html']) {
+for (const f of ['main.html']) {
   cpSync(new URL('../skills/git/ui/' + f, import.meta.url), new URL(f, ui));
 }
 
