@@ -57,9 +57,10 @@ pub fn without(text: &str) -> &str {
 /// 첫머리 채우기. 사람이 쓴 요약은 그대로 둔다
 pub fn put(text: &str, lines: &[String]) -> String {
     let (h, rest) = split(text);
-    let l: Vec<String> = lines.iter()
+    let mut l: Vec<String> = lines.iter()
         .map(|l| l.trim().trim_start_matches(['-', '*', '>', '#', ' ']).replace("**", "").replace("<!--", "").chars().take(120).collect::<String>().trim().to_string())
         .filter(|l| !l.is_empty()).take(3).collect();
+    l.dedup();
     if l.is_empty() || h.map(|h| !h.auto).unwrap_or(false) {
         return text.to_string();
     }
@@ -76,7 +77,8 @@ pub fn put(text: &str, lines: &[String]) -> String {
 /// 본문이 요약을 쓴 뒤로 바뀌었는지
 fn stale(text: &str) -> bool {
     let (h, rest) = split(text);
-    share::plain(rest).len() > 1 && h.map(|h| h.auto && h.body != hash_str(&norm(rest))).unwrap_or(true)
+    // 아직 안 채운 프로젝트 공통 md는 요약할 것이 없다
+    share::plain(rest).len() > 1 && !rest.contains("- 프로젝트 목표를 여기에 적어요") && h.map(|h| h.auto && h.body != hash_str(&norm(rest))).unwrap_or(true)
 }
 /// 요약을 써도 되는 md. 세션 md는 저장할 때 따로 쓴다.
 /// 점 폴더(.claude 등)와 Claude·Codex가 규칙으로 읽는 파일은 건드리지 않는다
@@ -96,6 +98,11 @@ fn parse(out: &str, n: usize) -> Vec<Vec<String>> {
         }
     }
     v
+}
+/// 제목이 아닌 첫 줄
+fn first_text(rest: &str) -> Vec<String> {
+    let body: Vec<&str> = rest.lines().filter(|l| !l.trim_start().starts_with('#')).collect();
+    share::plain(&body.join("\n")).into_iter().take(1).collect()
 }
 fn ask(docs: &[(String, String)]) -> Vec<Vec<String>> {
     let mut q = String::from(
@@ -125,7 +132,7 @@ pub fn fill(root: &Path, up: bool) -> Vec<String> {
     let mut done: Vec<String> = Vec::new();
     for ((f, t), mut lines) in docs.iter().zip(ask(&bodies)) {
         if lines.is_empty() {
-            lines = share::plain(split(t).1).into_iter().skip(1).take(1).collect(); // Claude를 못 부르면 본문 첫 줄
+            lines = first_text(split(t).1); // Claude를 못 부르면 본문 첫 줄
         }
         let new = put(t, &lines);
         // 요약하는 사이 누가 고쳤으면 다음에
@@ -179,6 +186,8 @@ mod tests {
         let d = put("# a\r\n\r\nb\r\n", &s(&["x", "y"]));
         assert!(d.ends_with("\r\n\r\n# a\r\n\r\nb\r\n") && !stale(&d) && !stale(&d.replace("\r\n", "\n")));
         assert!(allowed("docs/기획.md") && allowed(".sessions/_md/a.md") && !allowed(".sessions/전투.md") && !allowed(".claude/skills/x/README.md") && !allowed("CLAUDE.md"));
+        assert_eq!(first_text("# 전투\n\n## 요약\n- 보스 완성\n- 둘"), s(&["보스 완성"]));
+        assert!(!stale(&project_template("a")) && !put(&t, &s(&["같음", "- 같음"])).contains("\n> 같음"));
         assert_eq!(parse("=== 2\n둘\n=== 1 ===\n하나\n더\n=== 9\nx", 2), vec![s(&["하나", "더"]), s(&["둘"])]);
     }
 }

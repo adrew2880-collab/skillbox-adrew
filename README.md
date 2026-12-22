@@ -69,7 +69,7 @@ PowerShell로 irm https://raw.githubusercontent.com/adrew2880-collab/skillbox-ad
 
 ### 세션이 읽을 md 고르기 (adrew-project) 추가
 1. 위 순서로 skillbox git 창을 띄워요.
-2. 창 위쪽 **스킬** → **+ 추가** → **skillbox-adrew** 펼치기 → **adrew-project** 옆 ⬇.
+2. 창 왼쪽 위 **퍼즐 아이콘(스킬)** → **+ 추가** → **skillbox-adrew** 펼치기 → **adrew-project** 옆 ⬇.
 3. 왼쪽 **내 작업**에서 프로젝트를 골라요. 친구 저장소를 열거나 새로 만들려면 **프로젝트 관리**.
 4. **내 세션**에서 Code 탭 세션을 고르고, 읽을 md를 체크한 뒤 **적용**. 그 세션의 다음 메시지부터 읽어요.
 5. **저장소에 올리기**를 누르면 무엇이 달라졌는지 친구의 **변경 보드**에도 보여요.

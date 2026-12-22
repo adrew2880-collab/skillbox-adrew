@@ -175,7 +175,7 @@ function mds(){
   var sel=picks(c),all=(D.mds||[]).filter(function(m){return m.k!=='s:'+c.nid});
   var f=$('find');if(all.length>8&&!f.firstChild){var i=inp('md 찾기','md 찾기',function(){});i.oninput=function(){q=i.value.trim().toLowerCase();mds()};f.append(i)}f.hidden=all.length<=8;
   if(f.hidden)q='';
-  if(D.ext===false)L.append(el('p','hint warn','md를 읽게 하려면 adrew-project 스킬이 있어야 해요. 위쪽 스킬을 열고 받아 주세요.'));
+  if(D.ext===false)L.append(el('p','hint warn','md를 읽게 하려면 adrew-project 스킬이 있어야 해요. 왼쪽 위 퍼즐 아이콘(스킬)을 열고 받아 주세요.'));
   if(c.other)L.append(el('p','hint warn','이 세션은 지금 ‘'+c.other+'’ 프로젝트의 md를 읽어요. 적용하면 이 프로젝트로 바뀌어요.'));
   // 즐겨찾기가 맨 위, 그다음은 최근에 작업한 순서
   all.filter(function(m){return !q||(m.t+' '+m.rel+' '+m.s+' '+m.by).toLowerCase().indexOf(q)>=0})
