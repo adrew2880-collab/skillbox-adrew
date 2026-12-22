@@ -44,8 +44,17 @@ $running = Get-Process -Name "skillbox-git-window" -ErrorAction SilentlyContinue
 if ((-not (Test-Path $exe)) -or ($latest -and $latest -ne $have -and -not $running)) {
   $url = "https://github.com/adrew2880-collab/skillbox-adrew/releases/latest/download/skillbox-git-window.exe"
   $tmp = "$exe.download"
-  Invoke-WebRequest -Uri $url -OutFile $tmp -UseBasicParsing
-  if (Test-Path $tmp) { Move-Item -Force $tmp $exe; if ($latest) { Set-Content $verFile $latest } }
+  Remove-Item -Force $tmp
+  # curl이 훨씬 빠르다 (Windows 10부터 들어 있음). 끝까지 받았을 때만 바꾼다: 받다 만 파일로 덮어쓰지 않게
+  $got = $false
+  if (Get-Command curl.exe -ErrorAction SilentlyContinue) {
+    curl.exe -fsSL --connect-timeout 8 --max-time 40 -o $tmp $url
+    $got = ($LASTEXITCODE -eq 0)
+  } else {
+    $ProgressPreference = "SilentlyContinue"
+    try { Invoke-WebRequest -Uri $url -OutFile $tmp -UseBasicParsing -TimeoutSec 40 -ErrorAction Stop; $got = $true } catch {}
+  }
+  if ($got -and (Test-Path $tmp) -and (Get-Item $tmp).Length -gt 1MB) { Move-Item -Force $tmp $exe; if ($latest) { Set-Content $verFile $latest } }
   if (-not (Test-Path $exe)) { Write-Output "skillbox git 창을 받지 못했어요 → 인터넷 확인 후 /git"; exit 0 }
 }
 
