@@ -40,6 +40,14 @@ fn saved(sid: &str, full: &str) -> Option<Vec<String>> {
 fn node_of(nodes: &Nodes, sid: &str) -> Option<String> {
     nodes.iter().find(|(_, n)| n["sid"].as_str() == Some(sid)).map(|(k, _)| k.clone())
 }
+/// 이름이 바뀐 md 파일은 새 경로로
+fn moved(root: &Path, keys: Vec<String>) -> Vec<String> {
+    let m = rename::load(root);
+    keys.into_iter().map(|k| match k.strip_prefix("f:") {
+        Some(f) if !root.join(f).exists() => format!("f:{}", rename::now_path(root, &m, f, 0)),
+        _ => k,
+    }).collect()
+}
 /// 이 세션의 목록과 적용했는지
 fn keys_of(sid: &str, full: &str, nodes: &Nodes) -> (Vec<String>, bool) {
     if let Some(k) = saved(sid, full) {
@@ -65,7 +73,7 @@ pub fn find(sid: &str) -> Option<Found> {
     if let Some(full) = read_json(&path())[sid]["project"].as_str() {
         if let Some(root) = list.get(full).and_then(|e| e["path"].as_str()).map(PathBuf::from) {
             let (nodes, _) = read_tree(&root);
-            return Some(Found { keys: saved(sid, full)?, id: node_of(&nodes, sid), full: full.into(), root, nodes });
+            return Some(Found { keys: moved(&root, saved(sid, full)?), id: node_of(&nodes, sid), full: full.into(), root, nodes });
         }
     }
     for (full, e) in list {
@@ -73,7 +81,7 @@ pub fn find(sid: &str) -> Option<Found> {
         let (nodes, _) = read_tree(&root);
         if let Some(id) = node_of(&nodes, sid) {
             let (keys, on) = keys_of(sid, full, &nodes);
-            return if on { Some(Found { full: full.clone(), root, nodes, id: Some(id), keys }) } else { None };
+            return if on { Some(Found { keys: moved(&root, keys), full: full.clone(), root, nodes, id: Some(id) }) } else { None };
         }
     }
     None
@@ -195,7 +203,7 @@ pub fn view(full: &str, root: &Path, nodes: &Nodes) -> (Vec<Value>, Vec<Value>) 
         let (k, on) = keys_of(&id, full, nodes);
         let other = read_json(&path())[id.as_str()]["project"].as_str().filter(|p| *p != full).map(|p| split_full(p).1);
         c["nid"] = json!(node_of(nodes, &id));
-        c["reads"] = json!(k.into_iter().filter(|k| resolve(root, nodes, k).is_some()).collect::<Vec<_>>());
+        c["reads"] = json!(moved(root, k).into_iter().filter(|k| resolve(root, nodes, k).is_some()).collect::<Vec<_>>());
         c["on"] = json!(on);
         c["other"] = json!(other);
     }

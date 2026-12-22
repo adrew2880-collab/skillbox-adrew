@@ -311,12 +311,17 @@ fn feed(root: &Path, up: bool) -> (Vec<Value>, usize, usize) {
     let me = git_in(root, &["config", "user.email"]).out;
     let (inc, unsent) = if up { (hashes(root, "HEAD..@{u}"), hashes(root, "@{u}..HEAD")) } else { (HashSet::new(), hashes(root, "HEAD")) };
     let revs: &[&str] = if up { &["HEAD", "@{u}"] } else { &["HEAD"] };
+    let (nodes, moves) = (read_tree(root).0, rename::load(root));
     let v = log(root, revs, "-80").into_iter().map(|c| {
         let (session, title) = split_subject(&c.subject);
+        let session = if session.is_empty() { session } else { rename::now_session(root, &nodes, &moves, &session, c.ts) };
+        // 이름을 바꾼 기록은 보여 주고, 나머지 목록 정리는 숨긴다
+        let named = c.subject.strip_prefix("가계도: 이름 ").map(|s| format!("이름을 바꿈: {s}"));
+        let (map, title) = (c.subject.starts_with("가계도:") && named.is_none(), named.unwrap_or(title));
         let state = if inc.contains(&c.hash) { "in" } else if unsent.contains(&c.hash) { "out" } else { "" };
         json!({
             "h": c.hash.chars().take(8).collect::<String>(), "by": c.by, "mine": c.mail.eq_ignore_ascii_case(&me), "ts": c.ts, "d": when(c.ts),
-            "s": session, "t": title, "b": c.body, "state": state, "map": c.subject.starts_with("가계도:"),
+            "s": session, "t": title, "b": c.body, "state": state, "map": map,
             "f": c.files.iter().take(40).map(|(s, p)| json!([s, p])).collect::<Vec<_>>(), "fn": c.files.len()
         })
     }).collect();
@@ -359,14 +364,19 @@ pub fn detail(h: &str) -> Value {
             lines.insert(p[2].into(), (p[0].parse().unwrap_or(-1), p[1].parse().unwrap_or(-1)));
         }
     }
+    let ts: i64 = git_in(&root, &["show", "-s", "--format=%at", h]).out.trim().parse().unwrap_or(0);
+    let (nodes, moves) = (read_tree(&root).0, rename::load(&root));
     let mut out: Vec<Value> = Vec::new();
     for l in show(&["--name-status"]).lines() {
         let p: Vec<&str> = l.split('\t').collect();
-        if p.len() < 2 || p[1] == ".sessions/tree.json" {
+        if p.len() < 2 || matches!(p[1], ".sessions/tree.json" | ".sessions/renames.json") {
             continue;
         }
         let (kind, old, new) = (p[0].chars().next().unwrap_or('M').to_string(), p[1], p[p.len() - 1]);
         let mut v = json!({"k": kind, "f": new});
+        let at = rename::now_path(&root, &moves, new, ts);
+        v["name"] = json!(rename::session_at(&root, &nodes, &at));
+        v["now"] = json!(at);
         if new.to_lowercase().ends_with(".md") && out.len() < 30 {
             let at = |rev: &str, f: &str| git_in(&root, &["show", &format!("{rev}:{f}")]);
             let (a, b) = (at(&format!("{h}^"), old), at(h, new));
@@ -435,13 +445,16 @@ fn members(full: &str, root: &Path, up: bool) -> Vec<Value> {
 /// 세션에 넣을 "팀원이 최근에 한 일"
 pub fn team_news(root: &Path) -> String {
     let me = git_in(root, &["config", "user.email"]).out;
+    let (nodes, moves) = (read_tree(root).0, rename::load(root));
     log(root, &["HEAD"], "-60")
         .into_iter()
         .filter(|c| !c.mail.eq_ignore_ascii_case(&me) && !c.subject.starts_with("가계도:"))
         .take(8)
         .map(|c| {
             let t = chrono::DateTime::from_timestamp(c.ts, 0).map(|t| t.with_timezone(&chrono::Local).format("%m-%d %H:%M").to_string()).unwrap_or_default();
-            format!("- {} · {t} · {} ({})\n", c.by, c.subject, c.files.iter().take(4).map(|f| f.1.as_str()).collect::<Vec<_>>().join(", "))
+            let (s, title) = split_subject(&c.subject);
+            let what = if s.is_empty() { title } else { format!("[{}] {title}", rename::now_session(root, &nodes, &moves, &s, c.ts)) };
+            format!("- {} · {t} · {} ({})\n", c.by, what, c.files.iter().take(4).map(|f| f.1.as_str()).collect::<Vec<_>>().join(", "))
         })
         .collect()
 }

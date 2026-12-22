@@ -70,7 +70,7 @@
     <div class="who" id="who"></div>
     <div id="invbox"></div>
   </div>
-  <div class="ses" id="sesf"><label for="ses">내 세션</label><select id="ses"></select><div id="mdl"></div></div>
+  <div class="ses" id="sesf"><label for="ses">내 세션</label><div class="row"><select id="ses"></select><button class="sm" id="ren" type="button">이름 바꾸기</button></div><div id="mdl"></div></div>
   <div class="mh" id="mh"><h2>이 세션이 읽을 md</h2><button class="sm" id="mdnew" type="button">새 md</button></div>
   <div class="find" id="find"></div>
   <div class="list" id="list"></div>
@@ -83,9 +83,9 @@
 </div>
 <script>
 (function(){
-var D=window.DATA||{},$=function(i){return document.getElementById(i)},busy=false,allFiles=false,names={},draft={},openRow=null,sure=null,box=null,q='',vis="private";
+var D=window.DATA||{},$=function(i){return document.getElementById(i)},busy=false,allFiles=false,names={},draft={},renSes=false,openRow=null,sure=null,box=null,q='',vis="private";
 var get=function(k,d){try{var v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch(e){return d}},put=function(k,v){localStorage.setItem(k,JSON.stringify(v))};
-var ses=null;
+names=get('sbNames',{});var ses=null;
 function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
 function btn(c,x,f){var b=el('button',c,x);b.type='button';b.onclick=f;return b}
 function opt(v,t){var o=el('option','',t);o.value=v;return o}
@@ -149,16 +149,23 @@ function session(){
   if(!ses)s.append(opt('','세션 고르기'));
   [['이 프로젝트의 세션',true],['다른 폴더의 세션',false]].forEach(function(g){
     var L=(D.chats||[]).filter(function(c){return !!c.here===g[1]});if(!L.length)return;
-    var o=el('optgroup');o.label=g[0];L.forEach(function(c){o.append(opt(c.id,c.t+'  ·  '+c.d+(c.on&&c.reads.length?'  ·  md '+c.reads.length+'개 읽음':'')))});s.append(o)});
+    var o=el('optgroup');o.label=g[0];L.forEach(function(c){o.append(opt(c.id,(!c.nid&&names[c.id]||c.t)+'  ·  '+c.d+(c.on&&c.reads.length?'  ·  md '+c.reads.length+'개 읽음':'')))});s.append(o)});
   s.append(opt('files','세션 없이 바뀐 파일만'));s.value=ses||'';
-  var b=$('mdl'),c=cur();b.replaceChildren();if(!c)return;
+  var b=$('mdl'),c=cur();b.replaceChildren();$('ren').hidden=!c||(!c.nid&&(isChat(c)||c.id.indexOf('inbox-')===0));$('ren').disabled=!!busy;if(!c)return;
   if(isChat(c)){b.append(el('p','hint','일반 채팅은 그 채팅에서 "/project 저장"이라고 말하면 저장돼요.'));return}
-  if(c.md){var h=el('p','hint','기록되는 md: ');h.append(btn('link',c.md,function(){sendPrompt('/git md '+c.md)}));b.append(h);return}
+  if(c.md){var h=el('p','hint','기록되는 md: ');h.append(btn('link',c.md,function(){sendPrompt('/git md '+c.md)}));b.append(h);
+    if(renSes&&c.nid){var r=renBox(c.t,function(n){renSes=false;n===c.t?draw():rename(c.nid,c.t,n)},function(){renSes=false;session()});r.style.marginTop='6px';b.append(r)}return}
   var i=el('input');i.type='text';i.id='nm';i.maxLength=60;i.value=names[c.id]!=null?names[c.id]:c.t;i.setAttribute('aria-label','세션 이름');i.style.marginTop='6px';
-  var t=el('p','hint'),w=function(){names[c.id]=i.value;t.textContent='저장하면 새로 생길 md: .sessions/'+(safe(i.value)||'새 세션')+'.md'};i.oninput=w;w();
+  var t=el('p','hint'),w=function(){names[c.id]=i.value;if(i.value!==c.t)put('sbNames',names);t.textContent='저장하면 새로 생길 md: .sessions/'+(safe(i.value)||'새 세션')+'.md'};i.oninput=w;w();
   b.append(i,t);
   if(D.vis!=='public')b.append(el('p','hint warn','처음 올리는 세션이에요. 주고받은 대화 전체를 이 저장소에 들어온 사람이 볼 수 있어요.'));
 }
+// 이름 입력 칸: Enter나 [바꾸기]로 정하고 Esc나 [취소]로 닫는다
+function renBox(old,done,no){
+  var i=inp('새 이름','새 이름',ok);i.value=old;i.maxLength=60;i.addEventListener('keydown',function(e){if(e.key==='Escape')no()});
+  function ok(){var n=i.value.trim();if(!n||/[\\/:*?"<>|]/.test(n))return sbSay('이름에 \\ / : * ? " < > | 는 못 써요');done(n)}
+  setTimeout(function(){i.focus();i.select()},0);var r=row(i,btn('sm','바꾸기',ok),btn('sm','취소',no));r.style.flex='1 1 100%';return r}
+function rename(id,old,n){tree(function(t){t[id].name=n},'이름 '+old+' → '+n)}
 function isChat(c){return c.id.indexOf('chat:')===0}
 // ---------- 읽을 md 고르기 ----------
 var KIND={p:'모두가 보는 md',s:'세션 md',f:'md 파일',d:'드라이브 파일'};
@@ -205,12 +212,11 @@ function ops(m){
     if(f.id)o.append(btn('sm','드라이브에서 보기',function(){sendPrompt('/project drive web '+f.id)}));
     o.append(btn('sm red',sure===m.k?'정말 지우기':'지우기',function(){if(sure!==m.k){sure=m.k;return mds()}sure=null;go('드라이브에서 지우는 중이에요…','/project drive rm '+v)}));return o}
   o.append(btn('sm','파일 열기',function(){sendPrompt(g==='p'?'/project note p':'/git md '+m.rel)}));
-  if(g!=='s')return o;
-  if(sure==='ren:'+m.k){
-    var i=inp('새 이름','새 이름',ok);i.value=m.t;i.maxLength=60;
-    function ok(){var n=i.value.trim();if(!n||/[\\/:*?"<>|]/.test(n))return sbSay('이름에 \\ / : * ? " < > | 는 못 써요');sure=null;if(n!==m.t)tree(function(t){t[v].name=n},'이름 '+m.t+' → '+n);else mds()}
-    o.append(i,btn('sm','바꾸기',ok));setTimeout(function(){i.focus();i.select()},0);return o}
+  if(g==='p')return o;
+  if(sure==='ren:'+m.k){var old=g==='f'?m.t.replace(/\.md$/i,''):m.t;
+    o.append(renBox(old,function(n){sure=null;if(n===old)return mds();if(g==='s')return rename(v,old,n);openRow=null;go('이름을 바꾸는 중이에요…','/project mdname '+m.rel+'\n'+n)},function(){sure=null;mds()}));return o}
   o.append(btn('sm','이름 바꾸기',function(){sure='ren:'+m.k;mds()}));
+  if(g==='f')return o;
   o.append(btn('sm red',sure===m.k?'정말 지우기 (친구 쪽에서도 사라져요)':'지우기',function(){if(sure!==m.k){sure=m.k;return mds()}sure=null;
     tree(function(t){var p=t[v].parent;Object.keys(t).forEach(function(k){if(t[k].parent===v){t[k].parent=p;if(p==='p')t[k].head=true}});delete t[v]},m.t+' 삭제')}));
   return o;
@@ -244,7 +250,8 @@ $('apply').onclick=function(){var c=cur(),p=picks(c);go('적용하는 중이에�
 $('mdnew').onclick=function(){var f=$('find');f.hidden=false;f.replaceChildren();q='';
   var i=inp('새 md 이름 (예: 기획)','새 md 이름',ok);function ok(){var n=i.value.trim();if(!n||/[\\/:*?"<>|]/.test(n))return sbSay('이름에 \\ / : * ? " < > | 는 못 써요');f.replaceChildren();go('md를 만드는 중이에요…','/project mdnew '+n)}
   f.append(row(i,btn('sm','만들기',ok),btn('sm','취소',function(){f.replaceChildren();mds()})));i.focus()};
-$('ses').onchange=function(){ses=this.value;openRow=sure=null;put('sbSes:'+D.cur,ses);draw()};
+$('ren').onclick=function(){var c=cur();if(!c)return;if(!c.nid){$('nm').focus();$('nm').select();return}renSes=!renSes;session()};
+$('ses').onchange=function(){ses=this.value;renSes=false;openRow=sure=null;put('sbSes:'+D.cur,ses);draw()};
 $('proj').onchange=function(){if(this.value){ses=null;go('프로젝트를 여는 중이에요. 처음이면 이 PC로 받아요.','/project open '+this.value)}};
 $('mng').onclick=function(){box=box==='mng'?null:'mng';boxes(true)};
 window.sbGitBusy=function(){var a=document.activeElement||{};return !!busy||/^(SELECT)$/.test(a.tagName||'')&&document.hasFocus()||a.type==='text'&&document.hasFocus()};

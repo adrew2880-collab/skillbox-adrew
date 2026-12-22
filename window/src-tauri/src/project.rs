@@ -11,6 +11,7 @@ use std::hash::{Hash, Hasher};
 type R = (bool, String, bool);
 
 pub mod reads;
+pub mod rename;
 pub mod share;
 
 // ---------- 경로 ----------
@@ -606,6 +607,19 @@ pub fn do_save(base: &str, msg: &str, payload: &str) -> R {
     // 세션 md만 옮긴다 (md 파일 카드는 파일 자리를 그대로 둔다)
     let old_paths: HashMap<String, PathBuf> = old_nodes.iter().filter(|(_, n)| !is_card(n)).map(|(id, _)| (id.clone(), md_of(&old_nodes, id, &root))).collect();
     let new_paths: HashMap<String, PathBuf> = new_nodes.iter().filter(|(_, n)| !is_card(n)).map(|(id, _)| (id.clone(), md_of(&new_nodes, id, &root))).collect();
+    // 이름이 바뀐 md: 이력을 남기고 md의 첫 제목도 새 이름으로
+    let mut moves: Vec<(String, String)> = Vec::new();
+    for (id, p) in &new_paths {
+        if let Some(o) = old_paths.get(id).filter(|o| *o != p) {
+            moves.push((rename::rel(&root, o), rename::rel(&root, p)));
+        }
+        let (was, name) = (name_of(&old_nodes, id), name_of(&new_nodes, id));
+        if let Some(rest) = content.get(id).filter(|_| was != name).and_then(|t| t.strip_prefix(&format!("# {was}"))).filter(|r| r.is_empty() || r.starts_with(['\n', '\r'])) {
+            let t = format!("# {name}{rest}");
+            content.insert(id.clone(), t);
+        }
+    }
+    rename::add(&root, &moves);
     if old_paths != new_paths {
         for p in old_paths.values() {
             let _ = fs::remove_file(p);

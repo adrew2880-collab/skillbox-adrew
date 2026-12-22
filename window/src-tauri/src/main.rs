@@ -835,6 +835,8 @@ fn handle_sync(text: String) -> Value {
         project::do_new(&m[1], &m[2], m.get(3).map(|x| x.as_str()).unwrap_or(""))
     } else if let Some(m) = c(r"(?s)^/project read ([\w:-]+)\n(.+)$") {
         project::reads::do_read(&m[1], &m[2])
+    } else if let Some(m) = c(r"^/project mdname ([^\n]+)\n(.+)$") {
+        project::rename::do_md_name(m[1].trim(), &m[2])
     } else if let Some(m) = c(r"^/project mdnew (.+)$") {
         project::reads::do_mdnew(&m[1])
     } else if let Some(m) = c(r"^/project note (\S+)$") {

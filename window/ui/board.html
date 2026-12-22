@@ -62,12 +62,12 @@ function detail(c){
   var code=[];
   v.forEach(function(f){
     if(!f.add){code.push(f);return}
-    var d=el('div','d'),h=el('div','dh');h.append(el('span','',nice(f.f)+(NM[f.k]?' ('+NM[f.k]+')':'')));h.title=f.f;
-    if(f.k!=='D'&&c.state!=='in')h.append(btn('sm','파일 열기',function(){sendPrompt('/git md '+f.f)}));
+    var d=el('div','d'),h=el('div','dh');h.append(el('span','',(f.name||nice(f.now||f.f))+(NM[f.k]?' ('+NM[f.k]+')':'')));h.title=f.now||f.f;
+    if(f.k!=='D'&&c.state!=='in')h.append(btn('sm','파일 열기',function(){sendPrompt('/git md '+(f.now||f.f))}));
     d.append(h);
     [['del','빠짐'],['add','추가']].forEach(function(x){f[x[0]].forEach(function(t){var l=el('div','ln '+x[0]);l.append(el('i','',x[1]),el('span','',t));d.append(l)});
       if(f[x[0]+'N']>f[x[0]].length)d.append(el('p','','그 밖에 '+x[1]+' '+(f[x[0]+'N']-f[x[0]].length)+'줄'))});
-    if(!f.addN&&!f.delN)d.append(el('p','','요약은 그대로이고 자세한 대화 기록만 늘었어요.'));
+    if(!f.addN&&!f.delN)d.append(el('p','',f.k==='R'?'이름만 바뀌고 내용은 그대로예요.':'요약은 그대로이고 자세한 대화 기록만 늘었어요.'));
     o.append(d)});
   if(code.length){var w=el('div','cf');w.append(el('b','','코드·그 밖의 파일 '+code.length+'개'));
     code.slice(0,12).forEach(function(f){w.append(el('p','',f.f+(NM[f.k]?' · '+NM[f.k]:'')+(f.la>0?' · '+f.la+'줄 추가':'')+(f.ld>0?' · '+f.ld+'줄 빠짐':'')))});
