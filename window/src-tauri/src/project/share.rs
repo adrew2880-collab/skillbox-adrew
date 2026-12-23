@@ -259,7 +259,7 @@ pub fn chats_view(root: &Path, nodes: &Nodes) -> Vec<Value> {
     }
     out
 }
-fn when(ts: i64) -> String {
+pub fn when(ts: i64) -> String {
     let Some(t) = chrono::DateTime::from_timestamp(ts, 0) else { return String::new() };
     let t = t.with_timezone(&chrono::Local);
     if t.date_naive() == chrono::Local::now().date_naive() { t.format("오늘 %H:%M").to_string() } else { t.format("%m-%d %H:%M").to_string() }
@@ -307,6 +307,10 @@ fn split_subject(s: &str) -> (String, String) {
     }
     (String::new(), s.to_string())
 }
+/// 받을 변경 수 (메모는 받지 않아도 보이므로 뺀다)
+fn incoming(root: &Path) -> usize {
+    git_in(root, &["rev-list", "--count", "--no-merges", "--invert-grep", &format!("--grep=^{}$", memo::SUBJECT), "HEAD..@{u}"]).out.parse().unwrap_or(0)
+}
 fn feed(root: &Path, up: bool) -> (Vec<Value>, usize, usize) {
     let me = git_in(root, &["config", "user.email"]).out;
     let (inc, unsent) = if up { (hashes(root, "HEAD..@{u}"), hashes(root, "@{u}..HEAD")) } else { (HashSet::new(), hashes(root, "HEAD")) };
@@ -325,7 +329,7 @@ fn feed(root: &Path, up: bool) -> (Vec<Value>, usize, usize) {
             "f": c.files.iter().take(40).map(|(s, p)| json!([s, p])).collect::<Vec<_>>(), "fn": c.files.len()
         })
     }).collect();
-    (v, inc.len(), unsent.len())
+    (v, incoming(root), unsent.len())
 }
 /// md에서 사람이 읽을 줄만: 대화 기록·숨은 표시·머리 기호를 뺀다
 pub fn plain(text: &str) -> Vec<String> {
@@ -635,7 +639,7 @@ pub fn do_fetch() -> R {
         return (false, format!("새로고침 실패: {}", first_line(&f.err)), true);
     }
     refresh_members();
-    let n = if has_upstream(&root) { hashes(&root, "HEAD..@{u}").len() } else { 0 };
+    let n = if has_upstream(&root) { incoming(&root) } else { 0 };
     (true, if n > 0 { format!("받을 변경이 {n}개 있어요") } else { format!("모두 최신이에요 {}", now()) }, true)
 }
 /// 변경 기록의 md 열기. 친구가 올린 실행 파일이 열리지 않게 md만 연다
@@ -735,16 +739,16 @@ pub fn brief() -> Value {
         "project": w["cur"], "path": w["path"], "vis": w["vis"], "err": w["err"],
         "sessions": pick(&w["chats"], &["id", "t", "d", "md", "here", "on", "reads"]),
         "mds": pick(&w["mds"], &["k", "t", "rel", "s", "n", "last", "fav", "by"]),
-        "unsaved": w["dirty"], "unsent": w["out"]
+        "memos": cur_entry().map(|e| memo::list(&e.1)), "unsaved": w["dirty"], "unsent": w["out"]
     })
 }
 /// 오른쪽 칸: 모두가 보는 변경 보드
 pub fn board() -> Value {
-    let Some((full, root, _)) = cur_entry().filter(|e| e.1.join(".git").exists()) else {
+    let Some((full, root, vis)) = cur_entry().filter(|e| e.1.join(".git").exists()) else {
         return json!({"cur": "", "feed": [], "in": 0, "out": 0});
     };
     let (feed, inc, out) = feed(&root, has_upstream(&root));
-    json!({"cur": full, "feed": feed, "in": inc, "out": out})
+    json!({"cur": full, "feed": feed, "in": inc, "out": out, "vis": vis, "memos": memo::list(&root)})
 }
 
 #[cfg(test)]

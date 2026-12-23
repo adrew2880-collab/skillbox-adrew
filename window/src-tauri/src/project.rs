@@ -11,6 +11,7 @@ use std::hash::{Hash, Hasher};
 type R = (bool, String, bool);
 
 pub mod head;
+pub mod memo;
 pub mod reads;
 pub mod rename;
 pub mod share;

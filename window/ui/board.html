@@ -41,12 +41,42 @@
 .b .ln{display:grid;grid-template-columns:30px minmax(0,1fr);gap:8px;padding:3px 12px;font-size:13px;overflow-wrap:anywhere}
 .b .ln i{font-style:normal;color:var(--ok)}
 .b .ln.del{color:var(--text-muted)}.b .ln.del i{color:var(--text-danger)}.b .ln.del span{text-decoration:line-through}
+.b .mm{flex:none;display:flex;flex-direction:column;max-height:46%;border-top:1px solid var(--line);background:var(--ground)}
+.b .mt{flex:none;display:flex;align-items:center;gap:8px;width:100%;height:40px;padding:0 16px;border:0;background:none;color:var(--text-primary);font-size:14px;font-weight:600;text-align:left;cursor:pointer}
+.b .mt:hover{background:var(--fill-ghost-hover)}
+.b .mt small{font-size:12px;font-weight:400;color:var(--text-muted)}.b .mt .st{margin-right:auto}
+.b .mt>i.ti{margin-left:auto;transition:transform .18s ease}
+.b #mb{min-height:0;display:flex;flex-direction:column;padding:0 16px 12px}
+.b .nts{min-height:0;overflow-y:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));align-items:start;gap:8px;scrollbar-width:thin}
+.b .nts:not(:empty){margin-bottom:10px}
+.b .nt{min-width:0;padding:8px 10px 4px;border-radius:4px 4px 12px 4px;color:light-dark(#2b2a22,#f3f1e8)}
+.b .k0{background:light-dark(#fff0a8,#574c16)}.b .k1{background:light-dark(#ffd9d2,#5e2f28)}.b .k2{background:light-dark(#cfeccb,#26492a)}.b .k3{background:light-dark(#d3e4ff,#25406b)}
+.b .nt p{margin:0;font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere;max-height:140px;overflow-y:auto;scrollbar-width:thin}
+.b .nf{display:flex;align-items:center;gap:2px;margin-top:4px;font-size:12px}
+.b .nf span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;opacity:.8}
+.b .nf button{flex:none;min-width:26px;height:26px;padding:0 5px;border:0;border-radius:6px;background:none;color:inherit;font-size:13px;cursor:pointer}
+.b .nf button:hover{background:light-dark(rgba(0,0,0,.1),rgba(255,255,255,.15))}
+.b #mi{flex:none;width:100%;height:58px;resize:none;padding:8px 10px;border:1px solid var(--border-strong);border-radius:8px;background:var(--surface-2);color:var(--text-primary);font:13px/1.5 var(--font)}
+.b .mc{flex:none;display:flex;align-items:center;gap:6px;margin-top:8px}
+.b .mc .cl{width:24px;height:24px;padding:0;border:1px solid var(--border-strong);border-radius:50%;cursor:pointer}
+.b .mc .cl[aria-checked=true]{outline:2px solid var(--text-accent);outline-offset:1px}
+.b .mc small{flex:1;min-width:0;font-size:12px;color:var(--text-muted);text-align:right}
+.b .sm:disabled{opacity:.5;cursor:default}
+.b [hidden]{display:none!important}
 .b .empty{padding:32px 16px;color:var(--text-muted);text-align:center}
 </style>
 <div class="b">
   <div class="fh"><h2>변경 보드</h2><button class="sm" id="seen" type="button">모두 확인</button><button class="sm" id="only" type="button" aria-pressed="false">친구만</button><button class="sm" id="ref" type="button">새로고침</button></div>
   <div id="pull"></div>
   <div class="feed" id="feed"></div>
+  <section class="mm" id="mm" aria-label="메모">
+    <button class="mt" id="mt" type="button"></button>
+    <div id="mb">
+      <div class="nts" id="nts"></div>
+      <textarea id="mi" maxlength="1000" aria-label="메모 쓰기" placeholder="팀원에게 남길 메모를 적어요"></textarea>
+      <div class="mc" id="mc"></div>
+    </div>
+  </section>
 </div>
 <script>
 (function(){
@@ -104,12 +134,44 @@ function draw(){
     w.append(h,s);if(open[c.h])w.append(detail(c));box.append(w)});
   box.scrollTop=y;
 }
+// ---------- 메모 ----------
+var color=get('sbMemoColor',0),shutM=get('sbMemoShut',false),edit=null,sureM=null,memoBusy=false,CN=['노랑','분홍','초록','파랑'];
+function icon(n){var i=el('i','ti ti-'+n);i.setAttribute('aria-hidden',true);return i}
+function memos(){
+  var L=D.memos||[],y=$('nts').scrollTop,seen=get('sbMemoSeen:'+D.cur,0),n=L.filter(function(m){return !m.mine&&m.ts>seen}).length,t=$('mt'),i=icon('chevron-right');
+  $('mm').hidden=!D.cur;$('mb').hidden=shutM;t.setAttribute('aria-expanded',!shutM);t.replaceChildren(icon('note'),'메모',el('small','',L.length?L.length+'개':''));
+  if(n)t.append(el('span','st','새 메모 '+n+'개'));t.append(i);t.firstChild.style.cssText='margin:0;transform:none';
+  var b=$('nts');b.replaceChildren();
+  L.forEach(function(m){
+    var c=el('div','nt k'+m.c),f=el('div','nf'),s=el('span','',(m.mine?'나':m.by)+' · '+m.d+(m.ed?' · 고침':''));f.append(s);
+    if(m.mine){var e=btn('','',function(){edit=m.id;color=m.c;$('mi').value=m.t;$('mi').focus();memos()});e.append(icon('pencil'));e.title='고치기';e.setAttribute('aria-label','메모 고치기');e.disabled=memoBusy;f.append(e)}
+    var x=btn('',sureM===m.id?'떼기':'',function(){if(sureM!==m.id){sureM=m.id;return memos()}sureM=null;if(edit===m.id){edit=null;$('mi').value=''}send('/project memo del '+m.id)});
+    if(sureM!==m.id)x.append(icon('x'));x.title=sureM===m.id?'한 번 더 누르면 모두의 창에서 사라져요':'떼어 내기';x.setAttribute('aria-label',sureM===m.id?'정말 떼기':'메모 떼어 내기');x.disabled=memoBusy;f.append(x);
+    c.append(el('p','',m.t),f);b.append(c)});
+  b.scrollTop=y;
+  var r=$('mc');r.replaceChildren();
+  CN.forEach(function(nm,k){var o=btn('cl k'+k,'',function(){color=k;put('sbMemoColor',k);memos()});o.title=nm;o.setAttribute('role','radio');o.setAttribute('aria-label',nm+' 메모지');o.setAttribute('aria-checked',color===k);r.append(o)});
+  r.append(el('small','',D.vis==='public'?'누구나 볼 수 있는 저장소예요':''));
+  if(edit)r.append(btn('sm','취소',function(){edit=null;$('mi').value='';memos()}));
+  var p=btn('sm',memoBusy?'올리는 중':edit?'고치기':'붙이기',stick);p.id='mp';p.disabled=memoBusy||!$('mi').value.trim();r.append(p);
+}
+function stick(){var t=$('mi').value.trim();if(!t||memoBusy)return;send('/project memo '+(edit?'edit '+edit:'add -')+'\n'+JSON.stringify({t:t,c:color}),t)}
+// 올라간 게 확인될 때만 쓰던 글을 비운다
+function send(cmd,text){
+  memoBusy=true;var n=JSON.stringify(D.memos||[]);memos();
+  Promise.resolve(sendPrompt(cmd)).then(function(){memoBusy=false;if(text&&JSON.stringify(D.memos||[])!==n){if($('mi').value.trim()===text)$('mi').value='';edit=null}memos()})}
+function seenM(){var a=(D.memos||[]).map(function(m){return m.ts});if(a.length&&Math.max.apply(0,a)>get('sbMemoSeen:'+D.cur,0)){put('sbMemoSeen:'+D.cur,Math.max.apply(0,a));memos()}}
+$('mt').onclick=function(){shutM=!shutM;put('sbMemoShut',shutM);seenM();memos()};
+$('nts').onclick=function(e){if(!e.target.closest('button'))seenM()};
+$('mi').oninput=function(){var p=$('mp');if(p)p.disabled=memoBusy||!this.value.trim()};
+$('mi').onfocus=seenM;
+$('mi').onkeydown=function(e){if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();stick()}};
 function go(cmd){busy=true;draw();Promise.resolve(sendPrompt(cmd)).then(function(){busy=false;draw()})}
 $('ref').onclick=function(){go('/git fetch')};
 $('only').onclick=function(){only=!only;put('sbOnly',only);draw()};
 $('seen').onclick=function(){put('sbSeen:'+D.cur,Math.max.apply(0,(D.feed||[]).map(function(c){return c.ts})));draw()};
 window.sbGitBusy=function(){return busy};
-window.sbGitUpdate=function(d){D=window.DATA=d;draw()};
-draw();
+window.sbGitUpdate=function(d){if(d.cur!==D.cur){edit=sureM=null;$('mi').value=''}D=window.DATA=d;draw();memos()};
+draw();memos();
 })();
 </script>

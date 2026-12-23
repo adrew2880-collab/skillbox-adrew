@@ -846,6 +846,8 @@ fn handle_sync(text: String) -> Value {
         project::rename::do_md_name(m[1].trim(), &m[2])
     } else if let Some(m) = c(r"(?s)^/project merge ([^\n]+)\n(.+)$") {
         project::rename::do_merge(m[1].trim(), &m[2])
+    } else if let Some(m) = c(r"(?s)^/project memo (add|edit|del) (\S+)(?:\n(.+))?$") {
+        project::memo::do_memo(&m[1], &m[2], m.get(3).map(|x| x.as_str()).unwrap_or(""))
     } else if let Some(m) = c(r"^/project sesname ([\w:-]+)\n(.+)$") {
         project::rename::do_session_name(&m[1], &m[2])
     } else if let Some(m) = c(r"^/project star (.+)$") {
